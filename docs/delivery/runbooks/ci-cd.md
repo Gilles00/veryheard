@@ -36,5 +36,10 @@ comment (D-124); Dependabot updates them. Workflows start with `permissions: {}`
 
 ## Secrets used by CI
 
-None in `ci.yml` (forks and agents can run it safely). Deploy secrets live in GitHub Environments
-(`docs/architecture/environments-and-config.md` §4).
+The checks in `ci.yml` use only `GITLEAKS_LICENSE` (forks and agents can run them safely). Deploy secrets live in GitHub Environments
+(`docs/architecture/environments-and-config.md` §4). `ci.yml` forwards them by name to `deploy.yml` only, never with
+`secrets: inherit` (zizmor `secrets-inherit`), and each deploy job reads its environment's value.
+
+A new deploy secret is a three-place change: declare it in `deploy.yml` under `on.workflow_call.secrets` and pass it
+in both `deploy-staging` and `deploy-production` in `ci.yml`. A secret set only in the Environment reaches
+`deploy.yml` as an empty string, and the *Set edge function secrets* step skips empty values without a notice.

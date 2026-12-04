@@ -20,7 +20,7 @@ re-checks and bumps (`docs/delivery/runbooks/dependency-updates.md`).
 | Supabase CLI | 3.4 (npm `supabase`) | Migrations, local stack, tests, functions | |
 | Postgres | 17 (Supabase) | Database | |
 | pgvector | 0.8.x (Supabase default) | Vectors (`halfvec`, HNSW) | |
-| Vercel CLI | 66.x | Deploys from CI; a root `devDependency` in `pnpm-lock.yaml` (M0.1) | |
+| Vercel CLI | 66.x | Deploys from CI; pinned in the CI-only `.github/deploy-tools/` lockfile, not the root workspace (M0.1) | |
 | gitleaks | 8.30 | Secret scanning | |
 
 ## Python (apps/api)

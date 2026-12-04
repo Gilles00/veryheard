@@ -63,7 +63,7 @@ Region: Supabase `eu-west-3`; Vercel Functions `cdg1` (D-125).
 | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | GitHub `backup` environment | Yes | Nightly backup workflow |
 | Per-company channel tokens | Supabase Vault only | Yes | D-023 |
 | Per-company AI provider keys (bring your own key) | Supabase Vault only; read only by the gateway's key loader | Yes | D-179 |
-| Deploy credentials (`SUPABASE_ACCESS_TOKEN`, `<ENV>_PROJECT_REF`, `<ENV>_DB_PASSWORD`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID_*`) | GitHub Environments `staging`, `production` | Yes | D-055 |
+| Deploy credentials (`SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_REF`, `SUPABASE_DB_PASSWORD`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID_*`), each environment holding its own values | GitHub Environments `staging`, `production`; forwarded by name to `deploy.yml` (`docs/delivery/runbooks/ci-cd.md`) | Yes | D-055 |
 | `SUPABASE_DEV_PROJECT_REF`, `SUPABASE_DEV_DB_PASSWORD`, `DEV_TEST_PASSWORD` | root `.env.local` (guard script) | Password yes | Never in CI |
 
 Rotation and ownership: `docs/delivery/runbooks/secrets-and-rotation.md`.

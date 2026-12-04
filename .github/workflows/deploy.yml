@@ -136,9 +136,6 @@ jobs:
       fail-fast: true
       matrix:
         app: [api, customer, workspace, console]
-    env:
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -167,23 +164,29 @@ jobs:
             echo "skip=false" >> "$GITHUB_OUTPUT"
             echo "id=$id" >> "$GITHUB_OUTPUT"
           fi
+      # The Vercel CLI comes from the CI-only tools workspace .github/deploy-tools/ (M0.1): its own lockfile and
+      # supply-chain settings, never an ad-hoc global install (D-124), and never in the root workspace, so a local
+      # `pnpm install` puts no deploy CLI on a developer's or agent's PATH (D-169).
       - if: steps.project.outputs.skip == 'false'
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: .github/deploy-tools/package.json
       - if: steps.project.outputs.skip == 'false'
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
-      # The Vercel CLI is a root devDependency pinned in pnpm-lock.yaml (M0.1), never an ad-hoc global install (D-124).
       - if: steps.project.outputs.skip == 'false'
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile --dir .github/deploy-tools
       - name: Build and deploy with the Vercel CLI
         if: steps.project.outputs.skip == 'false'
         working-directory: apps/${{ matrix.app }}
         env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ steps.project.outputs.id }}
           TARGET: ${{ inputs.environment }}
         run: |
-          export PATH="$GITHUB_WORKSPACE/node_modules/.bin:$PATH" # the CLI from the root lockfile
+          export PATH="$GITHUB_WORKSPACE/.github/deploy-tools/node_modules/.bin:$PATH" # the CLI from its lockfile
           if [ "$TARGET" = "production" ]; then
             vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
             vercel build --prod --token="$VERCEL_TOKEN"
