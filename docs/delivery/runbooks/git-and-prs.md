@@ -21,8 +21,8 @@ git config user.email "gmatsiko@byanyuma.com"
 git config user.name; git config user.email   # check
 ```
 
-Never commit with another identity or override it (`-c user.*`, `GIT_AUTHOR_*`, `GIT_COMMITTER_*`). Agents may add a
-`Co-Authored-By:` trailer. Reviewers treat any other author or committer in a PR as P1 (AGENTS.md).
+Never commit with another identity or override it (`-c user.*`, `GIT_AUTHOR_*`, `GIT_COMMITTER_*`), and never add a
+`Co-Authored-By:` line for Claude, Codex or any other agent (D-187). Reviewers treat any other author or committer in a PR as P1 (AGENTS.md).
 
 ## Commit messages (Conventional Commits)
 

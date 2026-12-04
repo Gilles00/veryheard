@@ -77,7 +77,7 @@ links, not the whole tree.
 - **Every commit's author and committer is `Gordon <gmatsiko@byanyuma.com>`** (D-186), for Claude Code, its subagents,
   Codex and every other agent. Check `git config user.name` and `git config user.email` before the first commit of a
   session and set them if they differ; never commit under another identity or override it with `-c user.*`,
-  `GIT_AUTHOR_*` or `GIT_COMMITTER_*`. A `Co-Authored-By:` trailer may credit the agent.
+  `GIT_AUTHOR_*` or `GIT_COMMITTER_*`. Never add a `Co-Authored-By:` line for Claude, Codex or any agent (D-187).
   **Every migration, RLS change and command function is its own PR** (D-052). Keep PRs under ~400 changed
   lines where possible.
 - Review before opening: run the `reviewer` subagent (and `security-reviewer` for auth, RLS, billing, AI safety,
