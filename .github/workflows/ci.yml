@@ -334,8 +334,28 @@ jobs:
     needs: ci-ok
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
-      contents: write # release tag
+      contents: read
     uses: ./.github/workflows/deploy.yml
     with:
       environment: production
     secrets: inherit
+
+  release-tag:
+    needs: deploy-production
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.deploy-production.outputs.smoke_passed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Tag the release (API call, no checkout)
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 13).replace('T', '-');
+            await github.rest.git.createRef({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              ref: `refs/tags/release-${stamp}`,
+              sha: context.sha,
+            });

@@ -9,6 +9,10 @@ on:
       environment:
         type: string
         required: true
+    outputs:
+      smoke_passed:
+        description: True only when the deployed endpoint passed the smoke test.
+        value: ${{ jobs.smoke.outputs.passed }}
   workflow_dispatch:
     inputs:
       environment:
@@ -111,6 +115,7 @@ jobs:
         name: Resolve the Vercel project for this app
         env:
           APP: ${{ matrix.app }}
+          TARGET: ${{ inputs.environment }}
           ID_API: ${{ secrets.VERCEL_PROJECT_ID_API }}
           ID_CUSTOMER: ${{ secrets.VERCEL_PROJECT_ID_CUSTOMER }}
           ID_WORKSPACE: ${{ secrets.VERCEL_PROJECT_ID_WORKSPACE }}
@@ -120,6 +125,10 @@ jobs:
             api) id="$ID_API" ;; customer) id="$ID_CUSTOMER" ;; workspace) id="$ID_WORKSPACE" ;; console) id="$ID_CONSOLE" ;;
           esac
           if [ -z "$id" ] || [ ! -d "apps/$APP" ]; then
+            if [ "$TARGET" = "production" ]; then
+              echo "::error::Production app or project ID missing: $APP"
+              exit 1
+            fi
             echo "::notice::apps/$APP or its Vercel project id is missing; skipping."
             echo "skip=true" >> "$GITHUB_OUTPUT"
           else
@@ -157,28 +166,12 @@ jobs:
       contents: read
     env:
       API_BASE_URL: ${{ vars.API_BASE_URL }}
+    outputs:
+      passed: ${{ steps.health.outputs.passed }}
     steps:
-      - name: Health check
+      - id: health
+        name: Health check
         run: |
           if [ -z "$API_BASE_URL" ]; then echo "::notice::API_BASE_URL not set; skipping."; exit 0; fi
           curl --fail --silent --show-error --retry 5 --retry-delay 10 "${API_BASE_URL%/v1}/v1/health"
-
-  release-tag:
-    needs: smoke
-    if: inputs.environment == 'production'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: write
-    steps:
-      - name: Tag the release (API call, no checkout)
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        with:
-          script: |
-            const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 13).replace('T', '-');
-            await github.rest.git.createRef({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              ref: `refs/tags/release-${stamp}`,
-              sha: context.sha,
-            });
+          echo "passed=true" >> "$GITHUB_OUTPUT"
