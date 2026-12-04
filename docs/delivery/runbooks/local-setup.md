@@ -29,6 +29,8 @@ Done once by Gordon; agents never create repositories or change GitHub settings.
 
    ```bash
    git init -b main
+   git config user.name "Gordon"                    # every commit carries this identity (D-186)
+   git config user.email "gmatsiko@byanyuma.com"
    git add .
    git status --short        # no .DS_Store and no .env files listed
    git commit -m "docs: add the veryheard documentation"

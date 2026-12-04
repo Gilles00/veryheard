@@ -74,6 +74,10 @@ links, not the whole tree.
 - One work item per session (`docs/delivery/work-items/`). Before coding, list the steps, the documents
   you read and your questions; then build.
 - Branch from `develop`: `<type>/m<N>-<short-name>`. Conventional Commits with `Refs: M<N>.<n>`.
+- **Every commit's author and committer is `Gordon <gmatsiko@byanyuma.com>`** (D-186), for Claude Code, its subagents,
+  Codex and every other agent. Check `git config user.name` and `git config user.email` before the first commit of a
+  session and set them if they differ; never commit under another identity or override it with `-c user.*`,
+  `GIT_AUTHOR_*` or `GIT_COMMITTER_*`. A `Co-Authored-By:` trailer may credit the agent.
   **Every migration, RLS change and command function is its own PR** (D-052). Keep PRs under ~400 changed
   lines where possible.
 - Review before opening: run the `reviewer` subagent (and `security-reviewer` for auth, RLS, billing, AI safety,
@@ -193,6 +197,7 @@ finding. Docs: `docs/delivery/testing/README.md` lists the tests each kind of ch
 
 ### Agent guardrails (D-169)
 
+- Treat as P1: a commit in the PR whose author or committer is not `Gordon <gmatsiko@byanyuma.com>` (D-186).
 - Treat as P0: a change that widens `.claude/settings.json`, weakens or removes a rule in `.claude/hooks/guard.mjs`,
   or gives a subagent edit tools it did not have, unless Gordon wrote it or approved it in the PR.
 

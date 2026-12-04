@@ -10,6 +10,20 @@ Branching and PR rules (D-051, D-052), the review loop (D-123, D-168) and merge 
   `fix/m4-reopen-window`, `docs/decisions-q032`).
 - Never commit directly to `main` or `develop`. Never force-push shared branches.
 
+## Commit identity (D-186)
+
+Every commit, by Gordon or by any agent, is authored and committed as `Gordon <gmatsiko@byanyuma.com>`. Set it once in
+each clone (worktrees share it) and check it at the start of a session:
+
+```bash
+git config user.name "Gordon"
+git config user.email "gmatsiko@byanyuma.com"
+git config user.name; git config user.email   # check
+```
+
+Never commit with another identity or override it (`-c user.*`, `GIT_AUTHOR_*`, `GIT_COMMITTER_*`). Agents may add a
+`Co-Authored-By:` trailer. Reviewers treat any other author or committer in a PR as P1 (AGENTS.md).
+
 ## Commit messages (Conventional Commits)
 
 ```
