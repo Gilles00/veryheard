@@ -37,7 +37,7 @@ You were signed out everywhere else." States: link expired or used ("Ask for a n
 
 **A53 Two-step check** — After the password or link, when the person has a method or the role needs one. Shows the
 method used last: passkey (*Use your passkey*), authenticator code (six-cell `OtpInput`), or email code where the
-organisation allows it (*Send code to g•••@fernway.test*). *Try another way* lists the person's other methods and
+organisation allows it (*Send code to* `g•••@fernway.test`). *Try another way* lists the person's other methods and
 *Use a backup code*. *Can't use any of these?* → A56. There is no "remember this device" option (staff sessions
 already last 12 hours **DEFAULT**). States: wrong code, too many tries (15-minute pause), passkey cancelled, verifying. The same
 check opens as a dialog for a step-up before an `aal2` action ("Confirm it's you to change roles").

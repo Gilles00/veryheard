@@ -9,6 +9,38 @@ on:
       environment:
         type: string
         required: true
+    # Every secret this workflow reads, passed by name from ci.yml (no `secrets: inherit`). They live in the GitHub
+    # Environments (D-055); each job sets `environment:` and reads that environment's value. Not required, so every
+    # job keeps skipping with a notice while an environment is not set up yet.
+    secrets:
+      SUPABASE_ACCESS_TOKEN:
+        required: false
+      SUPABASE_PROJECT_REF:
+        required: false
+      SUPABASE_DB_PASSWORD:
+        required: false
+      STRIPE_WEBHOOK_SECRET:
+        required: false
+      META_APP_SECRET:
+        required: false
+      EMAIL_WEBHOOK_SECRET:
+        required: false
+      SEND_EMAIL_HOOK_SECRET:
+        required: false
+      EMAIL_PROVIDER_API_KEY:
+        required: false
+      VERCEL_TOKEN:
+        required: false
+      VERCEL_ORG_ID:
+        required: false
+      VERCEL_PROJECT_ID_API:
+        required: false
+      VERCEL_PROJECT_ID_CUSTOMER:
+        required: false
+      VERCEL_PROJECT_ID_WORKSPACE:
+        required: false
+      VERCEL_PROJECT_ID_CONSOLE:
+        required: false
     outputs:
       smoke_passed:
         description: True only when the deployed endpoint passed the smoke test.
@@ -28,7 +60,6 @@ concurrency:
 
 env:
   SUPABASE_CLI_VERSION: '3.4.0'
-  VERCEL_CLI_VERSION: '66.6.0'
 
 jobs:
   database:
@@ -41,13 +72,14 @@ jobs:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
       DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      TARGET: ${{ inputs.environment }}
     outputs:
       ready: ${{ steps.check.outputs.ready }}
     steps:
       - id: check
         run: |
           if [ -z "$PROJECT_REF" ] || [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
-            echo "::notice::Supabase secrets for ${{ inputs.environment }} are not set; skipping deploy."
+            echo "::notice::Supabase secrets for $TARGET are not set; skipping deploy."
             echo "ready=false" >> "$GITHUB_OUTPUT"
           else
             echo "ready=true" >> "$GITHUB_OUTPUT"
@@ -136,9 +168,14 @@ jobs:
             echo "id=$id" >> "$GITHUB_OUTPUT"
           fi
       - if: steps.project.outputs.skip == 'false'
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - if: steps.project.outputs.skip == 'false'
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
+      # The Vercel CLI is a root devDependency pinned in pnpm-lock.yaml (M0.1), never an ad-hoc global install (D-124).
+      - if: steps.project.outputs.skip == 'false'
+        run: pnpm install --frozen-lockfile
       - name: Build and deploy with the Vercel CLI
         if: steps.project.outputs.skip == 'false'
         working-directory: apps/${{ matrix.app }}
@@ -146,7 +183,7 @@ jobs:
           VERCEL_PROJECT_ID: ${{ steps.project.outputs.id }}
           TARGET: ${{ inputs.environment }}
         run: |
-          npm install --global "vercel@${VERCEL_CLI_VERSION}"
+          export PATH="$GITHUB_WORKSPACE/node_modules/.bin:$PATH" # the CLI from the root lockfile
           if [ "$TARGET" = "production" ]; then
             vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
             vercel build --prod --token="$VERCEL_TOKEN"
