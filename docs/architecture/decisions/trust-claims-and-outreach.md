@@ -1,11 +1,13 @@
 # Decisions: trust, claims and outreach to businesses
 
 ## Latest decisions (2026-11-25)
+
 | ID | Decision | Why |
 |---|---|---|
 | D-127 | **Calls and texts to businesses are switched on per market, after legal sign-off** **DEFAULT** (amends D-070 and D-077; Q-035). Automated (AI-voice) verification calls and case-link SMS are **off in every market** until a lawyer confirms them for that market (in the US the TCPA treats AI-generated voices as artificial voices and needs consent for calls to mobile numbers, and business texting needs A2P 10DLC registration; the UK, EU and others have their own rules). Until then, outreach to a business that is not on Veryheard uses: an email to a published business address (with the same content rules as D-070), the claim link the customer can share themselves ("Know someone at <company>?"), and the listing in search (D-078). Market switches live in console S12 (`outreach_calls_enabled`, `outreach_sms_enabled` per market) and the outreach job checks them on every attempt | Automated calls to numbers that never consented carry heavy statutory damages in the US and fines elsewhere; the claim flow works without them |
 
 ## Foundation decisions
+
 | ID | Decision | Why |
 |---|---|---|
 | D-069 | **Cases for companies not on Veryheard** (user, 2026-11-23): (amended by D-078: findable in search once the number is confirmed) when the customer confirms a company that is not on Veryheard, the system creates an **unclaimed** organisation and profile from what the customer gave (`claim_status = unclaimed`, no members) and opens the case in the new state `pending_company`, with no SLA clocks. Unclaimed profiles are **private**: not in Discover, search or any public page; only customers with a case see them, and the AI matches them so later cases join the same profile (amends D-005; public listing is Q-024). Profiles only for businesses and organisations, never private individuals | Customers can raise a case with any business, and every case is a reason for that business to join, without turning Veryheard into a public complaints board |

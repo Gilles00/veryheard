@@ -28,6 +28,7 @@ domain file. Ownership and migration rules: `docs/architecture/database-ownershi
 | `tests.md` | Mandatory pgTAP tests |
 
 ## Conventions
+
 - Schemas: `app` (business tables, views, command functions), `private` (helpers, system functions, inboxes,
   job state), `audit` (append-only audit). None is exposed through the Data API (D-111).
 - Tables plural `snake_case`; PK `id uuid default gen_random_uuid()` (UUID v7 from clients for `client_id`);
@@ -54,6 +55,7 @@ domain file. Ownership and migration rules: `docs/architecture/database-ownershi
   `docs/features/privacy-and-data-rights/README.md`.
 
 ## Later
+
 Directory and claims (M15): `pins (user_id, org_id, position)`, `case_claims`. Analytics (M16): rollup tables.
 Knowledge and AI agents (M11, D-150, D-153–D-159): `kb_articles`, `kb_article_versions`, `kb_collections`,
 `kb_article_collections`, `kb_sources`, `kb_chunks`, `org_ai_policy`, `ai_agents`, `ai_agent_versions`,

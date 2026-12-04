@@ -5,6 +5,7 @@ Command shape and grants: `docs/architecture/api-boundary.md` §4. Each command 
 builds each one.
 
 ## Helper functions (`private`)
+
 - `set_updated_at()`, `forbid_mutation()` (append-only tables), `emit_event(org_id, type, version, aggregate,
   aggregate_id, payload)`.
 - `is_member(p_org_id) → bool`: active membership, active profile, organisation `active` or `onboarding`.
@@ -30,6 +31,7 @@ builds each one.
   pending shares → `contact_shares`, events and customer notifications; one transaction (M8–M9).
 
 ## Further helpers
+
 - `layer_visible(p_layer, p_org_id, p_object_kind, p_object_id) → bool` (D-122).
 - `emit_event(...)` also routes to pgmq queues via `private.event_routes` and sends realtime hints.
 - `rate_limit_hit(p_key, p_limit, p_window) → bool`, `idempotency_begin(...)`, `idempotency_finish(...)`.
@@ -38,6 +40,7 @@ builds each one.
 - `ping_consumer(p_queue)` (pg_cron → pg_net → `/internal/jobs/<queue>`).
 
 ## Commands by milestone
+
 | Module | RPCs |
 |---|---|
 | M1 | `auth_context()`, `update_my_profile`, `org_sign_up`, `org_create` (platform), `org_invite_member`, `org_resend_invitation`, `org_revoke_invitation`, `preview_invitation` (anon), `org_accept_invitation`, `org_update_member`, `org_suspend_member`, `org_reactivate_member`, `org_remove_member`, `platform_add_staff`, `platform_set_flag`, the security commands (M1.4, M1.9) and `org_update_security_policy`, `org_reset_member_two_step`: specifications in *M1 command specifications* below. Listed here before but built by the item whose screen uses them: `org_update_settings` (A00 step 1, M2.3), `org_upsert_branch` (M2.2), `org_upsert_role`, `org_set_role_active`, `org_upsert_team` (A09 complete, M10.3) |
@@ -54,6 +57,7 @@ builds each one.
 | M14 | `request_my_data_export`, `request_account_deletion`, `cancel_account_deletion`, `org_handle_privacy_request`, `org_set_retention`, `platform_set_legal_hold` |
 
 ## M1 command specifications
+
 Every command below follows `docs/architecture/api-boundary.md` §4 (`security definer`, `set search_path = ''`,
 `revoke execute … from public, anon`, `grant execute … to authenticated` unless a row says otherwise), raises the
 listed codes as `P0001`, writes `org_audit_log` / `platform_audit_log` through `private.audit_org(...)` /
@@ -63,6 +67,7 @@ no raw secret reaches SQL or its logs. "Admin call" = the Auth admin API call Dj
 before commit (D-181 DEFAULT); if it fails, the transaction rolls back.
 
 ### Identity and organisations (M1.1, M1.3, M1.6, M1.10)
+
 | Command → returns | Who | Checks → codes | Effects |
 |---|---|---|---|
 | `auth_context(p_device_label text, p_ip_prefix text, p_country text) → jsonb` (`Me`) | `authenticated` (anonymous users too) | — | Creates the caller's `profiles` row if missing; from M1.9 records `sign_in` once per `session_id` and `new_device` for an unseen device label and IP prefix in 90 days; at `aal2` cancels a `waiting` recovery request (D-173). Returns profile, active and suspended memberships with permissions and scopes, platform roles, `app_config`, flags and (M1.4) `two_step` |
@@ -73,6 +78,7 @@ before commit (D-181 DEFAULT); if it fails, the transaction rolls back.
 | `platform_set_flag(p_flag_key, p_default_on, p_rules jsonb, p_reason) → void` | `is_platform('product_ops')` and `aal2` | `FORBIDDEN`, `MFA_REQUIRED`, `NOT_FOUND`, `VALIDATION_FAILED` | `feature_flags`, `feature_flag_rules`; `platform_audit_log`; event `flag.changed` |
 
 ### Invitations and members (M1.5)
+
 | Command → returns | Who | Checks → codes | Effects |
 |---|---|---|---|
 | `org_invite_member(p_org_id, p_email citext, p_role_key, p_title, p_scopes jsonb) → jsonb` (`{ invitation, token }`) | `can_act(p_org_id, 'team.manage')` and `aal2` | `NOT_FOUND` (not a member), `FORBIDDEN` (owner role by a non-owner), `MFA_REQUIRED`, `ORG_INACTIVE`, `CONFLICT` (active or suspended member with that email; pending invitation exists), `VALIDATION_FAILED` (`email`: `INVALID`; `role_key`: `UNKNOWN_ROLE`, `ROLE_INACTIVE`; `scopes`: `UNKNOWN_SCOPE`) | `org_invitations` (`token_hash` = SHA-256 of `gen_random_bytes(32)`, 7 days); audit `invitation.created`; event `membership.invited` (`invitation_id`, `role_key`; no email) |
@@ -84,6 +90,7 @@ before commit (D-181 DEFAULT); if it fails, the transaction rolls back.
 | `org_suspend_member(p_membership_id, p_reason)`, `org_reactivate_member(p_membership_id)`, `org_remove_member(p_membership_id, p_reason)` → `Member` / void | `team.manage` and `aal2` | `NOT_FOUND`, `FORBIDDEN` (yourself; an owner by a non-owner), `MFA_REQUIRED`, `LAST_OWNER`, `INVALID_STATE` | `status` = `suspended` / `active` / `removed` (no row deleted); audit; event `membership.changed`. `private.is_member` is false from the next statement, so the next request fails |
 
 ### Two-step sign-in, passwords and sessions (M1.4, M1.9)
+
 | Command → returns | Who | Checks → codes | Effects |
 |---|---|---|---|
 | `my_security_overview() → jsonb` (`SecurityOverview`) | `authenticated` | — | Read only (own factors from `auth.mfa_factors`, identities, backup codes left, policy, recovery state) |
@@ -100,6 +107,7 @@ before commit (D-181 DEFAULT); if it fails, the transaction rolls back.
 | `org_reset_member_two_step(p_membership_id, p_reason) → void` | `team.manage` and `aal2` on the row's org | `NOT_FOUND`, `FORBIDDEN` (yourself; an owner by a non-owner), `MFA_REQUIRED` | Deletes the member's backup codes and step-ups; `security_events` `two_step_reset`; audit with reason; event `security.notice`; then admin calls: delete each of the member's factors |
 
 ### Recovery (M1.9, D-173)
+
 | Command → returns | Who | Checks → codes | Effects |
 |---|---|---|---|
 | `begin_recovery(p_code_hmac) → jsonb` (`RecoveryRequest` + address) | `authenticated` with at least one factor | `RECOVERY_LOCKED`, `INVALID_STATE` (no factor), `RATE_LIMITED` | `account_recovery_requests` (`kind` = `sole_owner_email` for the only active owner of an organisation with no active admin, else `email`; `session_id`; code valid 10 minutes); `security_events` `recovery_requested`; event `security.notice` (account email; for staff every owner and admin of their organisations) |
@@ -111,6 +119,7 @@ before commit (D-181 DEFAULT); if it fails, the transaction rolls back.
 | `private.bootstrap_root(p_email citext) → void` | `postgres` only (SQL editor, once per environment) | raises if any root exists or no verified account has that email | `platform_staff` with `{root}`; `platform_audit_log` |
 
 ### Audit and events (M1.2)
+
 `private.audit_org(p_org_id, p_action, p_entity, p_entity_id, p_before jsonb, p_after jsonb, p_reason)` and
 `private.audit_platform(p_action, p_entity, p_entity_id, p_before, p_after, p_reason)` take the actor from
 `auth.uid()` (or `system` under `service_worker`), keep `ip` as the IP prefix Django sets for the transaction
@@ -121,6 +130,7 @@ broken id or null; `jobs.audit_anchor` (`@system_task`, nightly) copies the newe
 (D-167).
 
 ## Further commands
+
 | Milestone | Commands |
 |---|---|
 | M3 | `unsend_message`, `pin_message`, `unpin_message`, `upsert_saved_reply`, `ingest_channel_message` (system) |
@@ -134,12 +144,14 @@ broken id or null; `jobs.audit_anchor` (`@system_task`, nightly) copies the newe
 | M14 | `private.run_deletion(p_request_id)` (system, writes `audit.deletion_receipts`) |
 
 ## System functions (`private`, executed by `service_worker` or `pg_cron`)
+
 `run_escalations(p_now)`, `recompute_due_timers(p_now)`, `auto_close_cases(p_now)`, `expire_grants(p_now)`,
 `pending_company_followups(p_now)`, `run_retention(p_now)`, `refresh_rollups(p_now)`,
 `cleanup_ephemeral(p_now)`, `verify_platform_audit_chain()`, `ping_consumer(p_queue)`,
 `ingest_provider_event(...)`, `ingest_channel_message(...)`, `sync_subscription_from_stripe(...)`.
 
 ## Views (all `security_invoker = true`)
+
 `public_business_profiles` (safe public fields plus `claim_status`; claimed active companies, and unclaimed ones
 only once `unclaimed_listed_at` is set, D-078; never contact points, case counts or reply times for unclaimed),
 `my_company_cards` (name, initials, industry, area and claim status of companies the customer has a conversation
@@ -148,4 +160,5 @@ company display), `my_cases` (customer list with customer label and next step), 
 (customer-visible events + public messages for one case), `inbox_conversations` (staff list with unanswered
 time, assignee, SLA badge), `case_list` (staff), `my_tasks`, `queue_health` (counts by queue, at risk,
 breached).
+
 - `my_needs_you` (live cards, D-091), `my_ai_sessions`, `inbox_items`, `org_billing_summary`.

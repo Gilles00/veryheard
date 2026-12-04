@@ -1,6 +1,7 @@
 # Security testing
 
 ## Continuous (every PR, `ci.yml` and `codeql.yml`)
+
 - pgTAP isolation, role, scope, grant, support-access and layer tests (`tenant-isolation.md`).
 - API authz matrix per endpoint; schemathesis fuzzing from the contract; token-forgery tests (D-128).
 - Static analysis: CodeQL (JS/TS, Python, Actions), ruff + bandit (Python), ESLint security rules, `dart analyze`,
@@ -11,6 +12,7 @@
 - Security headers test on every web app and the API.
 
 ## What blocks a merge or a release (D-167)
+
 | Finding | Blocks |
 |---|---|
 | Any failing isolation, layer, authz, auth or red-team test | Merge |
@@ -23,6 +25,7 @@
 | Restore drill misses Q-049's targets | The next release after the drill, until the gap has a dated fix |
 
 ## Scheduled
+
 - Nightly on staging: end-to-end journeys per role, ZAP baseline scan (passive) of the web apps and API, live AI
   red-team sets, Supabase advisors on staging.
 - Weekly: CodeQL full scan; OpenSSF Scorecard (optional).
@@ -30,11 +33,13 @@
   GitHub/Vercel/Supabase/Cloudflare/Stripe member.
 
 ## Before launch and yearly
+
 - External penetration test of web, API and mobile apps (M14.5) and before the first BPO or enterprise customer.
 - Mobile: MASVS-style review (storage of tokens, work-cache encryption and wipe, deep-link handling, TLS).
 - Load test to the SLOs; abuse test of anonymous flows (Turnstile, limits).
 
 ## Test cases that must exist (selection)
+
 | Case | Where |
 |---|---|
 | JWT with `alg=none`, wrong `kid`, expired, wrong `aud`/`iss` refused | `apps/api/tests/test_auth.py` |

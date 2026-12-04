@@ -14,5 +14,6 @@ System tables no client and no customer-facing code ever reads. Created in M0–
 | `private.ai_route_health` | see `ai-and-vectors.md` | AI gateway | Live |
 | `private.outbound_jobs` | defined in `channels.md` | `jobs.outbound` | 90 days |
 | `private.cron_runs` | `job`, `started_at`, `finished_at`, `result jsonb` | Job observability (in addition to `cron.job_run_details`) | 30 days |
+
 All are RLS-enabled with no policies (deny all) and accessed only through `security definer` functions executed by
 `service_worker` or by the API's request pipeline functions (`private.idempotency_*`, `private.rate_limit_hit`).

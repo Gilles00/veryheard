@@ -14,6 +14,7 @@ flows, sample data) in `docs/design/figma-index/figma-brief.md`.
 | `bpo/` | BPO teams (Phase 3) | `apps/workspace` | B01–B10 |
 
 ## Rules for every screen
+
 - Built from the shared components and tokens (`docs/design/components/README.md`, D-046); no raw values.
 - Every state is built: loading (skeletons), empty, error with retry, offline, permission denied, and the
   long-text / large-number / RTL-ready variants (`docs/design/figma-index/figma-brief.md` §13).

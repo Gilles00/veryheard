@@ -5,6 +5,7 @@ iPhone Simulator, through Apple's `safaridriver`, which ships with macOS. They c
 everything else stays in Playwright (`browser-tests.md`).
 
 ## Storage
+
 - **No downloads.** Safari and `safaridriver` come with macOS. The iPhone run uses an iOS Simulator runtime that
   Xcode already has (installed for Flutter work). When none is installed, the iPhone run is skipped. Never
   download one: `xcodebuild -downloadPlatform`, `xcodebuild -downloadAllPlatforms` and `xcrun simctl runtime add`
@@ -14,12 +15,14 @@ everything else stays in Playwright (`browser-tests.md`).
 - **Screenshots** of failures go to `tests/safari/.artifacts/` (git-ignored, overwritten on every run).
 
 ## Privacy
+
 Safari runs these tests in separate automation windows with an orange address bar. Each session starts empty, like
 a private window, and cannot read your history, AutoFill data or saved passwords. While a test runs, Safari puts a
 "glass pane" over the window so stray clicks do not interfere; to stop a stuck test, click the window and choose
 **Stop Session**.
 
 ## Setup (Gordon, once)
+
 1. Enable automation: run `safaridriver --enable` in Terminal (it asks for your Mac password), or in Safari choose
    Develop → Developer Settings… → **Allow remote automation**.
 2. Check for an iPhone runtime: `xcrun simctl list runtimes` should list an iOS runtime. If it does not, iPhone
@@ -28,6 +31,7 @@ a private window, and cannot read your history, AutoFill data or saved passwords
    Inspector** and **Remote Automation** (the settings Apple lists for iPhones).
 
 ## Running
+
 Root `package.json` script: `"e2e:safari": "node --test --test-concurrency=1 \"tests/safari/*.test.ts\""`. Safari
 allows one automation session at a time, so tests run one by one. Node 26 runs the `.ts` files directly (type
 stripping): erasable TypeScript only (no enums, no parameter properties, `.ts` extensions in imports).
@@ -42,6 +46,7 @@ stripping): erasable TypeScript only (no enums, no parameter properties, `.ts` e
 (default 4447) changes the driver's port.
 
 ## Journeys
+
 | Journey | Added with |
 |---|---|
 | Customer home loads (smoke) | M0.6 |
@@ -52,18 +57,21 @@ stripping): erasable TypeScript only (no enums, no parameter properties, `.ts` e
 | Describe a problem to Veryheard AI and send the drafted case | M8 |
 
 ## Who runs it, and when
+
 - **Claude Code on Gordon's Mac**, for work items that change customer web screens, once step 1 of the setup is
   done. The PR says "Real Safari: passed" or gives the skip reason. Safari windows open while it runs.
 - **Before each production release**, against staging (release checklist).
 - **Not in CI**: GitHub covers Safari with WebKit (D-143).
 
 ## Writing tests
+
 - Find elements the way a person does: `findByText`, `findByLabel`. Use `find('[data-testid=…]')` only when nothing
   visible identifies the element.
 - Each test starts and quits its own session and saves a screenshot when it fails.
 - Test accounts use `@veryheard.test` addresses (`E2E_TEST_PASSWORD`).
 
 ## Reference client
+
 M0.6 copies these files into `tests/safari/`. The WebDriver calls were checked against ChromeDriver, which speaks
 the same W3C protocol; the Safari capabilities follow Apple's documentation and get their first real run on the
 Mac in M0.6.

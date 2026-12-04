@@ -4,12 +4,14 @@ A work item is one buildable task with exact reading links, so an agent reads on
 one session = one PR (migrations, RLS changes and commands are always their own item, D-052).
 
 ## Where they live
+
 `docs/delivery/work-items/m<N>/M<N>.<n>-<short-name>.md`; a roadmap row split into several PRs uses letters
 (`M1.4a`, `M1.4b`, …) and the folder's `README.md` lists the items in build order with their dependencies. M0–M14 have work-item coverage. Umbrella handoffs must be split into PR-ready children when D-052 requires it. For later milestones without a set, the first
 session of the milestone writes its items from `docs/delivery/roadmap/m<N>.md` in one docs PR (title
 `docs(work-items): m<N>`), using `TEMPLATE.md`. Gordon reviews that PR before building starts.
 
 ## How to write one
+
 - Split roadmap rows so that each item fits one PR (< ~400 changed lines where possible).
 - **Read** lists only the files (and sections) the item needs — contracts first, then features, then
   architecture, then experiences/design.
@@ -19,5 +21,6 @@ session of the milestone writes its items from `docs/delivery/roadmap/m<N>.md` i
 - **Open questions** link to `open-questions.md`; a blocking question stops the item.
 
 ## Status
+
 Each item file has a `Status:` line (`TODO`, `IN PROGRESS`, `IN REVIEW`, `DONE`, `BLOCKED (Q-xxx)`); the roadmap row
 mirrors it when the PR merges.

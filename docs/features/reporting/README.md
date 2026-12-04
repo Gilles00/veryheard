@@ -5,6 +5,7 @@ console (S01, S08) and any public figure (C23). Dashboards show the definition, 
 and data freshness next to every number. Sandbox cases (`is_sandbox`) are always excluded.
 
 ## Rules
+
 - Times are **working time** in the SLA policy's calendar unless the metric says "elapsed".
 - Medians, not averages, for durations. Show the sample size; below 20 cases show "Not enough data" instead of
   a number.
@@ -13,6 +14,7 @@ and data freshness next to every number. Sandbox cases (`is_sandbox`) are always
 - Never rank people on raw counts; workload metrics are adjusted for complexity and hours.
 
 ## Service metrics
+
 | Metric | Definition | Notes |
 |---|---|---|
 | First-response time | Working time from `received_at` to the first qualifying public reply (docs/features/service-levels/README.md) | Median; per case |
@@ -31,6 +33,7 @@ and data freshness next to every number. Sandbox cases (`is_sandbox`) are always
 | Root causes | Share of resolved cases by root-cause code | Top 10 with "uncoded" shown |
 
 ## Network and business metrics (console)
+
 | Metric | Definition |
 |---|---|
 | Active customers (WAU / MAU) | Distinct customers who sent a message or opened a case in 7 / 30 days |
@@ -41,6 +44,7 @@ and data freshness next to every number. Sandbox cases (`is_sandbox`) are always
 | Gross margin | Revenue minus infrastructure, messaging, AI, payment fees and support costs, per plan |
 
 ## Veryheard AI and claims (M8–M9)
+
 | Metric | Definition |
 |---|---|
 | Intake completion | Intakes submitted / intakes started (a started intake = the customer sent at least one message in a new intake) |
@@ -65,6 +69,7 @@ and data freshness next to every number. Sandbox cases (`is_sandbox`) are always
 | Claim rate without calls | Claims within 30 days for unclaimed companies reached by email or shared link only (D-127) / those companies |
 
 ## Company AI agent (M11, D-146–D-149)
+
 Per company, channel and period: AI answers sent; drafts sent unchanged, edited and discarded; approvals,
 corrections and flags after send; hand-offs by reason; time to first answer by AI and by people (separately,
 never blended); review lag against the review target; knowledge gaps (hand-offs "not in knowledge" by topic);
@@ -82,10 +87,12 @@ disputed findings, sample size. Never by staff member. Case assistant: suggestio
 Knowledge curator: drafts published / discarded, gaps closed.
 
 ## Public company metric (Phase 2, Q-015)
+
 "Replies in about X" (wording fixed by D-067): median conversation reply time over the last 30 days, rounded up to a friendly unit
 (15 min, 30 min, 1 h, 2 h, 4 h, 1 day), shown only with ≥ 20 qualifying conversations; the company can hide it.
 
 ## How metrics are computed
+
 - Rollup tables refreshed by `private.refresh_rollups(p_now)` every 15 minutes and nightly; dashboards read
   rollups through views scoped by RLS; no raw identifiers leave the database (privacy rules).
 - Every metric has a SQL definition in the migration that creates it and a pgTAP test with a fixed data set.

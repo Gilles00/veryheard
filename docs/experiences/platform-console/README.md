@@ -6,6 +6,7 @@ Figma: page 25 Platform console: every page S00–S15 (S05 BPO providers drawn f
 designed in Figma before they are built, or built from the design system only with Gordon's recorded answer (D-161); screenshots in the PR.
 
 ## Access
+
 - Own domain `console.veryheard.com`, own Vercel project; optional IP allow-list (Vercel firewall) once there are
   staff outside one location.
 - Sign-in (S00, S00a forgot password, S00b new password): email and password or a passkey, then a passkey or authenticator code (never an email code, D-164); every `platform_*` RPC checks `private.is_platform(role)` and `aal2`. Screens: `docs/experiences/company-workspace/sign-in-and-security.md`.
@@ -15,6 +16,7 @@ designed in Figma before they are built, or built from the design system only wi
   app's own sign-in (D-120); cookies `SameSite=Strict`.
 
 ## Layout
+
 Sidebar: Dashboard · Organisations · Verification & Trust · Consumer Safety · BPO Providers (Phase 3) ·
 Subscriptions & Billing · Usage & Integrations · Analytics · Incidents & Operations · Data Governance ·
 Audit & Access · Product Configuration · Settings. Items follow the member's platform roles; a page opened from a link
@@ -24,6 +26,7 @@ case or message content, D-029) and the notifications bell (work for the member'
 bottom of the sidebar opens the account menu: *Your account*, *Security & sign-in*, *Notifications*, *Sign out*.
 
 ## Screens
+
 | ID | Screen | View | Actions | Boundary | Module |
 |---|---|---|---|---|---|
 | S01 | Dashboard | New / active / verified companies, weekly and monthly active customers, cases created and resolved, customers active with ≥ 2 companies, MRR, NRR, active seats, open incidents, uptime, fraud flags | Filter by market, plan, period; open queues | Counts and aggregates only | M13 (metrics M16) |
@@ -43,6 +46,7 @@ bottom of the sidebar opens the account menu: *Your account*, *Security & sign-i
 | S15 | Your account | Profile, Security & sign-in (the A55 page: passkeys, authenticator, backup codes, password, devices; email codes not allowed as a second step, D-164), Notifications, Language & display | Add or remove methods, new backup codes, sign out other devices | Own account only; roles are changed by another member in S13 Security & access | M13 |
 
 ### S13 Settings tabs
+
 | Tab | Controls | Guardrail |
 |---|---|---|
 | Platform identity | Operator legal entity, support domain, URLs, global branding | Governance approval |
@@ -63,6 +67,7 @@ bottom of the sidebar opens the account menu: *Your account*, *Security & sign-i
 | Audit & compliance | Audit retention, access reports, vendor reviews, incidents | Independent reviewer where possible |
 
 ## v3 additions to S13 Settings
+
 | Tab | Controls | Guardrail |
 |---|---|---|
 | Markets & localisation | Adds outreach switches per market (email, calls, SMS; D-127), Stripe currencies and tax settings per market, high-risk categories per market | Calls and SMS only with a recorded legal sign-off |
@@ -71,6 +76,7 @@ bottom of the sidebar opens the account menu: *Your account*, *Security & sign-i
 | Maps | Google Maps quotas and spend per key | Alert at 80 % of budget |
 
 ## What each action opens
+
 Every action that changes something opens a dialog (or a drawer for a record) over the page it came from, asks for a
 reason where the change affects a company or a person, names the second approver where one is needed, and ends with a
 short confirmation (toast) saying what happened and what happens next. Kill switches act at once without approval and
@@ -97,6 +103,7 @@ Values shown in the S13 tabs and dialogs (limits, periods, budgets, thresholds) 
 cite a decision are rules.
 
 ## MVP subset (M13, before the first pilot)
+
 S02 (create org, status), S03 (manual verification), S04 (reports queue), S11 (audit, support access approval),
 S12 (flags, app minimum versions, onboarding templates), S06 (plans and seat counts without payments), S01 with
 simple counts. S14 arrives with M8–M9. Everything else as its module arrives.

@@ -5,6 +5,7 @@ A chat launcher companies paste on their own website (`embed.js`), opening a pan
 
 Embedded on company websites; same visual language at a smaller scale, with the company's logo in the header and
 a quiet "Powered by Veryheard" footer.
+
 - **G01 Launcher**: round button bottom-right with unread dot; optional greeting bubble ("Questions? Chat with
   Fernway").
 - **G02 Welcome**: company header with verified badge and hours, welcome message, `Start a chat`. Option `Sign in
@@ -18,6 +19,7 @@ Desktop panel 380 × 640; full-screen on mobile web. No company accent colours (
 its logo and name.
 
 ## Guest entry and handoff
+
 - The loader checks the page's origin against the company's allowed domains; the panel's
   `frame-ancestors` allows only those domains (D-129).
 - A visitor starts as a **guest** (anonymous Supabase session after a Turnstile check); the guest sees only the
@@ -31,5 +33,6 @@ its logo and name.
 - Pre-chat fields are limited to name and an optional email (D-095); no phone field.
 
 ## API used
+
 `POST /v1/widget/sessions`, `GET /v1/widget/config/{widget_key}`, then the normal conversation endpoints with the
 guest's token. Contract: `docs/contracts/http/paths/widget.yaml`.

@@ -6,7 +6,8 @@ Figma Foundations (D-064, D-065). Source of truth: Figma variables → `packages
 Defined as Figma variables, exported to `packages/ui/tokens.json`, generated into the Tailwind theme and the
 Flutter theme (D-046). Tailwind's default palette is removed.
 
-### Colour
+## Colour
+
 | Token | Hex | Use | Contrast |
 |---|---|---|---|
 | `black` | `#1C1C1C` | Primary text, primary buttons | 17:1 on white |
@@ -33,6 +34,7 @@ Colour never carries meaning alone: every status also has a label or icon. A `#D
 (1.5:1) would fail the 3:1 rule for form fields; inputs use `border-input`.
 
 ### Typography
+
 | Style | Font | Size / line | Weight | Use |
 |---|---|---|---|---|
 | `display` | Bricolage Grotesque | 28 / 34 | 700 | Onboarding headlines, empty-state titles |
@@ -43,6 +45,7 @@ Colour never carries meaning alone: every status also has a label or icon. A `#D
 | `small` | Work Sans | 14 / 20 | 400 | Previews, secondary lines |
 | `caption` | Work Sans | 12 / 16 | 500 | Timestamps, pill labels, counters |
 | `wordmark` | Bricolage Grotesque | 32 | 700, −0.5px | "Veryheard" wordmark |
+
 Website type (page 09, D-163). The site uses its own larger scale; titles of 22 px and below and body text of 16 px and below use the app styles above.
 
 | Style | Font | Size / line | Weight | Use |
@@ -61,6 +64,7 @@ Fonts: Bricolage pinned at `opsz 14`, `wdth 100`; Flutter bundles the same files
 the OS text size; layouts are tested at 200%.
 
 ### Space, radius, elevation, motion
+
 - Spacing scale (px / dp): 2, 4, 6, 8, 10, 12, 14, 16, 20, 24, 32, 40, 48 (6, 10 and 14 are half steps for dense workspace parts, D-162). Screen side padding 20.
 - Radius: `radius-xs` 4 (small marks, bars, checkbox squares), `radius-sm` 8 (chips, sidebar items), `radius-normal` 16 (cards, inputs, sheets' inner cards), `radius-bubble` 20 with
   a 6 tail corner, `radius-sheet` 32 (sheet top corners), `radius-full` (buttons, avatars, pills).
@@ -69,6 +73,7 @@ the OS text size; layouts are tested at 200%.
 - Motion: 150–250 ms ease-out; no motion that conveys meaning alone; respect reduced-motion settings.
 
 ## Icons and imagery
+
 Lucide outline icons (D-045), 24px default, 20px in dense rows. Company logos in a rounded square with initials fallback;
 people (the customer, agents) in a circle (D-067).
 Empty-state illustrations: simple line style, monochrome only (D-063), provided as SVG (web) and the same assets

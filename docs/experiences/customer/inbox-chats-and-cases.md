@@ -3,6 +3,7 @@
 Rules: `docs/features/conversations/`, `docs/features/cases/README.md`, `docs/features/service-levels/README.md`.
 
 ## Chats
+
 **C10 Chats** — P0 (pinned row P1). Header as every tab (D-067): large title "Chats" with the scan-QR action, then the
 search field "Ask or search" (opens C11, D-082). No pinned Veryheard AI row since D-081: the AI lives on Home. Optional row of pinned companies (P1, up to 8 logo squares). List of `ConversationRow`s sorted by last activity: logo, company name,
 verified badge, last message preview ("You: …" for own messages, "Case FWM-1042 resolved" for milestones),
@@ -34,10 +35,12 @@ result "number belongs to another business", talk to a person, refusal, AI unava
 from your photo (D-083), voice listening (D-086), sign in to send (D-087).
 
 ## Conversation
+
 **C30 Conversation** — P0. The heart of the app.
+
 - Header: back, logo, company name, verified badge, status line ("Replies in about 1 h · Open now" or "Closed ·
   opens 8:00 am"), a chip "2 open cases" when there are any (→ C40 filtered to this company), more menu (C12 items
-  + "Company profile").
+  - "Company profile").
 - Company not on Veryheard yet (D-069): `UnclaimedBadge` instead of the status line, a neutral banner ("<company>
   hasn't joined Veryheard yet. What you send here is added to your case and reaches them when they join."), own
   messages show one tick until the company joins.
@@ -75,11 +78,13 @@ FWM-1042 opened. We'll keep you posted here." with `View case`.
 **C36 Choose messages for a case** — P1. Multi-select mode on the conversation with a counter and `Add to case`.
 
 ## Cases
+
 **C40 Cases** — P0. Filter chips: `Open` (default), `Action needed`, `Resolved`, `Closed`. `CaseCard`: company logo
 and name, case number, title, `StatusPill` with the customer label, "Updated 2 h ago", ETA line when present.
 Sort: action needed first, then latest update. Empty state per filter.
 
 **C41 Case detail** — P0. Answers the three questions in the top half of the screen.
+
 - Header: back, case number, more menu (Copy case number, Withdraw case, Report).
 - Waiting for company (`pending_company`, D-069): pill "Waiting for company", `JoinTracker` in place of the
   progress bar (written → number checked by phone → link sent → they join → they reply), calls and notices in the activity, actions *Other ways to reach them* and *Withdraw case*; no Who / When.
@@ -123,16 +128,19 @@ Skippable. One rating per resolution.
 chats: "We found 2 earlier chats with Fernway. Add them to Veryheard?" `Add` / `Not now`.
 
 ## Notifications
+
 **C50 Notifications** — P0. Grouped Today / This week / Earlier. Types: new message, case opened, owner
 assigned, update published, details requested, expected date changed, resolved — please confirm, reopened,
 safety notices. Each row has an icon in a rounded square (D-067). Unread dot; `Mark all as read`. Tap opens the target. Empty: "Nothing new."
 
 ## State library
+
 **C99 States** — P0. One frame per shared state: offline banner, reconnecting, skeletons (chats, messages,
 cases, case detail), generic error with retry, session expired, rate limited, camera / photo permission denied,
 file too large, unsupported file type, upload progress, sending and failed bubbles, maintenance banner.
 
 ## API used
+
 `/v1/conversations`, `/v1/conversations/{id}/messages`, `/v1/cases`, `/v1/cases/{id}` and actions,
 `/v1/notifications`, `/v1/uploads`, `/v1/attachments/{id}/url`. Realtime topics `user:<id>`,
 `conversation:<id>`. Contract: `docs/contracts/http/paths/`.

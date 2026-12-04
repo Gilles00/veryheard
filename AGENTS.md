@@ -11,6 +11,7 @@ merges** (D-123, D-168). Claude Code's subagents in `.claude/agents/` follow thi
 imports this file.
 
 ## 1. Where the truth lives (in this order)
+
 1. `docs/architecture/decisions/` — decisions override every other document. Open questions live in
    `docs/architecture/decisions/open-questions.md`; never build on one marked blocking.
 2. `docs/contracts/` — exact interfaces: HTTP (OpenAPI 3.1), database tables and functions, realtime
@@ -24,6 +25,7 @@ Start every task at `docs/README.md` (task index) and the work item you were giv
 links, not the whole tree.
 
 ## 2. Rules that are never broken
+
 1. **Tenant isolation.** Every tenant row has `org_id`; composite foreign keys `(org_id, id)`; RLS on every
    table, default deny; permission checks through `private.can_act()`; a cross-tenant pgTAP test for every
    new table and command (D-013).
@@ -68,6 +70,7 @@ links, not the whole tree.
    Codex and Cursor alike.
 
 ## 3. How work flows
+
 - One work item per session (`docs/delivery/work-items/`). Before coding, list the steps, the documents
   you read and your questions; then build.
 - Branch from `develop`: `<type>/m<N>-<short-name>`. Conventional Commits with `Refs: M<N>.<n>`.
@@ -84,6 +87,7 @@ links, not the whole tree.
 - When the user answers a question, record it as a decision and update the affected docs in the same PR.
 
 ## 4. Definition of done (every PR)
+
 - Lint, format, type checks and tests pass locally and in CI (`ci-ok` is green).
 - Contracts updated first (OpenAPI, data, realtime, storage, events) and `docs/contracts/changelog.md`
   has a line if a client-visible contract changed.
@@ -95,6 +99,7 @@ links, not the whole tree.
 - Docs updated when behaviour changed; roadmap acceptance boxes ticked.
 
 ## 5. Repository map (target; built in M0)
+
 ```
 apps/api/         Django 6.1 + DRF on Vercel Functions (Python 3.14): /v1 API, AI gateway, integrations, job endpoints
 apps/customer/    Next.js 16: customer web app, PWA, public company pages, widget pages
@@ -110,16 +115,19 @@ docs/             this kit
 ```
 
 ## 6. Commands
+
 Filled in by M0 with the real script names: `pnpm install`, `pnpm dev`, `pnpm lint`, `pnpm typecheck`,
 `pnpm test`, `pnpm e2e`, `pnpm api:dev`, `pnpm api:test`, `pnpm contracts:check`, `pnpm codegen`,
 `pnpm db:link`, `pnpm db:push`, `pnpm db:test`, `pnpm db:types`, `pnpm fn:test`, `pnpm mobile:test`.
 
 ## Code Review Rules
+
 These rules are for every reviewer: Codex, and the Claude Code `reviewer` and `security-reviewer` subagents
 (D-168). Reviewers report P0 and P1 only; the lines below say what counts as P1 here. Cite the rule (for example "AGENTS.md › Tenant isolation") in each
 finding. Docs: `docs/delivery/testing/README.md` lists the tests each kind of change needs.
 
 ### Severity
+
 - **P0**: data from one tenant or customer reachable by another; internal or restricted content reachable
   by a customer, a push payload or customer-facing AI; authentication or MFA bypass; a secret, token or
   personal data committed or logged; a destructive migration on data in use; a payment or billing state
@@ -127,6 +135,7 @@ finding. Docs: `docs/delivery/testing/README.md` lists the tests each kind of ch
 - **P1**: anything else in the sections below.
 
 ### Tenant isolation and RLS
+
 - Treat as P1: a new table without `org_id`, RLS enabled, default-deny policies, composite FKs and pgTAP
   cross-tenant tests; a policy or function that trusts an `org_id`, `user_id` or role sent by a client; a
   `security definer` function without `set search_path = ''` or without `revoke execute … from public, anon`.
@@ -134,6 +143,7 @@ finding. Docs: `docs/delivery/testing/README.md` lists the tests each kind of ch
   `@system_task`, or that queries without the per-request `authenticated` role and claims.
 
 ### API contract
+
 - Treat as P1: any change under `apps/api` that changes request or response shapes without the matching
   change in `docs/contracts/http`; any removed or renamed field, endpoint, enum value or error code in
   `/v1`; a new enum value that clients are not told to handle as unknown; a missing changelog line.
@@ -141,6 +151,7 @@ finding. Docs: `docs/delivery/testing/README.md` lists the tests each kind of ch
   (`Idempotency-Key` header or `client_id`) and documented error codes.
 
 ### Layers and AI
+
 - Treat as P1: a query, serializer, realtime payload, notification, search index or AI prompt that mixes
   internal or restricted layers into anything a customer can receive.
 - Treat as P0: a company's own AI provider key (D-179) returned by any endpoint, view, export or event, written to
@@ -152,6 +163,7 @@ finding. Docs: `docs/delivery/testing/README.md` lists the tests each kind of ch
 - Treat as P1: embeddings from different models stored or compared in the same index version.
 
 ### Security and privacy
+
 - Treat as P1: secrets in code or config; missing webhook signature checks (Brevo signs none: its `/email` route uses the bearer token and IP checks of D-183 instead); signed URLs longer than 5
   minutes; HTML rendered from user content without sanitising; SSRF-able URL fetches without the allow-list
   helper; missing Turnstile check on an anonymous or abuse-prone endpoint; new personal-data fields not in
@@ -161,26 +173,31 @@ finding. Docs: `docs/delivery/testing/README.md` lists the tests each kind of ch
   `Secure`, `HttpOnly` (where possible) and `SameSite`.
 
 ### Migrations and data
+
 - Treat as P1: a migration that is not backward compatible with the previous API release and the two
   latest mobile releases (expand → migrate → contract); a business record deleted by app code; changes to
   append-only tables (`case_events`, audit logs, `domain_events`) other than inserts.
 
 ### Dependencies and CI
+
 - Treat as P1: a new dependency without a pinned version in a lockfile, published less than 7 days ago
   without a recorded security exception, fetched from git/URL, or with install scripts allowed; a GitHub
   Action not pinned to a full commit SHA; a workflow with `pull_request_target` running untrusted code or
   with write permissions it does not need.
 
 ### Design system (D-161)
+
 - Treat as P1: UI for a screen or state with no Figma node ID in the PR and no recorded answer from Gordon in the
   work item; colours, spacing, radii or type written as raw values where a design token exists; a new component
   that duplicates one in the library.
 
 ### Agent guardrails (D-169)
+
 - Treat as P0: a change that widens `.claude/settings.json`, weakens or removes a rule in `.claude/hooks/guard.mjs`,
   or gives a subagent edit tools it did not have, unless Gordon wrote it or approved it in the PR.
 
 ### Tests and parity
+
 - Treat as P1: behaviour changes without tests; tests that depend on wall-clock time instead of injected
   `p_now`; web and Flutter behaving differently for the same contract (copy, formats, error handling,
   unknown enum values, offline outbox).

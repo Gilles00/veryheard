@@ -1,6 +1,7 @@
 # Decisions: stack and architecture
 
 ## Stack (user direction, 2026-11-25)
+
 Gordon chose Django REST framework on Vercel for the API, Supabase for database, auth, realtime, storage,
 edge functions and pgvector, Vercel for deployment, Flutter for iOS and Android, Stripe, Google Maps and
 Cloudflare, and several AI providers with failover. The rows below turn that direction into rules.
@@ -25,6 +26,7 @@ Rows marked **DEFAULT** are proposals in force until Gordon confirms them.
 | D-183 | **Email: Brevo sends, Cloudflare Email Routing receives** (user, 2026-12-05; answers Q-040; extends D-120). **Brevo** (Brevo France SAS; data hosted in the EU) sends every email Veryheard sends: Supabase Auth emails (sign-in codes, email confirmation, password-reset and magic links) through the Send Email Hook → `auth-send-email` → Brevo's transactional API, and Django's emails (invitations, two-step and recovery codes, security notices, notifications from M6, outreach emails to businesses where D-127 allows them) through `integrations/email` → the same API. Each cloud environment (dev, staging, production) has its own API key; local runs and CI use the Supabase stack's mail catcher. Sending domain `mail.veryheard.com`, authenticated in Brevo (its verification and DKIM records in Cloudflare DNS; DMARC as in D-120); transactional sending only, no marketing lists; our emails carry no tracking pixels or rewritten links, and Brevo's own open and click tracking is turned off as far as Brevo allows (the runbook records what it allows). Bounces, blocks and spam complaints come back on a Brevo transactional webhook to `webhook-ingest/email`. **Brevo signs no webhooks**, so that route accepts a request only with the bearer token configured on the webhook (a function secret, compared in constant time) and, where the function can see the caller's address, from Brevo's published IP ranges; events are idempotent by message id and event. This replaces the signature check for this one provider (AGENTS.md › Security and privacy). **Cloudflare Email Routing** receives mail for the role addresses of `veryheard.com` (`security@`, `privacy@`, `support@`; D-120) and forwards it; replies to Veryheard's emails go to `support@` **DEFAULT**. The inbound email channel for companies (M18) is not decided by this. Email on staging and production starts once Gordon has created the Brevo account and authenticated the domain (P0.5) | User decision. Brevo keeps its data in the EU, next to Veryheard's own hosting (D-125); Cloudflare already runs the domain and the role addresses (D-120) |
 
 ## Foundation decisions
+
 | ID | Decision | Why |
 |---|---|---|
 | D-010 | **Superseded by D-110 (2026-11-25).** **Keep TypeScript, Next.js and Supabase** (Postgres, Auth, Storage, Realtime, Edge Functions, Queues, `pg_cron`, Vault) instead of the blueprint's Django + DRF + Redis/Celery. Revisit only if background work outgrows Queues and edge functions; then add a worker service, not a rewrite | Environments, CI, the guard script and the Claude Code workflow already exist; the Flutter developer uses `supabase_flutter`; RLS plus RPCs give the database-level enforcement the blueprint asks for (§8.2, §10.2); one language for one builder. The blueprint itself says its architecture is a recommendation (§10.1) |
@@ -46,6 +48,7 @@ Rows marked **DEFAULT** are proposals in force until Gordon confirms them.
 | D-061 | **Fresh start** (user, 2026-11-25). Veryheard has its own GitHub repository, `Gilles00/veryheard`, created empty, and its own new Supabase projects `veryheard-dev`, `veryheard-staging` and `veryheard-prod` in `eu-west-3` (D-125, D-139). The documentation is the repository's first commit and migrations start from an empty history. No code, schema, data, users or settings come from any other project, and no other project is changed | A clean start: one name, one history, nothing to remove first |
 
 ## M0 spike results (outputs of M0)
+
 These four checks prove the stack choices of D-110, D-113 and D-125 on the real services. They are **outputs of M0,
 not prerequisites**: nothing waits for them to start. The PR named in *Recorded by* runs the test and fills in
 *Result*, *What works* and *Fallback taken*. When a primary path fails, that same PR applies the fallback below,
@@ -59,6 +62,7 @@ Spike endpoints (`/v1/_spike/*`) live only on a spike branch deployed to a Verce
 the drift check and the contract stay clean.
 
 ### (a) Role grants on Supabase
+
 - **Question**: can the migration, running as `postgres` on Supabase, make `veryheard_api` a member of
   `authenticated`, `anon` and `service_worker`, so the API owns nothing and acts only after `set local role`?
 - **Test** (M0.2 migration and `supabase/tests/000_roles.test.sql`; M0.4 repeats 2–3 through the API):
@@ -85,6 +89,7 @@ the drift check and the contract stay clean.
 - **Fallback taken**: —
 
 ### (b) Tenant identity through the pooled database connection
+
 - **Question**: through Supavisor in transaction mode and Django's psycopg pool, does each request see exactly its
   own caller's role and claims, with nothing left on the server connection for the next request?
 - **Test** (`apps/api/tests/spikes/test_pooled_identity.py` against `veryheard-dev`, spike endpoint
@@ -110,6 +115,7 @@ the drift check and the contract stay clean.
 - **Fallback taken**: —
 
 ### (c) Streaming on Vercel, or its fallback
+
 - **Question**: can Django on Vercel (Python runtime, `cdg1`) stream Server-Sent Events to browsers without
   buffering, for AI turns (`POST /v1/ai/sessions/{id}/turns`)?
 - **Test** (spike endpoint `/v1/_spike/stream`): one `delta` event every 200 ms for 60 s, then `done`. Try WSGI with
@@ -126,6 +132,7 @@ the drift check and the contract stay clean.
 - **Fallback taken**: —
 
 ### (d) Cold start and p95 latency
+
 - **Question**: does the API in `cdg1` meet `docs/architecture/observability.md` §2 (reads p95 < 300 ms at the API),
   and how long is a cold start?
 - **Test** (`apps/api/tests/spikes/latency.js`, k6, against the preview): `GET /v1/health` (database ping) and the

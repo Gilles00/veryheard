@@ -6,6 +6,7 @@ Items marked **DEFAULT** can be changed by a company admin within the limits in
 `docs/features/service-levels/README.md` §Defaults.
 
 ## Case states (D-015)
+
 Fixed system states. Companies cannot add states; they add stages (§3).
 
 | State | Customer label (exact copy) | Progress step | Timers |
@@ -25,6 +26,7 @@ Progress bar for customers: **Received → Assigned → In progress → Resolved
 you" shown as an interruption on step 3 and "Reopened" restarting at step 2.
 
 ### Transitions
+
 | From | To | Who | RPC |
 |---|---|---|---|
 | (none) | `pending_company` | customer through Veryheard AI, company unclaimed | `submit_intake` |
@@ -49,6 +51,7 @@ Every transition writes a `case_events` row (append-only) and a `domain_events` 
 `INVALID_STATE`. Nothing deletes a case (D-057).
 
 ## Tasks and contributors
+
 - Tasks are the work of other people on a case: "Approve refund" (Finance), "Visit site" (Technician). Each has a
   title, assignee (membership or team), due time, status `open` / `done` / `cancelled`, optional approval outcome.
 - Collaborators see a case only through their tasks (docs/features/identity-and-membership/README.md) and work in My tasks (A16).
@@ -57,6 +60,7 @@ Every transition writes a `case_events` row (append-only) and a `domain_events` 
 - Task details for field staff (instructions, checklist, *I can't do it* with a reason): Q-031 **DEFAULT**.
 
 ## What the customer sees on a case
+
 - Header: case number, title, company, customer label of the state (or the stage's standard milestone, D-104).
 - Progress bar (§2), owner shown as "Grace · Support team" or the team name only (company setting); no internal
   personnel details.
@@ -73,6 +77,7 @@ Every transition writes a `case_events` row (append-only) and a `domain_events` 
 - Nudges and *Send a reminder* when a customer-visible target has passed (D-088).
 
 ## Resolution, confirmation, reopening and feedback
+
 - `resolve_case` needs a resolution code, optional root-cause code, an optional public resolution message and
   optional evidence. "Agent clicked resolved" ≠ "customer's problem solved": both are tracked
   (`resolved_at`, `customer_confirmed_at`).
@@ -84,6 +89,7 @@ Every transition writes a `case_events` row (append-only) and a `domain_events` 
   cycle (`rate_case`).
 
 ## Merge, split and duplicates
+
 - **Merge** (`merge_cases`): the source case is closed with reason `merged` and points to the target; its linked
   messages, tasks and attachments become visible from the target; the customer sees "Merged into FWM-1042".
   Both cases must belong to the same company and customer.
@@ -91,9 +97,11 @@ Every transition writes a `case_events` row (append-only) and a `domain_events` 
 - Duplicate detection (Phase 2, AI) only suggests; staff decide.
 
 ## Case numbers
+
 Shown as `<PREFIX>-<n>` (for example `FWM-1042`); the prefix is the company's (A15 General & legal), the number
 comes from `private.next_case_no(org_id)` (gap-tolerant, never reused). Never shown without the prefix.
 
 ## Related
+
 States in the contract: `docs/contracts/data/cases-and-workflows.md`; endpoints:
 `docs/contracts/http/paths/cases.yaml`; events: `docs/contracts/events/README.md`.

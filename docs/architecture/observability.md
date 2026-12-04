@@ -3,6 +3,7 @@
 What we log, measure and alert on, without collecting personal data we do not need.
 
 ## 1. Signals
+
 | Signal | Tool | Rules |
 |---|---|---|
 | Errors | Sentry, US data storage location (D-182), in Django, Next.js, edge functions and, from M25.1, Flutter | `send_default_pii` off; a `before_send` scrubber drops request bodies, cookies, `Authorization` headers and query strings with `token`, `code` or `email`; session replay off; releases tagged with the Git SHA; source maps and Dart symbols uploaded from CI only |
@@ -17,6 +18,7 @@ Log retention and access: application logs 30 days, Auth logs 90 days (privacy i
 later, platform staff with `security_privacy`; log drains go only to the approved processors.
 
 ## 2. Service level objectives (first release)
+
 | SLO | Target | Measured by |
 |---|---|---|
 | API availability (non-5xx) | 99.9 % monthly | Vercel logs + uptime checks |
@@ -27,6 +29,7 @@ later, platform staff with `security_privacy`; log drains go only to the approve
 | Escalation job lag | < 2 minutes | `cron.job_run_details` |
 
 ## 3. Alerts (to Gordon's phone, Q-041)
+
 While Gordon is the only person on call, every Sev 1 alert also goes by email to the security address, and a second
 person (DEFAULT: none yet) is added here when one joins; until then a missed alert is caught by the daily digest.
 
@@ -36,6 +39,7 @@ of cap; Stripe webhook failures; Supabase advisor new security warning; certific
 < 21 days; backup job failed.
 
 ## 3a. Security signals (D-167)
+
 | Signal | Alert when (DEFAULT) | First step |
 |---|---|---|
 | Failed sign-ins | > 20 per account or > 200 per IP prefix in 10 minutes | Turnstile tightened, check for credential stuffing |
@@ -51,8 +55,10 @@ of cap; Stripe webhook failures; Supabase advisor new security warning; certific
 | Signed URL or export volume per user | > 10× that user's usual day | Possible scraping or exfiltration |
 
 ## 4. Dashboards
+
 Console S07 (usage, integrations, dead letters, AI by route), S09 (incidents and operations). Vercel and
 Supabase dashboards for raw infrastructure.
 
 ## 5. Runbooks
+
 `docs/delivery/runbooks/incident-response.md` lists the first steps for each alert.

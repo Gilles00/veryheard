@@ -20,6 +20,7 @@ they differ.
 | `figma-index/figma-brief.md` | The design brief: goals, file setup, flows, sample data, plan |
 
 ## How to use Figma while building
+
 1. Find the screen's node ID in the inventory (§9).
 2. With the Figma MCP server, call `get_design_context` (fileKey + nodeId) for layout and values, and
    `get_screenshot` to compare your result.
@@ -31,6 +32,7 @@ they differ.
    values were measured.
 
 ## Tokens pipeline (D-046)
+
 Figma variables → `packages/ui/tokens.json` → Tailwind theme (web) and a generated Dart theme
 (`apps/mobile/lib/core/theme/tokens.g.dart`). No hand-copied hex values in either codebase; CI fails if the
 generated files are out of date (`pnpm tokens:build`).

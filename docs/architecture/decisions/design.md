@@ -1,11 +1,13 @@
 # Decisions: design
 
 ## Design philosophy: calm, conversational, thumb-first (user review, 2026-11-24)
+
 The first AI-first Home design (C15) put the prompt at the top, out of thumb reach, under a dashboard of lists and
 tiles. The user asked for a senior, AI-company-grade rethink. D-089 to D-093 replace the navigation parts of
 D-081, D-082 and D-067; everything else in them (AI-first features, monochrome, shapes, size scale) stands.
 
 ## Foundation decisions
+
 | ID | Decision | Why |
 |---|---|---|
 | D-040 | (Amended by D-161: any screen not in Figma is raised with Gordon before it is built.) (Amended by D-102 and D-103: the whole workspace except A10 is drawn, and the app has a work mode.) Figma is the source for the customer app (web and Flutter), the website widget, and the workspace's core agent screens (onboarding, dashboard, inbox, case detail, My tasks). Other workspace, BPO and console screens are spec-driven from `docs/experiences/company-workspace/README.md`, `docs/experiences/bpo/README.md`, `docs/experiences/platform-console/README.md`, built with the same components | The agent screens are what companies pay for; configuration screens follow patterns |

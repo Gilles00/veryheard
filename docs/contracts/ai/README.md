@@ -1,6 +1,7 @@
 # AI pilot implementation contracts
 
 These files are versioned handoff inputs for M7, M8 and M11. They configure no live service.
+
 - [Candidate routes](routes-pilot.yaml): provider order by capability; no route is enabled here.
 - [Tool and output schemas](schemas.yaml): first gateway and company-agent schema contracts.
 - [Release thresholds](thresholds.yaml) and [synthetic fixtures](fixtures/pilot.jsonl): starting acceptance data, not a finished eval suite.

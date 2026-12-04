@@ -5,6 +5,7 @@ claiming (D-005, D-069–D-071, D-077, D-078, D-100, D-101, D-127). Workspace sc
 S14.
 
 ## Business profiles and handles
+
 - One `business_profile` per company: handle (unique, lowercase, 3–30 characters, letters, digits and
   hyphens), public name, logo, description, industry, website, support hours, public channels, welcome
   message, `accepts_conversations`.
@@ -16,11 +17,13 @@ S14.
   `place_id` and the address text are stored (D-119).
 
 ## Links and QR codes
+
 `veryheard.com/c/<handle>?src=<tag>`: each `org_link` has a label and a source tag so the company sees which
 poster or counter brought customers. A00b produces an A4 poster and an A6 counter card PDF per link. One URL
 works everywhere: Universal Links / App Links open the app when installed, otherwise the web app.
 
 ## Reach us on Veryheard: how companies send their customers (D-151)
+
 Customers mainly arrive because the company tells them to reach it on Veryheard. Setup step 5 (A00) is
 therefore the company's **Reach us on Veryheard kit**: everything it needs to put Veryheard wherever its
 customers already look for help. Every item carries its own `org_link` (label + `source_tag`), so the company
@@ -46,13 +49,16 @@ workspace dashboard shows arrivals per touchpoint and the share of new conversat
 Veryheard links, the widget and connected channels.
 
 ## Verification without business registers (D-101)
+
 A trust reviewer grants the Verified badge from what Veryheard can check itself: the phone number (a code by
 text or call where allowed), the website (DNS TXT record or a work-email code at that domain) and the premises
 (a short unedited video; a live video call for high-risk categories). A supporting document may help but is
 never required. The badge's scope line says what was checked. High-risk categories need a second reviewer.
 
 ## Companies not on Veryheard
+
 `submit_intake` calls `private.create_unclaimed_org` when the customer confirmed a company that matched nothing:
+
 - An `organisations` row with `claim_status = 'unclaimed'`, `origin = 'customer_report'`, `status = 'onboarding'`,
   no members; a `business_profiles` row with the public name, industry and area the customer confirmed; the
   starter case types, workflow and SLA every new organisation gets (docs/features/service-levels/README.md); a case-number prefix made
@@ -71,6 +77,7 @@ never required. The badge's scope line says what was checked. High-risk categori
   it explains that Veryheard is for reaching businesses and points to the right help.
 
 **Who can find an unclaimed profile (D-078, amending D-069 and D-005)**:
+
 - Until its number is confirmed by a verification call (or a trust reviewer approves it), the profile is private:
   only customers with a case see it, and the AI still matches it when someone names the same company.
 - Once confirmed, it is **listed**: search and category results show it to every customer, labelled "Not on
@@ -81,6 +88,7 @@ never required. The badge's scope line says what was checked. High-risk categori
 - Trust reviewers can unlist, merge or remove a profile in S14; "Report this profile" feeds the same queue.
 
 ## Reaching the company (amended by D-127)
+>
 > **Rule (D-127): calls and texts are off in every market until legal sign-off (Q-035).** Until a market
 > is switched on, step 1 (call) and step 4 (SMS) below are skipped; the `outreach` job sends the case-link
 > **email** to a published business email address (same content rules, same caps: at most 3 notices per
@@ -122,8 +130,10 @@ again. Each notice carries its own token: 32 random bytes, stored hashed, valid 
 tools only — `record_outcome` and `request_sms` — and cannot read or change anything else.
 
 ## Company sign-up (D-170)
+
 Any business can create its company account at `work.veryheard.com/sign-up`; Veryheard invitations (S02) remain
 for pilots and enterprise deals. Screens: `docs/experiences/company-workspace/onboarding-claim-and-ask-ai.md`.
+
 1. **A23 Your account**: *Continue with Google*, *Continue with Apple*, or work email
    with a password (or an email code). Turnstile; at most 3 sign-ups a day per email, device and IP prefix
    **DEFAULT**. The email is verified before step 2.
@@ -146,8 +156,10 @@ for pilots and enterprise deals. Screens: `docs/experiences/company-workspace/on
    (S03) **DEFAULT**.
 
 ## Taking over a profile customers created (the claim, now inside sign-up)
+
 Since D-170 the claim is not a separate journey: it is A25's *This is my business* path, and the claim link below
 opens sign-up with the profile already chosen, so the ownership check follows the account step directly.
+
 1. **A20 landing** (`work.veryheard.com/claim/<token>`, reached from `veryheard.com/claim/<token>`): company name,
    initials, "We called you earlier about a customer's case", "N cases waiting" with case-type labels and dates
    only, three steps (create your account · confirm it's your business · read and reply), *Sign up and reply* and
@@ -183,6 +195,7 @@ opens sign-up with the profile already chosen, so the ownership check follows th
 9. **Claimed is not verified.** The Verified badge still needs the normal verification (S03).
 
 ## What customers see while the company has not joined
+
 - **Chat with the company** (C30 waiting): header shows initials and `UnclaimedBadge` ("Not on Veryheard yet");
   a neutral banner explains that anything sent is added to the case and reaches them when they join. The
   customer's messages show one tick (sent to Veryheard), never "delivered".

@@ -62,6 +62,7 @@
   and must cite a retrieved source for every claim (D-155).
 
 ## Technical terms
+
 - **Command**: a SQL function in schema `app` that performs one business write in one transaction (also
   called RPC). Clients never call commands directly; the Django API does (D-113).
 - **Endpoint**: a `/v1` HTTP operation in the OpenAPI contract (`docs/contracts/http/`).

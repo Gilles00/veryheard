@@ -4,6 +4,7 @@ All buckets are private (except `public-assets`); clients have **no** read or wr
 `storage.objects` and transfer bytes only through signed URLs issued by the API (D-111).
 
 ## Buckets
+
 | Bucket | Holds | Path | Who gets URLs | Retention |
 |---|---|---|---|---|
 | `attachments` | Message, note, case-information and intake-photo files | `{org_id}/{conversation_id or case_id}/{attachment_id}/{file}` | Anyone who can see the owner row (RLS-checked read first); sensitive files: restricted-note access only | Follows the owner |
@@ -12,6 +13,7 @@ All buckets are private (except `public-assets`); clients have **no** read or wr
 | `exports` | Data downloads and company exports | `{user_or_org_id}/{job_id}.zip` | The requester only | 7 days |
 
 ## Upload flow
+
 1. `POST /v1/uploads` `{ owner_kind, conversation_id | case_id, mime, size_bytes, file_name, client_id }` →
    command `app.create_upload` validates type, size, owner visibility and quotas, inserts `attachments`
    (`scan_status = pending`) → the API signs an upload URL for the path (5 minutes).
@@ -27,5 +29,6 @@ Device-side preparation: images resized to max 2048 px long edge, JPEG/WebP qual
 limits: images ≤ 10 MB, documents ≤ 20 MB; allowed types in `docs/features/conversations/attachments.md`.
 
 ## Storage events
+
 Bucket changes are created by migrations (buckets, size limits, allowed MIME types at the bucket level as a
 second guard).

@@ -12,6 +12,7 @@ Where conversations come from and go to. Pipeline: `docs/architecture/chat-archi
 | API and webhooks | Company systems | — | Phase 2 (M18) |
 
 ## Rules
+
 - **Native** (app, web, widget): full features: edits within the window (DEFAULT 15 minutes, customer only),
   reactions, replies to a message, read state, case chips inline.
 - **WhatsApp** (official Cloud API, Q-019): agents can reply freely only inside the customer service window
@@ -29,6 +30,7 @@ Where conversations come from and go to. Pipeline: `docs/architecture/chat-archi
 - A customer who later installs the app can add earlier channel history to their account per Q-013.
 
 ## Pipeline rules
+
 - Inbound events are stored once (`unique (provider, provider_event_id)`) before processing; a provider event
   received twice creates one message and never a second case.
 - Outbound messages carry the provider idempotency key; delivery states come only from the provider.

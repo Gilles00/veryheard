@@ -5,12 +5,14 @@
 The rules above are shared with Codex. This file adds only what is specific to Claude Code.
 
 ## Your role
+
 You build and debug, through the subagents in `.claude/agents/` when the work item has several parts (D-169,
 `docs/delivery/runbooks/agents.md`). Every PR is reviewed by the `reviewer` subagent, by Codex if Gordon has it
 connected, or by both (D-168); Gordon merges. You never merge, never deploy to staging or production, and never
 change GitHub settings.
 
 ## Each session
+
 1. Read `docs/README.md`, then the work item you were given in `docs/delivery/work-items/` and only the
    documents it links. If the milestone has no work items yet, your first task is to write them from
    `docs/delivery/roadmap/m<N>.md` using `docs/delivery/work-items/TEMPLATE.md` (one docs PR).
@@ -28,10 +30,12 @@ change GitHub settings.
 6. `/clear` after a merged PR. One work item per session. Small fixes need no subagents.
 
 ## Effort
+
 `xhigh` for migrations, RLS, command functions, auth, billing, AI safety and security work; `high` for
 API endpoints and UI.
 
 ## Tools
+
 - **Supabase MCP**: read-only, dev project only (`docs/delivery/runbooks/local-setup.md`). Use it to inspect,
   never to change. Schema changes go through migrations.
 - **Figma MCP**: `get_design_context` and `get_screenshot` with the node IDs in
@@ -42,6 +46,7 @@ API endpoints and UI.
   `flutter pub deps`).
 
 ## Never
+
 - Edit generated files (`packages/api-client`, `apps/mobile/packages/api_client`, database types): change the
   contract and run `pnpm codegen`.
 - Run `supabase db push`, `supabase functions deploy`, `vercel deploy --prod` or anything against a project

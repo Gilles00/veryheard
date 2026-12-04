@@ -4,6 +4,7 @@ Source of truth: `openapi.yaml` (OpenAPI 3.1), split into `paths/*.yaml` and `co
 Boundary rules: `docs/architecture/api-boundary.md`. Internal endpoints: `internal.md`.
 
 ## Conventions
+
 | Topic | Rule |
 |---|---|
 | Base URL | `https://api.veryheard.com/v1` (staging `https://api.staging.veryheard.com/v1`) |
@@ -22,6 +23,7 @@ Boundary rules: `docs/architecture/api-boundary.md`. Internal endpoints: `intern
 | Caching | `ETag` on public company pages and app config; `Cache-Control: no-store` on everything authenticated |
 
 ## Error codes
+
 `NOT_AUTHENTICATED` 401 · `AUTH_REQUIRED` 401 (anonymous user tried an account-only action) ·
 `ACCOUNT_INACTIVE` 403 · `ORG_INACTIVE` 403 · `NOT_MEMBER` 403 · `FORBIDDEN` 403 · `MFA_REQUIRED` 403 ·
 `GRANT_REQUIRED` 403 · `BLOCKED` 403 · `TURNSTILE_FAILED` 403 · `PLAN_LIMIT` 403 · `PAYMENT_REQUIRED` 402
@@ -39,6 +41,7 @@ SQL commands raise the same codes (`P0001`, message = code); Django maps them. U
 `packages/core/errors` and the Flutter equivalent (`docs/design/foundations/copy-and-formats.md`).
 
 ## Endpoint families
+
 | File | Prefix | Clients | Milestone |
 |---|---|---|---|
 | `paths/public.yaml` | `/v1/public/*`, `/v1/health` | All, signed out | M0–M2 |
@@ -55,11 +58,14 @@ SQL commands raise the same codes (`P0001`, message = code); Django maps them. U
 | `paths/billing.yaml` | `/v1/orgs/{org_id}/billing/*` | Workspace | M12 |
 | `paths/widget.yaml` | `/v1/widget/*` | Widget | M11 |
 | `paths/platform.yaml` | `/v1/platform/*` | Console | M1, M13 |
+
 The files define the core operations now; each milestone's work items complete the operations it builds,
 contract first.
 
 ## Authentication flows (clients ↔ Supabase Auth, then the API)
+
 **Customers (D-094)**
+
 - No phone sign-in for customers.
 - Apple: native `signInWithIdToken({ provider: 'apple', token, nonce })` (Flutter `sign_in_with_apple`; iOS uses
   the system sheet); web `signInWithOAuth({ provider: 'apple' })`. Accept "Hide My Email" relay addresses.
@@ -73,6 +79,7 @@ contract first.
 
 **Staff**: workspace `signInWithPassword` or magic link (or the customer methods); MFA enrolment and challenge
 with `auth.mfa.*` when the role requires it (`MFA_REQUIRED` from the API means: challenge, refresh, retry).
+
 - After sign-in, `GET /v1/me` → `two_step`: `satisfied` false and `enrolled` true → A53 (C09 for customers);
   `must_set_up_method` true → A54 before anything else. Email codes and backup codes go through
   `/v1/me/security/email-code*` and `/v1/me/security/backup-codes/verify`, which mark the session in Django
@@ -94,6 +101,7 @@ sign out locally with "Your account is not active." Sign-out ends this device's 
 and block. `maintenance_message` set → banner.
 
 ## Deep links
+
 | Path | Opens |
 |---|---|
 | `/c/<handle>[?src=<tag>]` | Company profile (C23; C07 when signed out) |
@@ -104,10 +112,12 @@ and block. `maintenance_message` set → banner.
 | `/ai` | Veryheard AI chat (C14); `/ai?company=<handle>` starts a case with that company chosen (D-078) |
 | `/work/...` | Work mode targets (A31–A33, A16) for members |
 | `/claim/<token>` | Redirects to `work.veryheard.com/claim/<token>` (A20; company side) |
+
 Unknown or forbidden targets open Inbox with "That page isn't available." Domain: `veryheard.com` (D-062).
 App-link files: `/.well-known/apple-app-site-association`, `/.well-known/assetlinks.json` (served by `apps/customer`).
 
 ## Push payloads
+
 `{ "type": "message" | "case" | "notification" | "work", "target": "<deep link path>", "org_id": "…" }` plus a
 short neutral title and body; no message or note text for sensitive companies and for all `work` pushes
 (D-102). Open the target after loading fresh data.

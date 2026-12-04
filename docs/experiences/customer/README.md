@@ -15,6 +15,7 @@ Design principles: calm, conversational, thumb-first (D-089, `docs/design/founda
 | `sign-in-and-account.md` | C00–C08 entry and sign-in, C60–C62 help and safety, C70–C79 account, privacy and data |
 
 ## Information architecture
+
 ```
 Customer app
 The Dock (bottom of Home and Inbox, D-090): [switch place] [type: ask or search] [camera: scan] [mic]
@@ -32,6 +33,7 @@ Staff with a workspace membership: avatar → Switch to → work mode (A30–A34
 ```
 
 ## Behaviour on every platform
+
 - **Signed out**: Home works (Veryheard AI with anonymous limits, D-087), search and company profiles work;
   sign-in appears as a sheet at *Send case*, *Message* or anything that needs an account.
 - **Offline**: last data shown with an offline banner; messages queue in the outbox; actions that need the

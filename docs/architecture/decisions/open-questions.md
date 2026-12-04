@@ -5,6 +5,7 @@ Do not implement anything that depends on a question marked **blocking** for tha
 `README.md`) and strike the row here with a pointer.
 
 ## Open
+
 | ID | Question | Blocks | Default until answered |
 |---|---|---|---|
 | Q-032 | **First launch markets.** Which countries do companies sign up from first (sets tax registration, currencies, telephony rules, legal review scope, store availability)? | M12.4 (tax), M9.6 (outreach), M14.6 (go-live) | US, UK, Ireland, Canada, Australia; customers anywhere; prices USD with GBP and EUR |
@@ -39,6 +40,7 @@ Do not implement anything that depends on a question marked **blocking** for tha
 | Q-052 | **Features for business (B2B) customers** (D-178) | M26 work items | Business customer profile with its name, sites and supplier account numbers; colleagues invited to it; cases shared with colleagues, each case still owned by one person; roles in the business (requester, approver, viewer); supplier account and contract tier shown on the case (from D-177 integrations where connected); bulk and recurring requests; case history export and a simple report per supplier; invoices and quotes shown read-only where the supplier's system is connected. No payments in the app (D-132) |
 
 ## Answered
+
 | ID | Answer |
 |---|---|
 | Q-002 | D-062 (brand Veryheard, `veryheard.com`) |

@@ -3,6 +3,7 @@
 Branching and PR rules (D-051, D-052), the review loop (D-123, D-168) and merge gates (D-137).
 
 ## Branches
+
 - `main`: production. Protected. Only receives release PRs from `develop`.
 - `develop`: staging. Protected. Receives feature PRs.
 - Feature branches from `develop`: `<type>/m<N>-<short-name>` (`db/m3-messages-table`, `feat/m3-customer-chats`,
@@ -10,6 +11,7 @@ Branching and PR rules (D-051, D-052), the review loop (D-123, D-168) and merge 
 - Never commit directly to `main` or `develop`. Never force-push shared branches.
 
 ## Commit messages (Conventional Commits)
+
 ```
 <type>(<scope>): <summary in imperative, lower case, no full stop, ≤ 72 chars>
 
@@ -17,6 +19,7 @@ Branching and PR rules (D-051, D-052), the review loop (D-123, D-168) and merge 
 
 Refs: M<N>.<n>[, D-xxx | Q-xxx]
 ```
+
 - **type**: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `ci`, `style`, `perf`, `db` (migration-only),
   `sec` (security hardening).
 - **scope**: `auth`, `tenancy`, `profile`, `maps`, `messaging`, `cases`, `workflows`, `sla`, `notifications`,
@@ -25,6 +28,7 @@ Refs: M<N>.<n>[, D-xxx | Q-xxx]
 - One logical change per commit.
 
 ## Pull requests
+
 - **Every migration, RLS change and command function is its own PR**; small related UI items may share one (D-052).
 - Title in commit format with the item id: `feat(customer): add chats list (M3.7)`. Target `develop`.
 - Fill in every section of `.github/pull_request_template.md`.
@@ -35,6 +39,7 @@ Refs: M<N>.<n>[, D-xxx | Q-xxx]
 - Keep PRs under ~400 changed lines where possible.
 
 ## Review loop (D-123, D-168; details in `code-review.md`)
+
 1. Claude Code runs the `reviewer` subagent (and `security-reviewer` for security-sensitive PRs), fixes P0/P1,
    opens the PR (`gh pr create`), posts the final report as a comment, and stops.
 2. If Codex is connected, it **reviews automatically** (P0/P1 findings only, per `AGENTS.md` → Code Review Rules); for
@@ -45,6 +50,7 @@ Refs: M<N>.<n>[, D-xxx | Q-xxx]
    an open P0/P1.
 
 ## Releases
+
 - Release PR `develop` → `main` titled `release: <yyyy-mm-dd>`, listing items. Merge commit (not squash). The
   production workflow waits for approval, deploys, and tags `v<major>.<minor>.<patch>`.
 - Hotfix: `hotfix/<name>` from `main`, PR to `main`, then merge `main` back into `develop`.
@@ -53,5 +59,6 @@ Refs: M<N>.<n>[, D-xxx | Q-xxx]
   the new version is live in both stores.
 
 ## What Claude Code never does
+
 Merge; push to `main`/`develop`; rewrite history on a branch under review; change repository settings; deploy
 staging or production.

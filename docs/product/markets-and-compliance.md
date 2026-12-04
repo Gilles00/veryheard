@@ -4,10 +4,12 @@ Veryheard launches globally, English first, Uganda last (D-117). Everything that
 **configuration** (`app.market_settings`, console S13 → Markets & localisation), never code.
 
 ## 1. Launch markets (Q-032, DEFAULT)
+
 United States, United Kingdom, Ireland, Canada, Australia for companies; customers anywhere. EU/EEA companies
 are welcome from launch if the legal review (Q-016) covers them. Uganda is the last market (Q-017).
 
 ## 2. What each market configures
+
 | Setting | Example | Used by |
 |---|---|---|
 | Currency and Stripe prices | USD, GBP, EUR | Billing (M12) |
@@ -22,6 +24,7 @@ are welcome from launch if the legal review (Q-016) covers them. Uganda is the l
 | Data region | `eu` (D-125, Q-034) | Organisation creation |
 
 ## 3. Legal map (to confirm with lawyers; not legal advice)
+
 | Area | Applies because | What the product already does | Open |
 |---|---|---|---|
 | Privacy: GDPR, UK GDPR | EU/UK customers and staff | Minimum data (D-095), EU hosting, rights in the app, processors with DPAs, records of processing, DPIA for AI and outreach | Lawful basis per data category, EU/UK representative (Q-016) |
@@ -36,6 +39,7 @@ are welcome from launch if the legal review (Q-016) covers them. Uganda is the l
 | Consumer contracts and defamation | Public profiles of companies that never joined | No case content or counts shown, listing only after confirmation, report and removal flow (D-078) | Review per market |
 
 ## 4. Before the first real data in a market (gate in M14)
+
 Privacy notice, terms (customers, companies), DPA, sub-processor list (Supabase, Vercel, Cloudflare,
 Stripe, Google, Brevo for email (D-183), push, AI providers, Sentry in the US region (D-182)), cookie/consent behaviour, records of processing, DPIA,
 age gate, accessibility statement, security contact, data-breach procedure, store disclosures — all

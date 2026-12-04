@@ -4,6 +4,7 @@ Rules: `docs/features/companies-and-claims/README.md`, `docs/features/maps-and-l
 Search lives in the Dock (D-090, D-097).
 
 ## Discover and companies (Discover tab removed by D-081)
+
 **C20 Discover — removed (D-081, 2026-11-24).** Frames are in 90 Archive. Help tiles moved to Home as quick starts;
 categories stay as chips in C21; "Your companies" stays in C11 before typing. The original brief follows for reference.
 **C20 Discover (archived)** — P0 (rails 1–3), P1 (rails 4–5). A curated feed, not a directory (D-066). Header as every tab (D-067):
@@ -48,6 +49,7 @@ what Veryheard checked for this company and when, what verification does not mea
 something else), details, optional screenshots, submit → reference number ("Report PR-20431 received").
 
 ## Web only
+
 **C90 Public company page** — P0. The logged-out page for `veryheard.com/c/<handle>` (QR codes land here on web):
 C23 content, `Message Fernway` (→ sign in), app store badges, and "Open in app" on phones. Must look good when
 shared as a link (title, description, logo preview image). Desktop (D-098): top bar (Veryheard, *Get the app*, *Sign in*),
@@ -60,5 +62,6 @@ install sheet; the iPhone variant explains Add to Home Screen for notifications.
 **C92 Cookie notice** — P0 only if non-essential cookies are used; otherwise not needed.
 
 ## API used
+
 `GET /v1/search`, `GET /v1/companies/{handle}` (works signed out), `POST /v1/companies/{org_id}/block`,
 `POST /v1/reports`, `GET /v1/public/companies/{handle}` (public page and share previews).

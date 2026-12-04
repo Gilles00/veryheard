@@ -1,6 +1,7 @@
 # Copy and formats
 
 ## Copy rules
+
 - Plain, short, honest. Never promise what the company did not promise (D-018). Use the company's name, not
   "the business", when known.
 - Case labels exactly as docs/features/cases/README.md. Customer-facing words: "case" (not ticket), "message", "update".
@@ -16,6 +17,7 @@
 - Full copy lives with the screens in Figma; strings go into the message catalogues (D-031).
 
 ## Display formats (both apps must match)
+
 - Case number: `FWM-1042` (company prefix + number). Never shown without the prefix.
 - Dates: today `14:05`; yesterday `Yesterday`; this week `Tue`; older `12 Nov`; other year `12 Nov 2025`; on
   details `12 Nov 2026 · 2:05 pm` (12-hour with am/pm for English). Device timezone (D-025).
@@ -27,5 +29,6 @@
 - Phones: business numbers only (D-095), formatted with libphonenumber for the business's country.
 
 ## Error copy
+
 Every API error `code` (`docs/contracts/http/README.md`) has one message in `packages/core/errors` (web) and the
 Flutter `l10n` catalogue, with the same English text. Never show `detail`, raw database errors or stack traces.

@@ -13,6 +13,7 @@ except A10 BPO partners, which is on page 26 with the BPO workspace (Phase 3); P
 | `dashboard-analytics-billing.md` | A01 Dashboard, A12 Analytics, A14 Billing |
 
 ## Access and layout
+
 - Domain `work.veryheard.com`. Sign in (password, magic link, Google, Apple or a passkey), two-step sign-in where the role or the organisation requires it (D-164); *Forgot password?* (D-165); screens in `sign-in-and-security.md`.
   `/select-org` when the person has several memberships; the org switcher in the sidebar changes `/o/<slug>`.
 - Every page checks the membership and permission on the server; every RPC checks again in the database.
@@ -33,10 +34,12 @@ except A10 BPO partners, which is on page 26 with the BPO workspace (Phase 3); P
   with unsaved-changes warning; confirm dialogs say exactly what will happen.
 
 ## API
+
 Workspace endpoints live under `/v1/orgs/{org_id}/…` (`docs/contracts/http/paths/workspace.yaml`,
 `billing.yaml`). The web app's server components call them with the member's token; the org id in the URL is
 for routing only — commands derive the organisation from the row (`docs/architecture/tenancy-and-permissions.md`).
 
 ## Not included unless asked
+
 Custom report builder, workforce management for company teams (BPO has its own, Phase 3), SLA credits and
 penalties, multi-brand workspaces (Enterprise later).

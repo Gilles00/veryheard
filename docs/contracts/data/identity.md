@@ -3,6 +3,7 @@
 Rules: `docs/features/identity-and-membership/README.md`, `docs/architecture/tenancy-and-permissions.md`.
 
 ## Tables
+
 - `profiles`: `id` (= `auth.users.id`), `display_name`, `preferred_name`, `email` (verified copy from Auth; no
   phone for customers, D-095), `language` (DEFAULT `en`), `avatar_path`, `is_guest`, `status` (`active`, `deactivated`,
   `pending_deletion`), `deletion_requested_at`.
@@ -37,6 +38,7 @@ Rules: `docs/features/identity-and-membership/README.md`, `docs/architecture/ten
   public flags (read by everyone, written by `platform_*` RPCs).
 
 ## M1 additions (contract completed 2026-12-05)
+
 - **Profile creation**: trigger `private.on_auth_user_created` after insert on `auth.users` creates the `profiles` row
   (`display_name` from the provider's name when present, `email` when verified, `is_anonymous`); an update trigger
   keeps `profiles.email` equal to the verified Auth email. `app.auth_context()` creates the row too if it is missing
@@ -63,6 +65,7 @@ Rules: `docs/features/identity-and-membership/README.md`, `docs/architecture/ten
   `POST /v1/public/security/not-me`.
 
 ## Auth checks (M1.4a)
+
 Answers about the installed Supabase Auth that pick a mechanism in M1.4 and M1.9. **Not run yet** (M1.4a fills them in).
 
 | Check | Answer | Used by |
@@ -74,6 +77,7 @@ Answers about the installed Supabase Auth that pick a mechanism in M1.4 and M1.9
 | How is a passkey sign-in reported in the JWT (`aal`, `amr`)? | — (M1.9p) | `private.aal2()` (D-164 asks M1.9 to confirm) |
 
 ## Further tables and columns
+
 - `organisations.data_region data_region not null default 'eu'` (D-125) and `organisations.market_code text`
   (references `app.market_settings`, D-117).
 - `profiles.age_confirmed_at timestamptz` (Q-029); `profiles.is_anonymous boolean` mirrors Auth.
@@ -83,8 +87,10 @@ Answers about the installed Supabase Auth that pick a mechanism in M1.4 and M1.9
   (`docs/architecture/database-ownership.md` §3).
 
 ## Two-step sign-in and recovery (D-164, D-165; M1.4, M1.9)
+
 All in schema `private` (no client grants); Django reads and writes them through command functions as the signed-in
 user or, for the email and recovery jobs, as `@system_task`.
+
 - `org_security_policies` (tenant, in `app`): `org_id` (PK), `two_step_required_for` (`required_roles` **DEFAULT**,
   `everyone`, or `roles` with `role_ids uuid[]`), `allowed_methods text[]` (`passkey`, `totp`, `email_code`; DEFAULT
   `{passkey,totp}`), `passkeys_required_for_admins boolean` (DEFAULT false), `session_idle_hours` (DEFAULT 12),

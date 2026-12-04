@@ -4,6 +4,7 @@ Workflows live in `.github/workflows/`. Every third-party Action is pinned to a 
 comment (D-124); Dependabot updates them. Workflows start with `permissions: {}` and grant per job.
 
 ## Workflows
+
 | Workflow | Trigger | Jobs | Notes |
 |---|---|---|---|
 | `ci.yml` | PR to `develop`/`main`, push to `develop`/`main`, manual | `changes` (path filter) → `docs`, `contracts`, `db`, `functions`, `api`, `web`, `mobile`, `security` → **`ci-ok`** (required check) | Jobs skip cleanly when their area did not change or does not exist yet; `ci-ok` fails if any needed job failed |
@@ -15,6 +16,7 @@ comment (D-124); Dependabot updates them. Workflows start with `permissions: {}`
 | `mobile-release.yml` | Manual (`flavor`, `track`) | Build signed Android (AAB) and iOS (IPA), upload to Play internal / TestFlight | Environment `mobile-release`; `docs/delivery/runbooks/mobile-releases.md` |
 
 ## `ci.yml` jobs
+
 | Job | Runs when | Steps |
 |---|---|---|
 | `docs` | `docs/**`, `*.md` | markdownlint, lychee link check (offline for internal links) |
@@ -27,10 +29,12 @@ comment (D-124); Dependabot updates them. Workflows start with `permissions: {}`
 | `security` | always | gitleaks, osv-scanner on all lockfiles, dependency review (PRs), zizmor (workflows) |
 
 ## Fixing a red build
+
 1. Read the failing job's log; reproduce locally with the same command.
 2. Never disable a check, lower a threshold, add `continue-on-error` or skip tests to get green; ask Gordon.
 3. Flaky test → fix the cause (time injection, ordering) in the same PR or open a `fix:` PR first.
 
 ## Secrets used by CI
+
 None in `ci.yml` (forks and agents can run it safely). Deploy secrets live in GitHub Environments
 (`docs/architecture/environments-and-config.md` §4).

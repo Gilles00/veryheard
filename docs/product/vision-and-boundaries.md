@@ -1,6 +1,7 @@
 # Vision and boundaries
 
 ## 1. Purpose
+
 Veryheard lets customers **reach any business, talk naturally and track issues to resolution**. It lets
 businesses, and the BPO teams they authorise, **turn those conversations into owned, measured work**.
 
@@ -26,6 +27,7 @@ with an AI that does the legwork; the company sees the machinery.
 - Non-negotiable: security and privacy by design; customers give only an email and a name (D-095).
 
 ### The single strategic test
+
 A company pays because Veryheard makes it better at resolving customer issues; customers use it when a company
 sends them because it is the easiest way to reach that company and follow progress; BPOs adopt because they can
 deliver and prove service quality. The company is the one we sell to (D-151): the customer side succeeds when it
@@ -33,6 +35,7 @@ makes companies adopt, use and keep Veryheard. If one of the three is weak, vali
 product.
 
 ## 2. Product principles (non-negotiable)
+
 1. Conversations are not cases. Several messages can belong to one case; one conversation can hold many cases.
 2. Every case has one accountable owner, even when several teams contribute.
 3. Customer-visible updates are published on purpose; internal notes stay internal (D-014).
@@ -45,6 +48,7 @@ product.
 10. Collect the minimum: no customer phone, date of birth, address or stored location (D-095).
 
 ## 3. Surfaces
+
 | Surface | Code | Design source | Users |
 |---|---|---|---|
 | Customer app, web / PWA | `apps/customer` | Figma pages 10–11 (`docs/design/figma-index/screen-inventory.md`) | Consumers; staff in work mode |
@@ -57,6 +61,7 @@ product.
 | Database, auth, realtime, storage | `supabase/` | `docs/contracts/data/` | The API and clients (Auth, Realtime, Storage only) |
 
 ## 4. Four product boundaries (D-002)
+
 | Boundary | Owns | Does not own |
 |---|---|---|
 | Customer app | Customer profile, discovery and pins, conversations, customer-visible cases, documents and feedback, personal settings | Internal notes, rosters, SLA configuration, agent analytics |
@@ -66,6 +71,7 @@ product.
 | Platform console | Governance, safety, verification, entitlements, operations, platform metrics, support-access governance | Routine reading of conversations, cases or attachments (D-029) |
 
 ### Separation rules
+
 1. A consumer account is a platform identity. Staff access comes from organisation memberships with roles.
    One person may hold several memberships; their data never merges (D-028).
 2. Each company owns its tenant records. Shared services keep only the indices and aggregates needed for

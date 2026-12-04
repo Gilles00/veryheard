@@ -3,6 +3,7 @@
 Written by commands in the same transaction (outbox, D-021, D-116). Consumers: `docs/architecture/events-and-jobs.md`.
 
 ## Envelope (`app.domain_events`)
+
 ```json
 {
   "id": "uuid",
@@ -17,6 +18,7 @@ Written by commands in the same transaction (outbox, D-021, D-116). Consumers: `
   "created_at": "timestamp"
 }
 ```
+
 - `type` and `version` together define the payload shape. A payload change that is not additive bumps `version`
   and consumers handle both versions until the old one is gone.
 - Events are append-only and never deleted by app code (retention job only).
@@ -24,6 +26,7 @@ Written by commands in the same transaction (outbox, D-021, D-116). Consumers: `
   (HMAC-SHA256, timestamped).
 
 ## Event types
+
 Written by RPCs in the same transaction (D-021). Each has `type`, `version`, `org_id`, `aggregate_id`, payload.
 `conversation.started`, `message.received`, `message.sent`, `message.delivery_updated`, `note.added`,
 `case.created`, `case.assigned`, `case.state_changed`, `case.stage_changed`, `case.update_published`,
@@ -35,6 +38,7 @@ Written by RPCs in the same transaction (D-021). Each has `type`, `version`, `or
 `claim.submitted`, `claim.decided` (M8–M9, `docs/features/veryheard-ai/README.md`).
 
 ## More event types
+
 `message.edited`, `message.removed`, `attachment.uploaded`, `attachment.scanned`, `ai.turn_completed`,
 `ai.draft_updated`, `reminder.sent`, `subscription.changed`, `seat.changed`, `usage.recorded`,
 `outreach.attempt_scheduled`, `outreach.attempt_completed`, `privacy.export_ready`, `privacy.deletion_completed`,
@@ -44,6 +48,7 @@ Written by RPCs in the same transaction (D-021). Each has `type`, `version`, `or
 (the company's AI starts or stops running on its own keys) (D-179). No payload ever carries a key.
 
 ## M1 payloads (version 1)
+
 | Type | Aggregate | Payload (ids and small fields only) |
 |---|---|---|
 | `org.created` | organisation | `origin` (`self_signup`, `invited`), `market_code`, `country_code` |
@@ -58,6 +63,7 @@ Written by RPCs in the same transaction (D-021). Each has `type`, `version`, `or
 `security.*`, `l1_internal` for `membership.*` and `org.created`.
 
 ## Routing to queues (`private.event_routes`, seeded by migrations)
+
 | Queue | Event types |
 |---|---|
 | `notify` | `message.received`, `message.sent`, `note.added` (mentions), `case.*` milestones, `task.assigned`, `escalation.triggered`, `claim.decided`, `org.unclaimed_created` (customer), `reminder.sent`, `privacy.export_ready`, `security.notice` (email only, never push) |

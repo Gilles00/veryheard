@@ -8,6 +8,7 @@ customers from its own knowledge, with agent review and hand-offs, D-146–D-150
 team of several AI agents, each with its own role, knowledge, tools and place of work (D-153–D-159): `ai-agents.md`.
 
 ## What it is
+
 **Veryheard AI** is the customer app's front door: it opens on Home (D-081; until 2026-11-24 it was the pinned first chat in Chats, D-068). It helps people who cannot scan a
 company's code, or do not know whether the company is on Veryheard. It asks what happened and which company it was,
 finds the company, gathers the details, drafts the case and, once the customer confirms, sends it.
@@ -33,6 +34,7 @@ on its own. The only actions it takes without a tap are the verification and rem
 > `docs/features/companies-and-claims/README.md`.
 
 ## AI-first customer experience
+
 Veryheard is **AI-first, not AI-only**: the AI is the front door and stays with the customer through the case, and
 every AI screen keeps a manual way out. D-072 holds throughout: the AI proposes, the customer confirms, RPCs act.
 
@@ -52,6 +54,7 @@ Metrics to add to `docs/features/reporting/README.md` with M9: share of cases st
 sign-ups at Send case, companion questions per case, reminders per case and the company reply rate after a reminder.
 
 ## Intake rules
+
 - One question at a time; at most 6 questions before the summary **DEFAULT**; the customer can always type
   instead of tapping.
 - Order: what happened and which company → which company exactly (match card) → when, reference numbers,
@@ -67,8 +70,10 @@ sign-ups at Send case, companion questions per case, reminders per case and the 
   safety and app problems, never to argue a company's case.
 
 ## Ask Veryheard AI in the workspace (D-106, D-107)
+
 Owners and admins describe the business or a change in plain words; the AI proposes a list of changes
 (before → after) and nothing is saved until *Apply*. Rules:
+
 - Proposes only what the person's role may do; changes needing `aal2` still ask for it.
 - Never changes plans or payment methods and never deletes anything **DEFAULT**.
 - Reads configuration only (settings, workflows, queues, templates, the milestone list), never customers,
@@ -80,6 +85,7 @@ Owners and admins describe the business or a change in plain words; the AI propo
 - Capability `setup_assist`, two routes (D-074). Proposals expire after 24 hours **DEFAULT**.
 
 ## Veryheard AI for companies (M11, D-146–D-150)
+
 When a company switches it on, Veryheard AI answers the company's customers on its behalf in the app, the widget
 and WhatsApp, from the company's knowledge and the customer's own history with that company; an agent reviews
 every answer, either before it is sent (*Approve first*, the default) or after (*Answer, then review*, only for
@@ -92,6 +98,7 @@ the read-only tools it was given, working in the queues, channels and hours it w
 autonomy through tests. Spec: `ai-agents.md`.
 
 ## Staff AI assist (M11; D-150 answers Q-030, D-160 answers Q-047)
+
 Reply drafts ("AI draft · check before sending") and conversation summaries ship in M11 with the company AI
 agent (Copilot). Suggested case fields and categories, duplicate suggestions and task briefings ("What you need to
 know") also ship in M11 with the Case assistant, and article drafts with the Knowledge curator (D-160; `ai-agents.md`
@@ -100,10 +107,12 @@ may see; reply drafts from the public layer only (D-099, D-122); behind a compan
 credits.
 
 ## Your own AI providers (M11, D-179)
+
 A company may add API keys from its own accounts with Anthropic, OpenAI or Google Gemini (A59). Its AI agents and
 team AI then keep working on those keys when the month's Veryheard AI credits run out, or use them first if the
 company chooses; the provider bills the company. Same prompts, masking, layer rules and checks; never for
 embeddings, moderation or the customer-side Veryheard AI. Spec: `own-ai-providers.md`.
 
 ## Metrics
+
 Defined in `docs/features/reporting/README.md` → Veryheard AI and claims.

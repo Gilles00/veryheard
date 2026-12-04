@@ -1,6 +1,7 @@
 # Decisions: process
 
 ## Latest decisions (2026-11-25, 2026-11-28)
+
 | ID | Decision | Why |
 |---|---|---|
 | D-123 | **Amended by D-168** (review by the `reviewer` subagent, Codex or both). **Agents' roles** (user, 2026-11-25): Claude Code builds and debugs; **Codex reviews every PR automatically** (Codex code review in GitHub with *Automatic reviews* on, rules in `AGENTS.md` → *Code Review Rules*); Gordon merges. A PR with an unresolved Codex P0 or P1 finding is not merged; a disagreement is answered in the thread with evidence. Codex may also be asked for `@codex security review` on security-sensitive PRs. Extends D-051, D-052 | Two different models catch different mistakes; the rules make the review repeatable |
@@ -15,6 +16,7 @@
 | D-169 | **Subagents and enforced agent guardrails** (user, 2026-11-28; completes M0.0). Claude Code works through project subagents in `.claude/agents/`: `planner`, `db-builder`, `api-builder`, `web-builder`, `test-writer`, `reviewer`, `security-reviewer`. The main session owns the work item, the plan and the questions to Gordon; one subagent writes in an area at a time; `planner` and the reviewers cannot edit files; `test-writer` writes isolation and authz tests from the contract and the rules, not from the implementation. Order inside a work item: contract → migration → API → UI. Work runs in parallel only across independent work items, each in its own git worktree and session. CLAUDE.md's *Never* list is enforced, not only written: deny rules in `.claude/settings.json` and a `PreToolUse` hook (`.claude/hooks/guard.mjs`) that also runs inside subagents. Staging and production credentials never exist on the developer's machine. Spec: `docs/delivery/runbooks/agents.md` | Fresh context per task keeps each agent focused; written rules can be forgotten, a hook cannot; separating the test writer and the reviewer from the builder catches mistakes a single agent repeats |
 
 ## Foundation decisions
+
 | ID | Decision | Why |
 |---|---|---|
 | D-050 | Documentation first; this file overrides other docs; open questions recorded here, never guessed | Agents follow written rules; a guess costs a rework |

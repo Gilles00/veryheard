@@ -5,6 +5,7 @@ The chat between a customer and a company, and the staff layers around it. Imple
 Files: `attachments.md`.
 
 ## Conversation rules
+
 - A **conversation** is the persistent relationship between one customer (a `contact`) and one company on one
   channel. Unique per `(org_id, contact_id, channel_id)`. It is never deleted; it can be `open`, `snoozed` or
   `closed` and reopens automatically when the customer writes again.
@@ -22,11 +23,13 @@ Files: `attachments.md`.
   channel's own rules (WhatsApp templates to opted-in contacts, Phase 2).
 
 ## Message visibility and the composer
+
 Three levels (docs/features/conversations/data-layers.md): public, internal, restricted. Staff compose in two modes: **Reply** (public,
 sent through the conversation's channel) and **Internal note** (never sent). A note can mention people
 (`@name`), which notifies them. Restricted notes have an access list.
 
 ## Message kinds
+
 | Kind | Sent by | Layer | Shows as |
 |---|---|---|---|
 | `text` | customer, staff, bot | L0 | Bubble (safe Markdown subset: bold, italic, links, lists, line breaks) |
@@ -38,9 +41,11 @@ sent through the conversation's channel) and **Internal note** (never sent). A n
 | `system` | system | L0 | Neutral centred line (sharing notice, company joined, unverified warning) |
 | `ai_card` | bot | L0 | `payload.type`: `quick_replies`, `company_match`, `case_draft`, `status_steps`, `case_opened` |
 | Internal note | staff (`add_internal_note`) | L1 / L2 | Yellow note with lock (workspace and work mode only) |
+
 Clients render unknown `kind` or `payload.type` values as plain text (never crash).
 
 ## Who may write
+
 | Writer | Can | Cannot |
 |---|---|---|
 | Customer | Text, attachments, replies, reactions, edit/unsend within windows, answer info requests | Post into a conversation the company has blocked or restricted; contact a company that does not accept conversations (`NOT_REACHABLE`) |

@@ -4,6 +4,7 @@ Commercial model. How it is billed (Stripe objects, trials, proration, dunning, 
 `docs/features/billing-and-plans/README.md`.
 
 ## Plans (hypothesis, not a price list)
+
 Planning assumptions for customer interviews (blueprint §12). Not validated; change freely through a
 decision. Prices in USD; GBP and EUR prices are set in Stripe per plan version (D-117).
 
@@ -20,6 +21,7 @@ it, without a paid plan, a company can still read and reply to the cases that re
 (D-076 **DEFAULT**).
 
 ## Seat types
+
 - **Full agent**: public replies, case ownership, queue work. Paid seat.
 - **Supervisor / admin**: full operational rights as authorised; billed as a full seat when active in operations.
 - **Collaborator / approver**: internal tasks only, no inbox. Free allowance (5 per organisation **DEFAULT**),
@@ -33,5 +35,6 @@ it, without a paid plan, a company can still read and reply to the cases that re
 - Billing counts active entitled seats per billing cycle, with proration, seat release and deactivation rules.
 
 ## Out of scope for plans
+
 No charges to customers (consumers). No payments between customers and companies (D-006). No purchase inside
 the mobile apps (D-132).

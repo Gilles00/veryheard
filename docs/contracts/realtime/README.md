@@ -7,6 +7,7 @@ non-sensitive fields only. **Payloads are hints: clients refetch through the API
 rejoin and catch up (`after_seq`), because events can be missed while offline.
 
 ## Topics
+
 | Topic | Who may join | Layer | Events (payload) | Client may send |
 |---|---|---|---|---|
 | `user:<user_id>` | That user | L0 | `conversation.updated` {conversation_id}, `case.updated` {case_id}, `notification.created` {id}, `needs_you.changed` {} | No |
@@ -17,10 +18,12 @@ rejoin and catch up (`after_seq`), because events can be missed while offline.
 | `org:<org_id>:cases` | Members with `cases.view` | L1 | `case.changed` {case_id}, `sla.changed` {case_id} | No |
 | `membership:<id>` | That member | L1 | `assigned` {kind, id}, `mentioned` {note_id}, `escalated` {case_id, level}, `task.assigned` {task_id} | No |
 | `ai_session:<id>` | The session's owner | L0 | Fallback stream for AI turns: `status`, `delta`, `card`, `done`, `error` (same shapes as the SSE events) | No |
+
 Customer clients never subscribe to `:staff`, `:restricted`, `org:*` or `membership:*` topics; policies refuse it
 and tests prove it (`docs/delivery/testing/tenant-isolation.md`).
 
 ## Rules
+
 - Topic names are built only from ids; no names, emails or text in topics.
 - Typing events on `conversation:<id>` carry only `side` (`customer` or `company`) and, when the company shows
   names, the agent's first name.

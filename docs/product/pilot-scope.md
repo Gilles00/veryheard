@@ -5,6 +5,7 @@ pilot companies in the first markets (D-117, Q-032), which sign up themselves or
 customers anywhere.
 
 ## In the first release
+
 | Area | What ships | Milestones |
 |---|---|---|
 | Customer app (web PWA, works in phone browsers and from the Home Screen; the Flutter iOS/Android app follows in Phase 2, D-176) | Home with Veryheard AI (text, photo, voice), the Dock, Inbox (Chats · Cases), company profiles, links and QR codes, chat with companies, cases with progress and honest ETAs, information requests, resolution confirm / dispute, reopen, ratings, notifications, account, privacy and data rights, try before sign-in | M1–M9, M14 |
@@ -17,6 +18,7 @@ customers anywhere.
 | Security and privacy | Everything in `docs/architecture/security-architecture.md` §4 before go-live; pen test; restore drill | M0–M14 |
 
 ## Not in the first release
+
 Accounting, payroll, order fulfilment, banking, payments between customers and companies, a customer social
 network, contact scraping, advertising, public ratings or reputation scores, automated BPO contracting,
 cross-company case routing, autonomous AI actions (D-006; Veryheard AI drafts, the customer confirms, D-072; for
@@ -29,6 +31,7 @@ the case companion answering from knowledge (M17), email channel and public API 
 (M19), BPO (M20–M23).
 
 ## 10. Questions the pilots must answer
+
 1. Do consumers value a universal case history enough to return on their own, or do they mostly use company links?
    (Either way, we promote to companies only, D-151.)
 2. Will companies pay for resolution accountability when they already use WhatsApp? What baseline can we measure?

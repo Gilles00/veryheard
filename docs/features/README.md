@@ -5,6 +5,7 @@ console, widget, BPO). Screens are in `docs/experiences/`; exact tables, functio
 `docs/contracts/`.
 
 ## How to read these files
+
 - **Rules are requirements.** If code and a rule disagree, the rule wins until a decision changes it.
 - **DEFAULT** marks a starting value a company admin (or the console) can change within the stated limits,
   or a proposal pending Gordon's confirmation.
@@ -13,6 +14,7 @@ console, widget, BPO). Screens are in `docs/experiences/`; exact tables, functio
   (`docs/contracts/http/`). Also called RPCs.
 
 ## Folders
+
 | Folder | Rules for |
 |---|---|
 | `identity-and-membership/` | Identities, sign-in, sessions, MFA, memberships, invitations, roles, permission catalogue, scopes |

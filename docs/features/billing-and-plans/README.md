@@ -4,6 +4,7 @@ Commercial model: `docs/product/plans-and-seats.md`. Integration details: `docs/
 → Stripe. Data: `docs/contracts/data/billing.md`. Runbook: `docs/delivery/runbooks/stripe.md`.
 
 ## 1. Objects
+
 | Veryheard | Stripe | Rule |
 |---|---|---|
 | Organisation (company) | Customer (`metadata.org_id`) | Created at the first Checkout or when the trial starts **DEFAULT**; billing email and name entered by Owner/Finance |
@@ -14,6 +15,7 @@ Commercial model: `docs/product/plans-and-seats.md`. Integration details: `docs/
 | Tax | Stripe Tax | Customer's address and tax id collected in Checkout; reverse charge where applicable |
 
 ## 2. Lifecycle
+
 1. **Trial**: 7 days from company sign-up, the takeover of a profile or the accepted invitation (D-105, D-170), no card required **DEFAULT**;
    `subscriptions.status = trialing`, entitlements of Starter (or the invited plan).
 2. **Upgrade**: Owner or Finance (`billing.portal`, `aal2`) opens Checkout (`POST /v1/orgs/{org}/billing/checkout`)
@@ -32,12 +34,14 @@ Commercial model: `docs/product/plans-and-seats.md`. Integration details: `docs/
    available to the Owner.
 
 ## 3. Entitlements
+
 - Entitlements (limits and features per plan) are computed in SQL from the mirrored subscription
   (`private.entitlements(org_id)`), never from the client, and checked by commands (`PLAN_LIMIT`).
 - Stripe is the source of truth for **payment state**; Veryheard is the source of truth for **seats in use
   and usage**; a nightly reconciliation job compares both and alerts on drift.
 
 ## 4. Rules
+
 - No card data ever reaches Veryheard; Stripe.js loads only on billing pages (CSP allow-list).
 - Every Stripe API call has an idempotency key; webhooks are processed idempotently by event id.
 - Pin the Stripe API version in code and on the webhook endpoint; upgrade deliberately

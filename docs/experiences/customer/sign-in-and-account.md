@@ -4,6 +4,7 @@ Rules: `docs/features/identity-and-membership/README.md`, `docs/features/privacy
 `docs/features/trust-and-safety/README.md`.
 
 ## Entry and sign-in
+
 **C00 Splash** — P0. Logo on white; nothing else. Max 1 second on warm start.
 
 **C01 Welcome** — P0. One screen (not a carousel): headline ("Reach companies. Get things resolved."), three
@@ -54,6 +55,7 @@ with *This wasn't me* goes to the account.
 store button, no way past. Maintenance banner variant for other screens.
 
 ## Help and safety
+
 **C60 Help & safety** — P0. Rows: How Veryheard works · What "verified" means · Report a scam or fake business ·
 Report abuse · Can't sign in · Contact Veryheard support (a conversation with Veryheard's own support) · Safety
 tips. An emergency notice: "Veryheard isn't an emergency service." with the local emergency number set per market.
@@ -63,6 +65,7 @@ tips. An emergency notice: "Veryheard isn't an emergency service." with the loca
 **C62 My reports** — P1. Reports with status (Received, Under review, Closed) and outcome note.
 
 ## Account and settings
+
 | ID | Screen | Phase | Contents |
 |---|---|---|---|
 | C70 | Account | P0 | Profile card (avatar, name, email), rows to C71–C79, Help & safety, Sign out, app version |
@@ -80,6 +83,7 @@ tips. An emergency notice: "Veryheard isn't an emergency service." with the loca
 | C79 | About & legal | P0 | Terms, privacy notice, licences, version, `Rate the app` (mobile) |
 
 ## v3 additions
+
 - **Age confirmation** at first sign-in: "I'm 16 or older" (Q-029); no date of birth stored.
 - **Sign-in bot check**: Turnstile on web and in the apps before an email code is sent after the second
   request, and before any anonymous session (D-120).
@@ -87,6 +91,7 @@ tips. An emergency notice: "Veryheard isn't an emergency service." with the loca
 - **Data download (C73)** and **Delete account (C77)** follow `docs/features/privacy-and-data-rights/README.md`.
 
 ## API used
+
 Supabase Auth (Apple, Google, email OTP, anonymous with Turnstile, passkeys behind `passkeys_enabled`, TOTP
 factors), then `GET /v1/me`, the `/v1/me/security*` endpoints listed in
 `docs/experiences/company-workspace/sign-in-and-security.md`, `PATCH /v1/me`,

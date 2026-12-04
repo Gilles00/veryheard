@@ -4,12 +4,14 @@ Every PR is reviewed against `AGENTS.md` › *Code Review Rules* by at least one
 the Claude Code `reviewer` subagent, Codex, or both. Gordon merges.
 
 ## Which reviewers run
+
 | PR touches | Reviewers |
 |---|---|
 | Anything | `reviewer` subagent, and Codex automatic review when it is connected |
 | Auth, two-step sign-in, RLS, command functions, billing, AI safety, webhooks, uploads, secrets, CI | Also `security-reviewer`, or `@codex security review` |
 
 ## The loop
+
 1. Claude Code finishes the build and runs the checks.
 2. Claude Code runs `reviewer` (and `security-reviewer` where above) on the branch, fixes every P0/P1 or records why a
    finding is wrong, and runs the reviewer again until it reports none.
@@ -21,10 +23,12 @@ the Claude Code `reviewer` subagent, Codex, or both. Gordon merges.
 5. Gordon merges when `ci-ok` is green and no reviewer has an open P0 or P1 (D-137).
 
 ## Without Codex
+
 Nothing else changes: the `reviewer` report is the required review. Gordon can ask for a second opinion any time by
 asking Claude Code to run `security-reviewer`, or by connecting Codex later (`codex-review.md`).
 
 ## Keeping reviewers consistent
+
 - One rule set for all reviewers: `AGENTS.md` › *Code Review Rules*. A finding that reveals a missing rule becomes a
   line there (docs PR), so both Codex and the subagents learn it.
 - Reviewers report P0 and P1 only and cite the rule. Style opinions are not findings.

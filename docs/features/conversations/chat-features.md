@@ -3,6 +3,7 @@
 The full chat feature set, with rules. **Launch** = first release; **P2** = Phase 2. Layers: `data-layers.md`.
 
 ## Composing and sending
+
 | Feature | Who | Rules | When |
 |---|---|---|---|
 | Text with safe formatting | Everyone | Markdown subset (bold, italic, links, bullet and numbered lists, line breaks); rendered by an allow-list renderer; 4,000 characters **DEFAULT** | Launch |
@@ -22,6 +23,7 @@ The full chat feature set, with rules. **Launch** = first release; **P2** = Phas
 | Scheduled send | Staff | Send at a time; cancels if the customer writes first | P2 |
 
 ## Reading and following
+
 | Feature | Who | Rules | When |
 |---|---|---|---|
 | Delivery and read states | Everyone (native) | `sending → sent → delivered → read`; external channels only as reported | Launch |
@@ -37,6 +39,7 @@ The full chat feature set, with rules. **Launch** = first release; **P2** = Phas
 | Translation | Everyone | Per-viewer translation stored as L3 rows of the same layer; original always one tap away | P2 (M19) |
 
 ## Managing conversations
+
 | Feature | Who | Rules | When |
 |---|---|---|---|
 | Mute, archive | Customer | Per company; mute stops push, not in-app | Launch |
@@ -48,5 +51,6 @@ The full chat feature set, with rules. **Launch** = first release; **P2** = Phas
 | Merge contacts | Staff with `contacts.manage` | Review screen; history kept | Launch |
 
 ## Limits (DEFAULT, per `docs/features/trust-and-safety/README.md`)
+
 Customer: 30 messages per minute per conversation, 200 per hour overall; new conversations with companies:
 20 per day. Staff: 120 messages per minute per member. Attachments: 10 per message, 50 per hour per customer.

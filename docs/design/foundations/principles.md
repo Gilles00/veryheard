@@ -18,6 +18,7 @@ are companies (D-067), one size scale (D-080), tokens only.
 by the thumb without shifting grip (bottom ~55% of the screen); if a frequent action sits in the top third, move it.
 
 ## Experience principles
+
 - **Chat first, case aware.** The conversation is home; cases live inside it and in their own tab.
 - **One glance, three answers.** Owner, current step, next step / time on every case surface.
 - **Earned emphasis.** Colour only for status and trust (verified, action needed, resolved, problem). The rest is

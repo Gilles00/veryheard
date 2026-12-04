@@ -29,6 +29,7 @@ set: `DataTable`, `Toolbar`, `Drawer`, `ConfirmDialog`, `Toggle`. Drawn on page 
 `DialogFooter`, `AIPrompt` (setup), `AIChange`, `AILabel`, `ConversationHeader`, `InboxListHeader`, `WorkStrip`.
 
 ## Rules
+
 - A component has every state from Figma (default, pressed, focused, disabled, loading, error) and its
   accessibility label rules; Storybook (web) and a widget gallery (Flutter, dev flavour) show them all.
 - A screen never restyles a component locally; missing variants are added to Figma first, then to both libraries.

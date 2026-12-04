@@ -4,6 +4,7 @@ Who people are, how they sign in, and what their memberships let them do. Enforc
 `docs/architecture/tenancy-and-permissions.md`; tokens: D-128.
 
 ## Identities
+
 | Identity | Stored in | Gets access through |
 |---|---|---|
 | Customer | `auth.users` + `profiles` | Their own rows: `contacts.user_id = auth.uid()` |
@@ -15,6 +16,7 @@ A person who is both a customer and a staff member uses one account; nothing the
 customer app and vice versa.
 
 ## Sign-in methods
+
 | Who | Method | Rules |
 |---|---|---|
 | Customer (app, web) | Sign up or sign in in one flow (D-171): Apple, Google, a 6-digit email code (D-094), or a passkey once one has been added to an existing account (D-164, D-175). The first sign-in, never with a passkey, creates the account. No phone, no password | Same verified email = one account (automatic linking); Apple "Hide My Email" accepted; Turnstile on web and on repeated code requests; order of buttons per platform (D-094) |
@@ -29,6 +31,7 @@ roles, app config). `display_name` empty → profile setup (C04). Account not ac
 "Your account is not active." App below `min_app_version_<platform>` → force update (C08).
 
 ## Two-step sign-in (D-164)
+
 | Method | Who can use it | Counts for roles that must use two-step | Built on |
 |---|---|---|---|
 | Passkey (Face ID, Touch ID, Windows Hello, Android screen lock, security key) | Everyone; also a sign-in method on its own | Yes | Supabase Auth passkeys and WebAuthn factors; on in production (D-172), `passkeys_enabled` is a kill switch |
@@ -56,6 +59,7 @@ roles, app config). `display_name` empty → profile setup (C04). Account not ac
   codes; backup codes are compared in constant time and marked used in the same transaction.
 
 ## Passwords and recovery (D-165)
+
 - Passwords only for staff on the web workspace and console. At least 12 characters **DEFAULT**, leaked-password check,
   no forced composition or expiry. Changing it from A55 asks for the current password or a two-step check.
 - ***Forgot password?*** (A51 → email → A52): same reply whether or not the email has an account; the link is valid 1
@@ -72,15 +76,18 @@ roles, app config). `display_name` empty → profile setup (C04). Account not ac
   change the email) as before.
 
 ## Sessions and MFA
+
 Customers sign in with Apple, Google, an email code (D-094) or a passkey (D-164). OTP rate limits per email and per IP; CAPTCHA for anonymous sign-ins and repeated OTP requests; two-step sign-in for
 the roles in D-164; session list with "sign out other devices" (C74); login activity; staff sessions expire
 after inactivity (default 12 hours, org setting); deactivation, removal and suspension take effect next request. Staff may also sign in to the Veryheard app
 (Apple, Google, an email code or a passkey) and switch to work mode (D-102): roles that need two-step complete the two-step check before
 switching; work data is cached apart from personal data and wiped on account switch, sign-out or membership removal.
+
 - Access tokens live 15 minutes **DEFAULT**; refresh tokens rotate; Django checks the session still exists for
   sensitive endpoints (D-128).
 
 ## Memberships and invitations
+
 - A membership links a person to an organisation with one role, a seat type (`full`, `collaborator`,
   `bpo_pooled`), optional scopes and an availability (`online`, `away`, `offline`).
 - Invitations are by email, expire after 7 days **DEFAULT**, and are single-use (token stored hashed).
@@ -91,10 +98,12 @@ switching; work data is cached apart from personal data and wiped on account swi
 - A person may be a customer and a member of several organisations; data never merges between them (D-028).
 
 ## Permission model
+
 A role is a set of permission keys. System role templates are seeded per organisation kind; admins may create
 custom roles where the plan allows (`custom_roles` entitlement). A membership has one role and optional scopes.
 
 ### 4.1 Company permission catalogue
+
 | Key | Allows | Needs `aal2` |
 |---|---|---|
 | `conversations.view` | See conversations in scope | |
@@ -130,6 +139,7 @@ custom roles where the plan allows (`custom_roles` entitlement). A membership ha
 | `ai.use` / `ai.manage` | Use AI suggestions, send AI drafts, review AI answers and open their traces / the company AI policy, AI agents (create, edit, test, publish, pause, archive) and AI use on articles (D-146, D-147, D-153, D-157; anything that lets an agent send on its own needs `aal2`); supervisors may pause AI agents working in their queues | `manage`: for mode changes |
 
 ### 4.2 Company role templates (seeded, not deletable, editable except Owner)
+
 | Role | Permissions |
 |---|---|
 | Owner | Everything. At least one active owner always exists; ownership transfer needs `aal2` |
@@ -140,10 +150,12 @@ custom roles where the plan allows (`custom_roles` entitlement). A membership ha
 | Finance | `billing.view`, `billing.manage`, `analytics.view`, `reports.export` |
 
 ### 4.3 Scopes
+
 Scopes on a membership (branches, teams, queues) limit which conversations and cases it sees. No scope = whole
 organisation. Collaborators are always limited as in the table above.
 
 ### 4.4 Simplified matrix (blueprint §8.2)
+
 | Resource | Customer | Company admin | Agent / collaborator | BPO agent | Platform staff |
 |---|---|---|---|---|---|
 | Public company profile | View | Edit own (material changes re-reviewed) | View | View client | Approve / govern |
@@ -156,10 +168,12 @@ organisation. Collaborators are always limited as in the table above.
 | Global feature flags | No | No | No | No | Product role |
 
 ## Further permissions
+
 | Key | Allows | Needs `aal2` |
 |---|---|---|
 | `setup.ai` | Use Ask Veryheard AI to propose configuration changes (applying still needs each change's own permission) | |
 | `billing.portal` | Open the Stripe Customer Portal and Checkout | yes |
 | `search.semantic` | Semantic search over conversations and cases in scope | |
+
 Role templates: Owner and Admin get all three; Finance gets `billing.portal`; Supervisor and Agent get
 `search.semantic`.

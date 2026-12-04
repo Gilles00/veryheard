@@ -3,6 +3,7 @@
 Rules: `docs/features/cases/README.md`, `docs/features/workflows-and-routing/README.md`.
 
 ## Tables
+
 - `case_types` (tenant): `name`, `public_name`, `is_customer_selectable`, `default_workflow_template_id`,
   `default_queue_id`, `default_severity`, `is_active`.
 - `resolution_codes`, `root_cause_codes` (tenant lookups).
@@ -36,6 +37,7 @@ Rules: `docs/features/cases/README.md`, `docs/features/workflows-and-routing/REA
   `(case_id, cycle)`.
 
 ## Further tables and columns
+
 - `case_tasks.instructions text`, `case_tasks.checklist jsonb` (label, done), `case_tasks.declined_reason text`
   with status `declined` (Q-031 DEFAULT).
 - `workflow_template_library` (platform, read by all members): industry templates companies start from

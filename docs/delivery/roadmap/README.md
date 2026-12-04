@@ -9,6 +9,7 @@ one is `DONE`, unless Gordon says so. Before the first item of a milestone, writ
 (`docs/delivery/work-items/README.md`) and re-check dependency versions (D-124).
 
 ## Phase 0 — Discovery, accounts and legal (Gordon, alongside M0–M2)
+
 | ID | Task | Status |
 |---|---|---|
 | P0.1 | Interview 15–25 companies in the first markets (Q-032) in one or two verticals (retail/e-commerce, field services, logistics, solar); map their support process and baseline numbers; show the Figma prototype | TODO |
@@ -45,9 +46,11 @@ once said *web and Flutter* now build the web part only.
 | M12 | Billing with Stripe | `m12.md` |
 | M13 | Platform console | `m13.md` |
 | M14 | Privacy, security hardening and launch readiness | `m14.md` |
+
 **Gate**: 5–10 active pilot companies with resolution improvement against their baseline.
 
 ## Phase 2 — Adoption (M25, M15–M19)
+
 `m25.md` **Flutter app for iOS and Android, customer and work mode (built first, D-176)** ·
 `m26.md` Business (B2B) customers in the same customer app (D-178) ·
 `m15.md` Discovery and search · `m16.md` Analytics and quality · `m17.md` Knowledge-linked macros and the case companion from knowledge ·
@@ -55,13 +58,16 @@ once said *web and Flutter* now build the web part only.
 **Gate**: returning customer use and self-service case tracking.
 
 ## Phase 3 — BPO (M20–M23)
+
 `m20.md` Providers and grants · `m21.md` BPO inbox and workbench · `m22.md` Workforce and SLA command centre ·
 `m23.md` QA, training, reporting, contracts. **Gate**: a BPO pilot with several willing client companies.
 
 ## Phase 4 — Beyond year 1
+
 `m24.md`.
 
 ## Epics → milestones
+
 | Epic (blueprint §16.1) | Milestones |
 |---|---|
 | E1 Identity and tenant roles | M1 |

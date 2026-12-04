@@ -4,6 +4,7 @@ Rules: `docs/features/companies-and-claims/README.md`, `docs/features/veryheard-
 in the workspace.
 
 ## A00 Onboarding and setup checklist `/o/[org]/setup` (M1, M2, M10)
+
 Wizard for a new owner (signed up, D-170, or invited): company details (display name, country, timezone, currency) → public profile
 (logo, handle, description, hours) → invite teammates → case types and service hours (starter SLA, docs/features/service-levels/README.md)
 → your link (`veryheard.com/c/<handle>`), QR code, poster and counter card download, widget snippet (Figma draws
@@ -16,8 +17,10 @@ items: when all are done, setup is marked complete, the banner goes, profile edi
 (for example the owner's two-step sign-in), "One thing left" offers it.
 
 ## A23–A25 Create a company account `work.veryheard.com/sign-up` (D-170)
+
 Drawn on page 20 row 0a (draft, 2026-11-28; node IDs in the screen inventory). Rules: `docs/features/companies-and-claims/README.md`
 › Company sign-up.
+
 - **A23 Your account**: "Bring your customer support to Veryheard", *Continue with Google*, *Continue with Apple*,
   work email with password (or *Email me a code*), Turnstile, terms. No passkey here: passkeys sign in to an existing
   account and are added in A54 (D-175). *Already have an
@@ -30,17 +33,20 @@ Drawn on page 20 row 0a (draft, 2026-11-28; node IDs in the screen inventory). R
 Linked from the website (W04 *For business*, W11 *Pricing*, W13) and the workspace sign-in (A50).
 
 ## A20–A22 Take over a profile customers created `work.veryheard.com/claim/[token]` (M8–M9; inside sign-up since D-170)
+
 Public until sign-in. **A20** landing from a case link (sent after the verification call, D-077): company name and initials, "N cases waiting" (case types and
 dates only), the three steps, masked contact, *Sign up and reply* (→ A23, then straight to A21) and *This isn't my business*. **A21** choose how to confirm: a code by text to the number confirmed on the
 call, or by email to an address at the listing's website domain; then the code and the claimant's role. No
 registration number or documents (D-100). **A22** you're in: the waiting cases, *Read and reply*, *Add your logo
 and opening hours*. The takeover is immediate: the owner sets up two-step sign-in (A54) and lands in A00 with the profile prefilled from customer reports
 and the waiting cases in the inbox. Rules: `docs/features/veryheard-ai/README.md` §3.3. Figma: page 20.
+
 - The landing (A20) requires a Turnstile check before *Sign up and reply*; where texts are not allowed in
   the market (D-127), A21 offers the work-email code only, and "Can't use either? Get help" opens Veryheard
   support.
 
 ## A40–A43 Ask Veryheard AI: set up and change by describing it (D-106)
+
 **A40** setup can start with *Tell us how <company> works*: a free-text prompt (voice and an attached document
 allowed), suggestion chips and *Set it up step by step instead*. **A41** the suggested setup: a checklist of
 proposed changes (branches and hours, case types, workflows from the industry template, approvals, service

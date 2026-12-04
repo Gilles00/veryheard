@@ -14,6 +14,7 @@ Veryheard (`veryheard.com`) is a customer resolution network:
 Launch: global markets first (D-117). Security and privacy are the first requirement, not a phase.
 
 ## Stack
+
 | Layer | Choice |
 |---|---|
 | Database, auth, realtime, storage, vectors | Supabase: Postgres 17 + RLS, Auth (asymmetric JWT keys), Realtime private channels, Storage, Queues (pgmq), `pg_cron`, Vault, pgvector |
@@ -28,11 +29,13 @@ Launch: global markets first (D-117). Security and privacy are the first require
 | Delivery | GitHub Actions, Vercel, Supabase CLI; Claude Code builds, Codex reviews |
 
 ## Start here
+
 - Agents: `AGENTS.md` (shared rules), `CLAUDE.md` (Claude Code), then `docs/README.md`.
 - People: `docs/product/vision-and-boundaries.md`, then `docs/delivery/roadmap/README.md`.
 - First-time machine setup: `docs/delivery/runbooks/local-setup.md`.
 - Security reports: `SECURITY.md`.
 
 ## Status
+
 Documentation complete (2026-11-25). No application code yet; milestone `M0` builds the foundation
 (`docs/delivery/roadmap/m0.md`).

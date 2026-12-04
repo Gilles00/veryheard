@@ -1,6 +1,7 @@
 # Decisions: security and privacy
 
 ## Latest decisions (2026-11-25, 2026-11-28)
+
 | ID | Decision | Why |
 |---|---|---|
 | D-128 | **Tokens.** Supabase Auth uses **asymmetric JWT signing keys** (ES256; the legacy shared secret is retired after migration). Django verifies every bearer token locally against the project's JWKS (`/auth/v1/.well-known/jwks.json`, cached 10 minutes, refreshed on unknown `kid`): signature, `iss`, `aud = authenticated`, `exp`, `nbf`, `role`. Access-token lifetime **15 minutes DEFAULT**. Endpoints that change access, money, exports or security settings additionally require `aal = aal2` where the permission says so and confirm the token's `session_id` still exists (revoked sessions stop at once). Clients use the new publishable key; the secret key exists only in Django's service connection settings and edge functions | Local verification is fast and avoids a shared secret; short tokens plus session checks make sign-out and suspension effective |
@@ -18,6 +19,7 @@
 | D-181 | **DEFAULT: proposed on 2026-12-05 with the M1 work items; in force when Gordon merges that PR, until he changes it.** **Django may call the Supabase Auth admin API for three security operations, each only after a SQL command has authorised and recorded it** (amends `docs/architecture/api-boundary.md` §1, which allowed the admin API only for account deletion). (1) **Delete two-step factors**: after `remove_my_two_step_method`, `org_reset_member_two_step`, or a completed recovery (D-173). (2) **Sign out sessions**: after a password change, *This wasn't me* or a completed recovery, when deleting the `auth.sessions` row from a `security definer` function is not allowed (M1.4 checks this on the installed version). (3) **Set a password**: after `change_my_password` has applied the D-165 rules, so the two-step check before a new password and the sign-out of every other session are enforced by the server, never by the browser (`updateUser({ password })` is not used). Nothing else. Every call goes through one module, `apps/api/veryheard/core/auth_admin.py`, marked `@system_task`; it runs inside the request's transaction after the command and before commit (a failed call rolls the command back), or in `jobs.security`; each function takes the user id from the command's result, never from the request. Leaked passwords are checked by Django against the Pwned Passwords range API through `safe_fetch` (only the first 5 characters of the password's SHA-1 leave Veryheard), unless M1.4 shows that the admin API applies Supabase's own check | Supabase cannot see Django's email-code and backup-code step-ups, and a check made only in the browser can be skipped; D-164 and D-165 must hold on the server |
 
 ## Foundation decisions
+
 | ID | Decision | Why |
 |---|---|---|
 | D-023 | **Extended by D-130 and D-179** (companies' own AI provider keys). Channel credentials (WhatsApp tokens, email keys, webhook signing secrets) live in **Supabase Vault**. No client and no console screen can read them; screens show status only | Blueprint §5.4 Channels & API, S07 |

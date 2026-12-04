@@ -70,6 +70,7 @@ One file per pull request. Every migration and every command function is its own
 **Order**: migrations first (M1.1a → M1.1b → M1.2a, M1.2b, M1.6a, M1.7a, M1.4a, M1.5a, M1.9a, M1.10a), then each command, then its API item, then its UI item (contract → migration → API → UI). Items with no dependency between them can run in parallel in separate worktrees (D-169).
 
 ## Roadmap acceptance → where it is proven
+
 | Acceptance (from `docs/delivery/roadmap/m1.md`) | Proven by |
 |---|---|
 | A business with no profile can create a company account, set up two-step and reach A00 without any invitation; a name imitating a verified company is refused | M1.10b (pgTAP), M1.10c (Playwright) |

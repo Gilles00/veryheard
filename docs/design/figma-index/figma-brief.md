@@ -6,11 +6,13 @@ Figma MCP server). The customer screen specs live in
 `docs/experiences/customer/` and `docs/experiences/website-widget/README.md`.
 
 ## 1. The product in one page
+
 Customers use Veryheard to reach companies, talk in a familiar chat, and follow problems until they are solved.
 Companies use the workspace to turn those chats into **cases** with one owner, internal teamwork, service targets
 and honest progress updates.
 
 What makes it different, and what the design must make visible:
+
 1. **Progress you can trust**: every case answers three questions at a glance: *Who has it? What is happening?
    What happens next, and when?*
 2. **Real identity**: verified companies are clearly marked; nothing a company writes can imitate that mark.
@@ -24,6 +26,7 @@ website widget. Discovery inside the app grows later. Design the first-time arri
 most important flow, not the store-install-then-browse flow.
 
 ## 2. Design goals and how we will know
+
 | Goal | Measure in usability tests (5–8 customers per round) |
 |---|---|
 | A first-time customer reaches a company chat fast | From scanning a QR code to sending a first message in under 90 seconds, without help |
@@ -34,7 +37,9 @@ most important flow, not the store-install-then-browse flow.
 | Agents never send private text by mistake | In the workspace test, agents always recognise which mode they are typing in |
 
 ## 6. Step 1: Foundations (before any screen)
+
 Decide and build on page `02 Foundations`, then get approval:
+
 1. **Visual direction** (D-063): minimal and monochrome, with colour only in the semantic palette of
    docs/design/foundations/tokens.md.
    Test the palette on: a status pill set, the verified badge, an "Action needed" banner, a failed bubble.
@@ -45,7 +50,9 @@ Decide and build on page `02 Foundations`, then get approval:
 6. App icon and splash for **Veryheard** (D-062), with the wordmark in Bricolage Grotesque.
 
 ## 10. Workspace core screens (design in Figma, D-040)
+
 Full behaviour in `docs/experiences/company-workspace/README.md`; design these because they are what companies pay for.
+
 - **A00 Onboarding and setup checklist**: wizard (company details → public profile and handle → invite team →
   case types and service hours → your link, QR code and widget), then a checklist card on the dashboard until
   done. Include **A00b QR poster and counter card** (printable A4 / A6 with "Need help? Chat with Fernway on
@@ -85,6 +92,7 @@ Full behaviour in `docs/experiences/company-workspace/README.md`; design these b
   A10 BPO waits for Phase 3.
 
 ## 11. Flows to prototype (page `30 Flows`)
+
 | ID | Flow | Screens |
 |---|---|---|
 | F1 | QR first visit (J1): scan, sign in, first message, agent opens a case, push, follow, confirm, rate | C22 → C07 → C02 → C03 → C04 → C30 (sharing notice) → C05 → C30 (case chip) → C41 → C43 → C44 |
@@ -113,6 +121,7 @@ Full behaviour in `docs/experiences/company-workspace/README.md`; design these b
 | W7 | Set up with AI (D-106) | A01 *Set up* → A40 → A41 → *Apply* → A00 step 5; A05 / Branches → *Ask AI* → A42 / A43 |
 
 ## 12. Notification content (design the copy, not frames)
+
 | Event | Title | Body |
 |---|---|---|
 | New message | Fernway | Grace: We've found your order and… |
@@ -123,11 +132,14 @@ Full behaviour in `docs/experiences/company-workspace/README.md`; design these b
 | Expected date changed | New expected date | BFS-311 is now expected by Fri 22 Nov |
 | Resolved | Is it fixed? | Fernway marked FWM-1042 resolved. Let them know. |
 | Reminder (waiting on customer) | Still need your reply | Brightfield Solar is waiting for details on BFS-311 |
+
 Sensitive companies (health, finance) can switch push bodies to "You have a new message."
 
 ## 13. Sample data and edge cases
+
 Use realistic data, not lorem ipsum, from the global launch markets (D-152). Full dataset, including phone
 numbers, currencies and time zones: `docs/delivery/testing/demo-data.md`. No Ugandan names, places, numbers or UGX.
+
 | Company | Handle / prefix | Status | Use for |
 |---|---|---|---|
 | Fernway Market (Seattle, US) | `fernway` / FWM | Verified | J1, most screens |
@@ -146,8 +158,10 @@ case reopened twice; a company name trying to look official ("Verified ✓ Suppo
 component, never text, and names like that are rejected at registration.
 
 ## 15. Plan
+
 Design and discovery run together: use the clickable prototype in the customer and company interviews of
 Phase 0 (`docs/delivery/roadmap/README.md`).
+
 | Step | Output | Gate |
 |---|---|---|
 | 1 | Foundations and core components (§6, docs/design/components/README.md) | Approved by Gordon |
@@ -159,9 +173,11 @@ Phase 0 (`docs/delivery/roadmap/README.md`).
 | 7 | Veryheard AI and claiming (C14, waiting variants of C23 / C30 / C41, A20–A22) + F12, F13 | 5 customer tests on F12; 3 business owners on F13 |
 | 8 | AI-first (C15, C11 ask, C22 receipt, C14 photo / voice / sign-in and fallback states, C31 AI draft, C41 companion and nudge, C42 check, C47) + F6, F15, F16 | 5 customer tests on F15, including people with no account |
 | 9 | AI agents (D-146–D-149, D-153–D-160; page 20 rows 11 and 12, all drawn 2026-11-28): A46 AI agents roster, A47 *New AI agent*, A48 AI agent tabs (Job, Knowledge, Tools, Where it works, Review & autonomy, Tests, Performance) with the Test panel and *Publish*, A44 *AI policy*, A49 *Why did the AI say this?*, A04 AI agents in queues; earlier scope: A44 AI agent settings with *Test the agent*; A45 AI review and *Knowledge gaps*; A02 states (AI draft with sources, AI answer with review bar, hand-off note, analysis chips, WhatsApp window closing); A08 AI use and *Import*; C30 and G03 "Veryheard AI for <company>" messages and the hand-off text; work-mode A32 review; A59 *AI providers* with its dialog, used-up and empty states and the A44 *When credits run out* line drawn 2026-11-28 (D-179); still to draw: the A59 row menu and the A46 chip | 3 agent tests with pilot companies; 5 customers on WhatsApp-style and app chats |
+
 Owner and dates: set by Gordon.
 
 ## 16. Definition of done for a screen
+
 - [ ] Every state in §8 for that screen exists as a frame (default, empty, loading, error, offline, edge cases)
 - [ ] Mobile frame at 393 checked at 360 and 430; desktop frame for C10, C30, C40, C41, C90
 - [ ] Only variables and text styles; only library components; auto layout; no detached instances
@@ -171,10 +187,12 @@ Owner and dates: set by Gordon.
 - [ ] Section marked "Ready for dev"; node IDs recorded in docs/design/figma-index/screen-inventory.md
 
 ## 17. Out of scope for design now
+
 Public ratings and reviews, payments, maps and live tracking, social features, company-to-company chat, BPO
 workspace screens, console screens, workspace configuration screens (built from docs/experiences/company-workspace/README.md), dark mode (Q-011),
 languages other than English (Q-009).
 
 ## 18. Open design questions
+
 Q-009 languages · Q-011 dark mode · Q-015 public reply-time metric · Q-022 voice notes. (Name, domain and visual
 direction are settled: D-062, D-063.) Answers go into `docs/architecture/decisions/README.md`.

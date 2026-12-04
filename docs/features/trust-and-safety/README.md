@@ -1,6 +1,7 @@
 # Trust and safety
 
 ## Abuse and trust controls
+
 | Risk | Control |
 |---|---|
 | Business impersonation | Manual verification with evidence, verified-only badge, reports, suspension, re-verification on legal identity changes |
@@ -19,6 +20,7 @@
 | Cost overrun | Usage metering, plan limits, provider limits, spend alerts |
 
 ## Customer safety actions
+
 - **Block a company**: no new messages either way; history kept; reversible (`block_business`).
 - **Report a company or a message**: categories (fraud, impersonation, harassment, spam, unsafe, other),
   details, optional evidence (L2 attachments); returns a reference number; goes to console S04.
@@ -28,6 +30,7 @@
   PINs." (D-100).
 
 ## Rate limits (D-131, DEFAULT values; changed in S13 → Registration / Trust)
+
 | Scope | Limit | Key |
 |---|---|---|
 | Email sign-in code requests | 5 per hour per email, 20 per hour per IP; Turnstile after the 2nd | email hash, IP |
@@ -57,6 +60,7 @@
 Every limit answers `429 RATE_LIMITED` with `Retry-After`; repeated hits create a trust signal in S04.
 
 ## Moderation
+
 - The `moderation` AI capability labels new customer and staff messages, reports and profile text
   (harassment, threats, sexual content, spam, scams). Labels **flag**; they never silently block delivery
   (a message to a company is the customer's right). High-severity labels (threats, child safety) go to S04

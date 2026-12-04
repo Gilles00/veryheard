@@ -4,6 +4,7 @@ Decisions override every other document. Each decision has an ID (`D-xxx`), a da
 Open questions (`Q-xxx`) are in `open-questions.md`; nothing that depends on a **blocking** question is built.
 
 ## Files
+
 | File | Covers |
 |---|---|
 | `product-and-scope.md` | Category, launch markets, scope, company sign-up (D-170), plans, trial, payments model |
@@ -18,6 +19,7 @@ Open questions (`Q-xxx`) are in `open-questions.md`; nothing that depends on a *
 | `open-questions.md` | Questions with a default and what they block |
 
 ## Rules
+
 - **Recording**: when Gordon answers a question or decides something, the agent adds the next free ID to
   the matching file (newest at the bottom of its table), marks the question answered in
   `open-questions.md`, and updates every affected document in the same PR. The PR title starts
@@ -29,9 +31,11 @@ Open questions (`Q-xxx`) are in `open-questions.md`; nothing that depends on a *
   Library choices inside an approved stack: the agent proposes in the work item, Gordon approves in review.
 
 ## Next free IDs
+
 `D-185`, `Q-056`.
 
 ## Decisions changed by the stack choice (2026-11-25)
+
 | Decision | Status |
 |---|---|
 | D-010 Keep TypeScript, Next.js and Supabase instead of Django | **Superseded by D-110** (Django REST framework API on Vercel) |

@@ -4,6 +4,7 @@
 creates, alters or drops anything.
 
 ## 1. Who owns what
+
 | Object | Owner | Where |
 |---|---|---|
 | Schemas, tables, columns, indexes, constraints, enums | SQL migrations | `supabase/migrations/<timestamp>_m<N>_<what>.sql` |
@@ -22,6 +23,7 @@ Django settings: `MIGRATION_MODULES = {app: None for every veryheard app}`; `INS
 `contenttypes`, ask first.
 
 ## 2. Schemas
+
 | Schema | Holds | Exposed through Data API? | Who may use it |
 |---|---|---|---|
 | `app` | Business tables, views (`security_invoker = true`), command functions | No | `authenticated`, `anon` (public views and public commands only) via Django; RLS on every table |
@@ -31,17 +33,20 @@ Django settings: `MIGRATION_MODULES = {app: None for every veryheard app}`; `INS
 | `auth`, `storage`, `realtime`, `extensions`, `pgmq`, `cron`, `net`, `vault` | Supabase-managed | — | Never altered except policies on `storage.objects` and `realtime.messages` |
 
 ## 3. Roles
+
 ```
 veryheard_api   LOGIN NOINHERIT   member of: authenticated, anon, service_worker   (owns nothing)
 service_worker  NOLOGIN           execute on private.* system functions; no table privileges
 authenticated / anon              Supabase roles; table privileges: SELECT where a policy allows, nothing else
 ```
+
 `veryheard_api` must `set local role` before every statement; with `NOINHERIT` it can do nothing on its own.
 M0.2 runs these grants and M0.4 confirms them through the API; the result and the fallback, if taken, are recorded in
 `docs/architecture/decisions/stack-and-architecture.md` › *M0 spike results* (the fallback is applied in the PR that
 finds the failure and approved by Gordon when he merges it).
 
 ## 4. Migration rules
+
 - One migration per PR (D-052). Name `<UTC timestamp>_m<milestone>_<what>.sql`; never edit a merged migration;
   fix forward.
 - **Expand → migrate → contract.** A migration must work with the previous API release and the two latest
@@ -59,11 +64,13 @@ finds the failure and approved by Gordon when he merges it).
 - `supabase db lint` and Supabase security and performance advisors run in CI; no new warnings.
 
 ## 5. Keeping Django in step
+
 - `pnpm api:schema-check` (CI job `api`) runs Django's system checks plus a test that selects one row shape
   from every unmanaged model and compares Django fields with `information_schema.columns` (names, types,
   nullability). A mismatch fails the build.
 - When a migration changes a table Django reads, the same PR updates the unmanaged model and the contract.
 
 ## 6. Environments
+
 Dev project (cloud, D-053) through `scripts/supabase-dev.sh` only; CI uses `supabase start` on the runner;
 staging and production change only through `deploy.yml` (called from `ci.yml`) (`docs/delivery/runbooks/deployments.md`).

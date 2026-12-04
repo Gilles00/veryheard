@@ -3,6 +3,7 @@
 Rules: `docs/features/billing-and-plans/README.md`.
 
 ## Tables
+
 - `plans`: `key`; `plan_versions`: `plan_id`, `version`, `currency`, `price_minor`, `included_full_seats`,
   `extra_seat_price_minor`, `entitlements jsonb`, `status`, `effective_from`.
 - `subscriptions` (tenant): `plan_version_id`, `status` (`trialing`, `active`, `past_due`, `cancelled`),
@@ -12,6 +13,7 @@ Rules: `docs/features/billing-and-plans/README.md`.
 - `invoices` (tenant, M12), `private.payment_events` (M12).
 
 ## Stripe tables and columns (D-118)
+
 - `plan_versions`: `stripe_product_id`, `stripe_prices jsonb` (per currency and interval: price ids for the plan
   and the extra seat), `ai_credits_included`, `storage_gb_included`, `collaborators_free`.
 - `billing_customers` (tenant, one per organisation): `stripe_customer_id` (unique), `billing_email`,

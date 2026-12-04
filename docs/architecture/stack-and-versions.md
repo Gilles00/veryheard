@@ -7,6 +7,7 @@ documentation you read. M0 writes the exact installed versions into the last col
 re-checks and bumps (`docs/delivery/runbooks/dependency-updates.md`).
 
 ## Runtimes and tools
+
 | Tool | Latest seen | Use | Installed (M0) |
 |---|---|---|---|
 | Node.js | 26 LTS (26.13.x) | Web apps, tooling (`.nvmrc` = `26`) | |
@@ -23,6 +24,7 @@ re-checks and bumps (`docs/delivery/runbooks/dependency-updates.md`).
 | gitleaks | 8.30 | Secret scanning | |
 
 ## Python (apps/api)
+
 | Package | Latest seen | Notes |
 |---|---|---|
 | Django | 6.1.3 | Move to 6.2 LTS after April 2027 (D-126) |
@@ -43,6 +45,7 @@ re-checks and bumps (`docs/delivery/runbooks/dependency-updates.md`).
 | ruff, mypy, django-stubs, bandit, pip-audit | 0.17.6, 2.4.1, 6.1.2, 1.9.4, 2.10.1 | Lint, types, security lint, audit |
 
 ## JavaScript / TypeScript (apps/customer, workspace, console, packages)
+
 | Package | Latest seen | Notes |
 |---|---|---|
 | next | 16.4.6 | Includes the November 2026 security release; stay on the latest 16.x patch |
@@ -65,6 +68,7 @@ re-checks and bumps (`docs/delivery/runbooks/dependency-updates.md`).
 | @redocly/cli | 2.83.0 | OpenAPI lint and bundle |
 
 ## Dart / Flutter (apps/mobile)
+
 | Package | Latest seen | Notes |
 |---|---|---|
 | supabase_flutter | 2.18.3 | Auth, Realtime, Storage only |
@@ -86,6 +90,7 @@ re-checks and bumps (`docs/delivery/runbooks/dependency-updates.md`).
 | very_good_analysis | 11.0.0 | Lints |
 
 ## GitHub Actions (pinned by SHA in `.github/workflows/`)
+
 actions/checkout v7.0.1 · actions/setup-node v7.1.0 · actions/setup-python v7.1.0 · pnpm/action-setup v6.1.1
 · astral-sh/setup-uv v10.4.0 · subosito/flutter-action v2.23.0 · supabase/setup-cli v3.2.0 ·
 denoland/setup-deno v2.0.5 · github/codeql-action v4.39.5 · actions/dependency-review-action v5.0.1 ·
@@ -95,6 +100,7 @@ amannn/action-semantic-pull-request v6.1.4 · actions/upload-artifact v7.0.2 · 
 DavidAnson/markdownlint-cli2-action v25.1.0 · lycheeverse/lychee-action v2.9.0.
 
 ## Supply-chain settings (created in M0)
+
 ```yaml
 # pnpm-workspace.yaml — intent; check the setting names in the installed pnpm's docs (they changed in 10 → 11)
 minimumReleaseAge: 10080        # 7 days (D-124)
@@ -102,12 +108,14 @@ minimumReleaseAgeExclude: []    # security exceptions only, each with an advisor
 allowBuilds: {}                 # install scripts blocked unless a package is listed here with a reason
 blockExoticSubdeps: true        # no git/tarball transitive dependencies
 ```
+
 ```toml
 # apps/api/pyproject.toml
 [tool.uv]
 exclude-newer = "7 days"
 # exclude-newer-package = { "<pkg>" = "<RFC 3339 time>" }  # security exception, with advisory in the PR
 ```
+
 Dependabot: `cooldown` of 7 days for minor/patch and 14 days for majors; security updates are not delayed
 (`.github/dependabot.yml`). Flutter: `pubspec.lock` committed; `flutter pub outdated` reviewed at each
 milestone start; no `dependency_overrides` without a decision.

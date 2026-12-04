@@ -5,6 +5,7 @@ and this runbook). Deploy order: `deployments.md`. Backups: `backups-and-restore
 Code prepares and never runs a staging or production rollback itself.
 
 ## Targets (Q-049, DEFAULT)
+
 | Target | Value | Measured by |
 |---|---|---|
 | Data loss after a database disaster (RPO) | ≤ 5 minutes | PITR on production |
@@ -13,6 +14,7 @@ Code prepares and never runs a staging or production rollback itself.
 | A bad deploy undone | ≤ 15 minutes from the decision | Vercel instant rollback, flags |
 
 ## Order of levers (use the first that works)
+
 1. **Kill switch or feature flag** (console S12, seconds): turn off the feature, capability, AI route or channel
    (`docs/features/platform-governance/README.md` › Kill switches). Every risky change ships behind a flag (D-135),
    so this is usually enough.
@@ -46,6 +48,7 @@ Code prepares and never runs a staging or production rollback itself.
    project through the `production` environment; smoke test; post the status page note.
 
 ## After any rollback
+
 - Write what happened in the incident note (`incident-response.md`); Sev 1–2 get a review.
 - Add a test that would have caught it, in the PR that fixes it.
 - If a flag saved the day, keep it until the fix has run in production for a week.

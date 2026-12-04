@@ -15,6 +15,7 @@ Rules: idempotent per message; at most 60 seconds of work per call; no personal 
 signature secret rotated with a dual-key window (`docs/delivery/runbooks/secrets-and-rotation.md`).
 
 ## Edge functions (Supabase)
+
 | Function | Route | Auth | Effect |
 |---|---|---|---|
 | `auth-send-email` | Supabase Auth Send Email Hook | Hook signature (`SEND_EMAIL_HOOK_SECRET`, Standard Webhooks) | Sends the branded, localised email through Brevo's transactional API (D-183) |

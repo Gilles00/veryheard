@@ -10,6 +10,7 @@ is the single source for demo data. Use it for:
 - examples in docs, the API contract and copy.
 
 ## Rules
+
 1. **Launch markets only.** Names, places, phone numbers, currencies, time zones, addresses and businesses come from
    the launch markets (Q-032 **DEFAULT**: United States, United Kingdom, Ireland, Canada, Australia). No Ugandan
    names, places, phone numbers, UGX amounts or Uganda-only services (mobile money, boda bodas). Uganda appears only
@@ -26,6 +27,7 @@ is the single source for demo data. Use it for:
 6. **Diverse names**, as found across the launch markets.
 
 ## Companies
+
 | Company | Handle / case prefix | Country, city | Currency | Time zone | Status | Use for |
 |---|---|---|---|---|---|---|
 | Fernway Market (grocery, in store and delivery) | `fernway` / FWM | United States, Seattle, WA | USD | America/Los_Angeles | Verified | J1, most screens, AI agent and knowledge (returns, delivery slots, substitutions) |
@@ -42,6 +44,7 @@ Seattle neighbourhoods. Quayside branches: Ringsend and Phibsborough, Dublin. Fe
 "Fernway Market LLC"; its time zone shows as `America/Los_Angeles`.
 
 ## People
+
 | Person | Where | Role in demos |
 |---|---|---|
 | Maya Chen | Toronto, Canada | Main customer (Home greeting "Good morning, Maya", J1, J2) |
@@ -64,6 +67,7 @@ Dev and CI accounts: `customer1@veryheard.test` (Maya), `customer2@veryheard.tes
 `<role>@brightfield.test`; `platform@veryheard.test` for platform staff.
 
 ## Sample content
+
 - Cases: `FWM-1042` "Missing item: oat milk, 6-pack"; `BFS-311` "Inverter showing a fault light"; `PWC-208` "Parcel
   marked delivered but not received"; `QSH-1001` "Cordless drill stopped working after a week".
 - Money: `USD 39.00`, `GBP 1,250.00`, `AUD 18.95`, `CAD 64.00`, `EUR 89.50`.

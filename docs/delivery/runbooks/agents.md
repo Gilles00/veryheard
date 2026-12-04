@@ -5,6 +5,7 @@ Each subagent starts with a fresh context, its own instructions and a limited se
 permission rules and the guard hook. The main session keeps the work item, the plan and every question to Gordon.
 
 ## The team
+
 | Subagent | Does | Can edit | Effort |
 |---|---|---|---|
 | `planner` | Reads the work item and linked docs; returns steps, files, tests, questions, risks | No | high |
@@ -18,6 +19,7 @@ permission rules and the guard hook. The main session keeps the work item, the p
 The Flutter app has its own developer; `web-builder` notes parity changes instead of editing `apps/mobile`.
 
 ## How a work item runs
+
 1. Main session: read the work item; ask `planner` for the plan; post the plan and questions to Gordon; wait for
    answers to blocking questions (CLAUDE.md step 2).
 2. Build in order **contract → migration → API → UI**, one subagent at a time per area: `db-builder` (own PR),
@@ -28,6 +30,7 @@ The Flutter app has its own developer; `web-builder` notes parity changes instea
    (`code-review.md`). Stop.
 
 ## Parallel work
+
 - Inside one work item, only read-only work runs in parallel (planning, reviews, looking things up).
 - Separate work items can run at the same time, each in its own git worktree and Claude Code session
   (`git worktree add ../veryheard-m1-5 -b feat/m1-invitations develop`). Pick items that do not touch the same
@@ -35,6 +38,7 @@ The Flutter app has its own developer; `web-builder` notes parity changes instea
   edited after merge.
 
 ## Does this change code quality?
+
 - **Helps**: smaller, focused contexts; a reviewer and a test writer who did not write the code; the plan is checked
   before code exists.
 - **Costs**: more tokens and a little more time per item; a subagent does not see the conversation, so the main
@@ -45,6 +49,7 @@ The Flutter app has its own developer; `web-builder` notes parity changes instea
 - Small fixes (a typo, one test) do not need subagents; the main session does them directly.
 
 ## Guardrails that are enforced, not only written
+
 | Layer | What it stops |
 |---|---|
 | `.claude/settings.json` deny rules | Deploys, pushes to `main`/`develop`, force-push, merges, GitHub settings, browser and Xcode downloads, reading `.env*`, editing generated clients and the guardrails |

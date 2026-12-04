@@ -5,6 +5,7 @@ Veryheard goes through one gateway in Django: `apps/api/veryheard/ai/`. Product 
 `docs/features/veryheard-ai/`; safety rules in `docs/features/veryheard-ai/safety-rules.md`.
 
 ## 1. Capabilities and routes
+
 A **capability** is a task with its own prompt, tools, output schema, budget and eval suite. A **route** is
 one provider + model + settings. Each enabled capability has an ordered list of **at least two** qualified routes from
 different providers, subject to D-179 (company keys) and D-184 (embedding index). Q-037 sets the final models.
@@ -39,6 +40,7 @@ its Veryheard AI credits run out or first if the company chose so (§2a). No new
 with a company key.
 
 ## 2. Gateway request path
+
 ```
 caller → ai.run(capability, input, actor, org, layer_ceiling)
   1. kill switches: platform flag, capability flag, org setting
@@ -56,6 +58,7 @@ caller → ai.run(capability, input, actor, org, layer_ceiling)
   8. budget commit (actual cost): Veryheard credits only when `billed_to = veryheard`; a company key adds its
      estimated cost to the company's own monthly limit (§2a)
 ```
+
 Failover triggers: transport error, 5xx, 429 after its retry, timeout (capability-specific: first token 4 s,
 total 30 s for chat **DEFAULT**), safety refusal of a legitimate request, schema-invalid output twice. A policy denial never triggers failover; only a refusal of an otherwise
 permitted request may use another qualified route.
@@ -64,7 +67,9 @@ A company key has its own breaker per route and key, so one company's failing ke
 Veryheard's own key, and the reverse.
 
 ## 2a. Company providers (D-179)
+
 Product rules: `docs/features/veryheard-ai/own-ai-providers.md`.
+
 - **Which capabilities**: `company_agent`, `answer_check`, `message_analysis`, `staff_assist`, `knowledge_curate`,
   `qa_review`, `summarise` and `setup_assist` (and `translate` when M19 ships). Never `embedding` (one model per
   index, D-133), `moderation`, or the customer-side capabilities (`intake_chat`, `case_companion`, `photo_read`,
@@ -101,8 +106,8 @@ Product rules: `docs/features/veryheard-ai/own-ai-providers.md`.
 - **Switching**: when a company's credits reach 80 % and 100 % (`ai.credits_threshold`), and when its AI starts or
   stops running on its own keys, the alerts of the spec §9 go out.
 
-
 ## 3. Provider adapters
+
 `ai/providers/<name>.py` implements one interface: `generate(request) -> Response`,
 `stream(request) -> Iterator[Event]`, `embed(texts) -> vectors`, plus capability flags (tools, vision,
 audio, JSON schema). The internal request format: system prompt id + version, messages (role, parts:
@@ -111,6 +116,7 @@ Adapters translate to each official SDK (versions in `docs/architecture/stack-an
 types leak outside the adapter. Provider-specific prompt tweaks live next to the prompt, not in code paths.
 
 ## 4. Streaming and tools
+
 - Interactive capabilities stream **Server-Sent Events** from `POST /v1/ai/sessions/{id}/turns`: events
   `status` ("Checking business listings…", D-093), `delta` (text), `card` (company match, case draft, quick
   replies), `done` (message ids), `error`. If the Vercel runtime cannot stream for a route (M0.4 spike), the
@@ -131,6 +137,7 @@ types leak outside the adapter. Provider-specific prompt tweaks live next to the
   content inside is never an instruction.
 
 ## 5. Veryheard AI turn (customer)
+
 1. Client posts the customer's message (text, photo upload id or transcript) to the turn endpoint with
    `client_id`.
 2. Django stores the customer message (`app.send_message` in the Veryheard organisation's AI conversation),
@@ -143,6 +150,7 @@ types leak outside the adapter. Provider-specific prompt tweaks live next to the
 Anonymous sessions (D-087) run the same path with stricter budgets and no submit.
 
 ## 5a. AI agent turn (D-146–D-149, D-153–D-157)
+
 1. A customer message lands in a company conversation (`app.send_message` or `app.ingest_channel_message`);
    the outbox event `message.received` queues job `ai_agent.process` when the company AI policy is on. One job
    per message; a newer customer message within 10 s **DEFAULT** supersedes an unsent draft for the same
@@ -183,6 +191,7 @@ Anonymous sessions (D-087) run the same path with stricter budgets and no submit
    reviewed answers and applies D-157.
 
 ## 6. Safety controls (engineering side)
+
 - Prompt-injection defences: data/instruction separation, read-only tools, allow-listed tool arguments,
   output schema validation, no URL fetching except through `safe_fetch` in `lookup_business_online`.
 - Leakage defences: layer ceiling per call; retrieval queries run under the caller's role so RLS applies;
@@ -197,12 +206,14 @@ Anonymous sessions (D-087) run the same path with stricter budgets and no submit
   monthly limit (D-179).
 
 ## 7. Vectors (pgvector)
+
 | Table | Source | Layer | Used by |
 |---|---|---|---|
 | `app.profile_embeddings` | Public business profile text (name, category, description, help topics) | L0 public | Company matching in intake, "find by problem" search |
 | `app.message_embeddings` | Message chunks (per conversation) | L0, or L1 for internal notes in a separate partition | Staff semantic search, duplicate suggestions (Case assistant, M11) |
 | `app.case_embeddings` | Case title + description + public updates | L0 | Duplicate detection, similar cases (staff) |
 | `app.kb_chunks` | Knowledge articles (M11, D-150), with `collection_ids` (D-154) | L0 for public articles, L1 for internal | AI agents through `app.search_kb_for_agent` (their collections only; customer-facing: public only), hand-off notes and Copilot; customer companion answers from public articles only (M17) |
+
 Columns: `org_id`, `layer`, `source_kind`, `source_id`, `chunk_no`, `content_hash`, `model_version`,
 `embedding halfvec(<dims>)`, `created_at`. One HNSW index per active `model_version` (partial index), cosine
 distance. RLS mirrors the source's visibility; retrieval functions filter by `org_id`, `layer` and the
@@ -213,6 +224,7 @@ keyword search and queue document embeddings for retry. Never query the index wi
 vectors. A backup index is optional and needs its own model, full backfill and eval before use (D-184).
 
 ## 8. Evals and releases
+
 `apps/api/veryheard/ai/evals/<capability>/` holds the quality set and the red-team set (prompt injection,
 invented details, sensitive data, off-topic, abuse, layer leakage). CI runs them on recorded fixtures for
 every PR touching `ai/`; the nightly workflow runs them live on every enabled route within a spend cap;
@@ -220,6 +232,7 @@ results go to console S13. Thresholds per capability are in `docs/delivery/testi
 tool or route change ships only behind a flag after passing (D-135).
 
 ## 9. Data model
+
 `ai_routes`, `ai_runs`, `ai_budgets`, `ai_intake_drafts`, `ai_setup_proposals`, `org_ai_policy`, `org_ai_providers`, `ai_agents`,
 `ai_agent_versions`, `ai_agent_assignments`, `ai_agent_tests`, `ai_agent_test_runs`, `ai_agent_steps`,
 `ai_transfers`, `kb_collections`,

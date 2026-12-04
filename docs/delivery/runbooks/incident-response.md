@@ -1,6 +1,7 @@
 # Incident response
 
 ## Severity
+
 | Sev | Meaning | Response |
 |---|---|---|
 | 1 | Data exposure across tenants or to the public; account takeover at scale; production down | Immediately, all hands; status page; consider kill switches and Vercel Attack Challenge Mode |
@@ -9,6 +10,7 @@
 | 4 | Minor bug, no user impact | Normal work item |
 
 ## First steps by alert
+
 | Alert | First steps |
 |---|---|
 | API 5xx spike | Vercel logs by route; recent deploy? → instant rollback; DB health in Supabase |
@@ -21,6 +23,7 @@
 | Suspected cross-tenant leak | Sev 1: disable the affected endpoint or feature flag, preserve logs, follow the breach steps |
 
 ## Personal-data breach
+
 1. Contain (kill switch, revoke keys, rotate secrets) and preserve evidence (logs, audit tables) — do not delete.
 2. Assess: what data, whose, how many, which markets, ongoing or not.
 3. Notify: regulators where required within 72 hours of awareness (GDPR/UK GDPR; other markets per lawyer), affected
@@ -29,5 +32,6 @@
 5. Post-incident review within 5 business days; actions become work items.
 
 ## Afterwards
+
 Every Sev 1–2 gets a written review (what happened, impact, timeline, root cause, what changes), stored in
 `docs/delivery/incidents/<date>-<slug>.md` (no personal data).

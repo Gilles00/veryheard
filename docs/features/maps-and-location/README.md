@@ -1,6 +1,7 @@
 # Maps and location (Google Maps Platform, D-119)
 
 ## 1. Where maps and places are used
+
 | Use | Who | API | Stored |
 |---|---|---|---|
 | Branch and company address entry | Company admins (A00, A15) | Places Autocomplete (New) with session tokens, Place Details (field mask: address components, location, place id) | Address text, `place_id`, coordinates (refreshed within 30 days or dropped) |
@@ -11,6 +12,7 @@
 | Directions to a field task (technician visits) | Staff in work mode | Opens the device's maps app with a `geo:` / Apple Maps / Google Maps URL | — |
 
 ## 2. Rules
+
 - **Location privacy** (D-095): the app asks for location permission only when the customer taps *Nearby*
   or sorts by distance, explains why in the primer, and sends a rounded location (3 decimal places,
   ~100 m) **DEFAULT** with that one request. Never stored, never logged, never sent to AI providers.

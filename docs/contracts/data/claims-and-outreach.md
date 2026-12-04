@@ -3,6 +3,7 @@
 Rules: `docs/features/companies-and-claims/README.md`, `docs/features/veryheard-ai/README.md`.
 
 ## AI intake and claiming
+
 - `ai_intake_drafts` (tenant = Veryheard's own organisation): `conversation_id`, `user_id`, `status`
   (`intake_status`), `intent` (`report_problem`, `find_company`, `question`), `target_org_id?`,
   `proposed_company jsonb` (name, industry, area, contacts with sources), `summary jsonb` (title, what happened,
@@ -31,6 +32,7 @@ Rules: `docs/features/companies-and-claims/README.md`, `docs/features/veryheard-
   `wrong_business`), `at`.
 
 ## Further tables and columns (D-127)
+
 - `outreach_attempts` (tenant, append-only except result fields): generalises notices and calls:
   `contact_point_id`, `channel outreach_channel` (`email`, `sms`, `call`), `market_code`, `scheduled_for`,
   `sent_at?`, `provider?`, `provider_ref?`, `delivery_state`, `outcome?`, `opted_out_at?`. The `outreach` job

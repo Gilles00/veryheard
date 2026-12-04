@@ -28,6 +28,7 @@ jobs:
       pull-requests: read
     outputs:
       docs: ${{ steps.filter.outputs.docs }}
+      dependencies: ${{ steps.filter.outputs.dependencies }}
       contracts: ${{ steps.filter.outputs.contracts }}
       db: ${{ steps.filter.outputs.db }}
       functions: ${{ steps.filter.outputs.functions }}
@@ -54,6 +55,27 @@ jobs:
               - 'docs/**'
               - '*.md'
               - '.claude/**'
+            dependencies:
+              - '**/package.json'
+              - '**/package-lock.json'
+              - '**/npm-shrinkwrap.json'
+              - '**/pnpm-lock.yaml'
+              - '**/yarn.lock'
+              - '**/bun.lock*'
+              - '**/pyproject.toml'
+              - '**/requirements*.txt'
+              - '**/uv.lock'
+              - '**/poetry.lock'
+              - '**/Pipfile*'
+              - '**/deno.json*'
+              - '**/deno.lock'
+              - '**/pubspec.yaml'
+              - '**/pubspec.lock'
+              - '**/Gemfile*'
+              - '**/go.mod'
+              - '**/go.sum'
+              - '**/Cargo.toml'
+              - '**/Cargo.lock'
             contracts:
               - 'docs/contracts/**'
               - 'apps/api/**'
@@ -290,7 +312,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }} # required for organisation-owned repositories
       - name: Dependency review (new vulnerable or disallowed-licence dependencies)
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && needs.changes.outputs.dependencies == 'true'
         uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
           fail-on-severity: moderate

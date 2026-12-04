@@ -8,11 +8,13 @@ Every interactive element has a label; icon buttons have names; status pills inc
 nothing requires a gesture without an alternative; animations respect reduced motion.
 
 ## Checklist for every frame
+
 Contrast per docs/design/foundations/tokens.md; text at 200% does not clip (show one frame); every icon button has a label in the
 annotation; status never by colour alone; touch targets ≥ 44pt / 48dp; focus order annotated on forms and
 sheets; motion has a reduced-motion alternative; images of text avoided.
 
 ## Engineering checks
+
 - Web: automated axe checks in Playwright for every screen test; keyboard-only journey per role.
 - Flutter: `meetsGuideline` tests (tap target size, text contrast, labelled tap targets) in widget tests;
   manual TalkBack and VoiceOver pass before each store release.

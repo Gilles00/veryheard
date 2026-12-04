@@ -3,6 +3,7 @@
 Rules: `docs/features/platform-governance/README.md`.
 
 ## Tables
+
 - `verification_requests` (tenant): `status`, `risk_tier`, `scope text[]` (`phone`, `domain`, `premises`; D-101),
   `submitted_by`, `reviewer_1?`, `reviewer_2?`, `decision_reason`, `public_explanation`, `decided_at`, `expires_at`.
 - `verification_evidence` (tenant): `request_id`, `kind`, `storage_path?`, `value?` (domain, phone),
@@ -16,6 +17,7 @@ Rules: `docs/features/platform-governance/README.md`.
 - `moderation_actions`: `subject_kind`, `subject_id`, `action`, `reason`, `appeal_status`, `by`.
 
 ## Further tables and columns
+
 - `market_settings` (platform, read by all): `market_code` (PK), `name`, `currencies text[]`,
   `stripe_tax_enabled`, `phone_region`, `outreach_email_enabled`, `outreach_calls_enabled`,
   `outreach_sms_enabled`, `outreach_hours jsonb`, `holidays_calendar_id`, `high_risk_categories text[]`,
@@ -24,6 +26,7 @@ Rules: `docs/features/platform-governance/README.md`.
 - `app_config` moves to `app` (unchanged shape) and is served by `GET /v1/public/app-config`.
 
 ## Who can read each table
+
 | Table | Read by | Written by |
 |---|---|---|
 | `verification_requests`, `verification_evidence` | The organisation's members with `profile.manage` (own requests, never reviewer notes); `trust_reviewer` | Members and reviewers, each through their own command functions |

@@ -3,6 +3,7 @@
 Product and engineering rules, not legal advice (Q-016). Markets: `docs/product/markets-and-compliance.md`.
 
 ## Minimum data (D-095)
+
 For a customer Veryheard keeps only: the verified email from sign-in, the name they choose, an optional photo
 (never imported), language, notification settings and device tokens, consent records, the age confirmation
 (yes/no, Q-029), and their own content (messages, cases, attachments, AI chats). It does **not** collect a phone
@@ -11,6 +12,7 @@ is sent only with a search, D-095, D-119). Companies see the customer's name onl
 customer shares it with that company (D-008).
 
 ## Personal-data inventory (update in the same PR as any new field)
+
 | Data | Subject | Where | Purpose | Retention (DEFAULT, confirm with Q-016) | Processors |
 |---|---|---|---|---|---|
 | Email, name, photo, language | Customer, staff | `auth.users`, `app.profiles`, `avatars` bucket | Account | Account life + 30 days after deletion request | Supabase, Brevo (email, EU) |
@@ -30,6 +32,7 @@ customer shares it with that company (D-008).
 | Company sign-up answers: business phone, website, address, the owner's role title (D-174, M1.10) | Company (business data; the owner's role title is staff data) | `private.org_signup_answers`, `app.branches`, `app.org_memberships.title` | Account, verification, matching | While the organisation exists | Supabase |
 
 ## Rights in the app
+
 - **Access and download** (C73): a ZIP of the customer's profile, consents, conversations, cases and
   attachments they can see, AI chats; built by `jobs.exports` within 24 hours; link valid 7 days.
 - **Correct** (C71): name, photo, language, email (re-verified).
@@ -43,11 +46,13 @@ customer shares it with that company (D-008).
 - **Legal holds** pause deletion for the held records only.
 
 ## Consent and cookies
+
 - The web apps use only strictly necessary cookies and local storage (session, preferences) at launch; no
   analytics or advertising cookies (Q-038). If that changes, a consent banner (C92) ships first.
 - First contact with a company shows what it will see (D-008); the choice is stored.
 
 ## Processors and transfers
+
 Every processor has a DPA, appears in the public sub-processor list and is reviewed yearly. AI providers
 follow D-134 (no training, short or zero retention, EU processing where offered). A provider a company connects
 with its own key (D-179) is that company's processor under the company's own agreement, not a Veryheard
@@ -56,6 +61,7 @@ made on the company's instruction; the same D-134 masking applies to what is sen
 rely on the mechanisms the lawyer confirms (Q-016).
 
 ## Engineering rules
+
 - New personal-data field → this inventory, the export builder and the deletion pipeline in the same PR.
 - No personal data in logs, error reports, analytics events, AI run logs or URLs (except opaque ids).
 - Pseudonymise in analytics rollups; no raw identifiers leave the database for reporting.

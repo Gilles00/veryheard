@@ -4,12 +4,14 @@ The cross-tenant and layer tests are the most important tests in the repository.
 view, command, endpoint, realtime topic or derived-data table without them is not done (reviewer P1/P0, D-168).
 
 ## Fixtures
+
 Org A and Org B (companies), each with owner, admin, supervisor, two agents (one scoped to a queue), collaborator,
 finance; customers C1 (contacts with A and B) and C2 (only A); a removed member of A; a platform support user with
 no grant and one with an active grant on one case of A; an anonymous user. Helper `tests.as_user(uid, aal)` sets
 `role authenticated` and claims exactly as the API does.
 
 ## Matrix for every tenant table
+
 | Case | Expected |
 |---|---|
 | Member of A selects rows of B | 0 rows |
@@ -29,10 +31,12 @@ no grant and one with an active grant on one case of A; an anonymous user. Helpe
 | User reads another user's `security_events` | 0 rows |
 
 ## Matrix for every command
+
 Wrong tenant → `NOT_FOUND`; missing permission → `FORBIDDEN`; missing `aal2` where required → `MFA_REQUIRED`;
 wrong state → `INVALID_STATE`; replay with the same `client_id` → original row; events written exactly once.
 
 ## Layer tests (D-122)
+
 - Every customer-facing view (`my_*`, `case_public_timeline`, `public_business_profiles`) returns no L1/L2 data
   for any fixture.
 - Derived rows: inserting a summary from sources {L0, L1} stores `l1_internal`; property test over random source
@@ -46,5 +50,6 @@ wrong state → `INVALID_STATE`; replay with the same `client_id` → original r
   forbids importing staff modules in customer modules.
 
 ## API repetition
+
 The key cases run again through HTTP in `apps/api/tests/test_isolation.py` (one test per endpoint family), so a
 mistake in the per-request role switch is caught even if SQL is right.

@@ -4,6 +4,7 @@ Every behaviour change ships with tests; CI runs them all on every PR (`ci-ok`).
 on production data or on wall-clock time (inject `p_now` / a clock).
 
 ## What each change needs
+
 | Change | Required tests |
 |---|---|
 | Migration adding a table | pgTAP: RLS enabled and forced, cross-tenant read/write refused, removed member refused, scopes, customer sees own rows only, layer leakage (`tenant-isolation.md`) |
@@ -18,6 +19,7 @@ on production data or on wall-clock time (inject `p_now` / a clock).
 | Security-relevant change | The matching case in `security-testing.md` |
 
 ## Layers of tests
+
 1. **Database (pgTAP)** — the security model lives here, so most authorisation tests do too.
 2. **API (pytest + pytest-django + schemathesis)** — runs against the local Supabase stack in CI with real roles;
    schemathesis fuzzes every operation from the contract (no 500s, responses match schemas).
@@ -28,9 +30,11 @@ on production data or on wall-clock time (inject `p_now` / a clock).
 5. **Non-functional** (before launch and quarterly): load test (k6) to the SLOs, restore drill, pen test.
 
 ## Test data
+
 `supabase/seed.sql` (CI only) creates two organisations with every role, customers, conversations with public
 messages and notes, cases in every state. Personal data in fixtures is fake and follows the global demo dataset (`demo-data.md`, D-152): launch-market
 names, currencies and time zones, `.test` emails and fiction-range phone numbers, never Ugandan data.
 
 ## Files
+
 `demo-data.md` · `tenant-isolation.md` · `parity.md` · `browser-tests.md` · `real-safari.md` · `ai-evals.md` · `security-testing.md`

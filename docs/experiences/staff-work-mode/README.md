@@ -4,6 +4,7 @@ Staff use the same Veryheard app (web `/work/*` in Phase 1; Flutter from M25, D-
 `docs/features/identity-and-membership/README.md`, `docs/features/conversations/data-layers.md`.
 
 ## A30–A34 Work mode in the Veryheard app (D-102)
+
 The staff side of the customer app (web `/work/*` and Flutter), for members on a phone. **A30** *Switch to* sheet
 from the avatar: Personal and each workspace (the two-step check first for roles that need it, D-164). **A31** work inbox: Chats ·
 Cases · Tasks; Chats filtered Mine · Unassigned · Mentions, rows as A02; availability (Online / Away) at the
@@ -18,12 +19,14 @@ and staff views only; internal notes only in work screens; work data cached apar
 or membership removal; push text never includes message or note content. Figma: page 20, row 5.
 
 ## A16 My tasks `/o/[org]/tasks` (M4)
+
 In the Veryheard app (work mode → Tasks, D-102) and on the web: a list for collaborators and agents, grouped Overdue · Today · Later, plus Done today; task detail with
 the case summary the assignee may see; mark done, or *I can't do it* with a reason (back to the case owner, Q-031);
 approve or reject with note on approval tasks; checklist (Q-031); internal note; add evidence photo. Push and email
 reminders for due tasks (M6).
 
 ## Engineering rules
+
 - Work screens live in their own module (`apps/customer/app/work/`, `apps/mobile/lib/work_mode/`) with
   their own data layer and cache; they call only the workspace endpoints listed in
   `docs/contracts/http/paths/workspace.yaml` under the tag `work-mode`.

@@ -9,17 +9,20 @@ Screen specifications per experience (what each screen does) are in `docs/experi
 When a frame changes in Figma, update its row here in the same PR as the code that follows it.
 
 ## Naming
+
 **Pages** (keep these names; Claude Code finds frames by them):
 `00 Cover` · `01 Read me` · `02 Foundations` · `03 Components` · `10 Customer – Mobile` · `11 Customer – Web` ·
 `12 Widget` · `20 Workspace – Core` · `30 Flows` · `40 Research` · `90 Archive`
 
 **Naming**
+
 - One Figma **section** per screen, named with its ID: `C30 Conversation`.
 - Frames inside: `C30 Conversation / default`, `… / first contact`, `… / offline`, `… / blocked`.
 - Desktop versions on page 11 use the same IDs: `C30 Conversation / desktop`.
 - Components: `Category/Name/Variant`, e.g. `Button/Primary/Loading`, `Bubble/Outgoing/Failed`.
 
 **Variables** (exported to `packages/ui/tokens.json`, D-046)
+
 - Collections: `Primitives` (raw colours), `Semantic` (mode `Light`; leave room for `Dark`, Q-011), `Space`,
   `Radius`, `Size`. Text styles for every row of the typography table in docs/design/foundations/tokens.md.
 - Every fill, stroke, radius, gap and text style in a screen comes from a variable or style. No raw hex.

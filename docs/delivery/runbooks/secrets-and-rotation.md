@@ -1,6 +1,7 @@
 # Secrets and rotation (D-130)
 
 ## Inventory
+
 | Secret | Lives in | Owner | Rotate | How |
 |---|---|---|---|---|
 | `veryheard_api` DB password | Vercel (sensitive) per env | Gordon | 6 months, on staff change | `alter role … password` → update Vercel → redeploy API → verify health |
@@ -21,6 +22,7 @@
 | Mobile signing keys | GitHub `mobile-release` env + offline backup | Gordon | Never (Play upload key can be reset via Google) | Keep two offline encrypted copies |
 
 ## On a suspected leak
+
 1. Rotate the secret immediately (table above), then investigate.
 2. If it was committed: rotate first, then remove from history (and treat the repository copy as public forever).
 3. Check provider logs for use of the old secret; record an incident (`incident-response.md`).

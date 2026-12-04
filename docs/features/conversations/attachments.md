@@ -3,6 +3,7 @@
 Upload and download flow: `docs/contracts/storage/README.md`.
 
 ## Rules
+
 - **Types** (allow-list): JPG, PNG, WebP, HEIC (converted to JPEG on the device), PDF, DOCX, XLSX; audio for
   voice notes later (Q-022). No executables, archives, scripts or HTML.
 - **Sizes**: images ≤ 10 MB after on-device resize (max 2048 px long edge, quality ~80), documents ≤ 20 MB.
@@ -22,5 +23,6 @@ Upload and download flow: `docs/contracts/storage/README.md`.
 - **Unsend**: deletes the objects immediately.
 
 ## Quotas (DEFAULT)
+
 Per organisation storage by plan (Starter 10 GB, Growth 50 GB, Scale 200 GB); metered beyond (Stripe meter
 `storage_gb`). Per customer: 1 GB.

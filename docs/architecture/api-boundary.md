@@ -3,6 +3,7 @@
 Three ways code reaches data (D-111, D-113). Anything not listed here is not allowed.
 
 ## 1. Who calls what
+
 | Caller | DRF `/v1` (public API) | `/internal/*` (jobs, hooks) | SQL command functions | Supabase Auth | Realtime | Storage |
 |---|---|---|---|---|---|---|
 | Customer web, Flutter, widget | ✅ bearer token | ❌ | ❌ | ✅ | ✅ join private topics | ✅ upload/download only through signed URLs from the API |
@@ -13,6 +14,7 @@ Three ways code reaches data (D-111, D-113). Anything not listed here is not all
 | Edge functions | — | — | ✅ `private.ingest_provider_event` only | Auth hook payloads | — | — |
 
 ## 2. The public API (`apps/api`, contract `docs/contracts/http/`)
+
 - Base URL `https://api.veryheard.com/v1` (staging `api.staging.veryheard.com`). JSON only, UTF-8, `snake_case`
   fields, ISO-8601 UTC timestamps, UUIDs as strings, money as `{ amount_minor, currency }`.
 - **Families** (one path file each): `me` (profile, memberships, devices, preferences, data rights),
@@ -48,6 +50,7 @@ Three ways code reaches data (D-111, D-113). Anything not listed here is not all
   in any customer-facing module (`domains/customer_*`); returning fields not in the contract.
 
 ## 3. Internal endpoints (`/internal/*`)
+
 - `POST /internal/jobs/{queue}`: drains up to N messages from a pgmq queue (`docs/architecture/events-and-jobs.md`).
 - `POST /internal/hooks/{name}`: reserved for Supabase hooks that must run in Python (none at launch).
 - Authentication: `X-VH-Signature: t=<unix>,v1=<hmac_sha256(secret, t + "." + body)>`; requests older than
@@ -57,6 +60,7 @@ Three ways code reaches data (D-111, D-113). Anything not listed here is not all
   possible; the signature is the real control.
 
 ## 4. SQL command functions (`app.*`)
+
 - One function per business operation (`app.send_message`, `app.report_issue`, …): `security definer`,
   `set search_path = ''`, `revoke execute from public, anon`, `grant execute to authenticated` (customer and
   staff commands) or to `service_worker` (system commands in `private`).
@@ -67,6 +71,7 @@ Three ways code reaches data (D-111, D-113). Anything not listed here is not all
 - Catalogue, signatures and error codes: `docs/contracts/data/functions.md`.
 
 ## 5. Direct Supabase services from clients
+
 | Service | Allowed | Rules |
 |---|---|---|
 | Auth | Sign-in with Apple, Google, email OTP; anonymous sign-in (Turnstile) where D-087 allows; MFA enrol/challenge; refresh; sign-out (`scope: local`) | Publishable key only; redirect URLs allow-listed per app and environment |
@@ -75,6 +80,7 @@ Three ways code reaches data (D-111, D-113). Anything not listed here is not all
 | Data API (PostgREST), GraphQL | **Not used** | No business schema exposed; `public` empty; GraphQL extension disabled |
 
 ## 6. Versioning and compatibility
+
 - `/v1` changes are additive: new endpoints, new optional fields, new enum values (clients render unknown
   values neutrally). Removing or renaming anything needs `/v2` and a deprecation window agreed with the
   mobile release plan (D-060). `Deprecation` and `Sunset` headers announce removals.

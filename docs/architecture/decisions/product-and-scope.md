@@ -1,6 +1,7 @@
 # Decisions: product and scope
 
 ## Latest decisions (2026-11-27, 2026-11-28)
+
 | ID | Decision | Why |
 |---|---|---|
 | D-117 | **Global markets first; Uganda last** (user, 2026-11-25; answers Q-003). Veryheard launches in English for international customers and companies. The first markets are Q-032 (**DEFAULT**: United States, United Kingdom, Ireland, Canada, Australia; customers anywhere may use the app). Plans are priced in USD, with GBP and EUR prices in Stripe. Every market-specific rule (currency, tax, telephony, legal notices, high-risk business categories, age of consent) is configuration per market, never hard-coded. Invite-only company onboarding (D-007) still applies to the first pilots. Amends PRODUCT's "Pilot market: Uganda" | User decision; the product, privacy model (D-095) and payments are designed for international use |
@@ -17,6 +18,7 @@
 | D-178 | **Business customers use the same customer app, with extra features** (user, 2026-11-28; Phase 2). There is one customer app (web, then Flutter, D-176). A person can use it for themselves or **on behalf of a business that buys from companies on Veryheard** (a B2B customer): the same sign-in (D-094, D-175), with business features switched on when they create or join a *business customer profile*. Candidate features and defaults are in Q-052. Data rule: a business customer profile may hold the business's name, its work addresses and phone numbers and its account numbers with suppliers, because these are business details the business chooses to share; a person's own data stays as in D-095. Companies see a business customer's shared details the same way they see a person's (D-008). Milestone M26 | Business buyers raise most of the high-value cases companies handle; one app avoids a second product while giving them what they need |
 
 ## Foundation decisions
+
 | ID | Decision | Why |
 |---|---|---|
 | D-001 | (Restated as the growth model by D-151.) Veryheard is a **Customer Resolution Network** (long-term category). We **sell workflow-based customer support SaaS** to companies first; the customer app is free | Blueprint §1.4, §17; avoids the consumer cold start |

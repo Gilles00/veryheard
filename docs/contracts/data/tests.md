@@ -12,6 +12,7 @@ allowed transition works, every other one raises `INVALID_STATE`. SLA tests: det
 across midnight and holidays, pauses, reopen instances, idempotent escalations (run twice → one firing).
 
 ## Further rules
+
 - Every command runs under `set local role authenticated` with test claims (the same path as the API), never as
   `postgres`, so RLS and grants are part of the test.
 - `veryheard_api` without `set role` can read and write nothing (grant test).

@@ -1,6 +1,7 @@
 # Layout and platforms
 
 **Customer app (web and Flutter, D-043)**
+
 | Viewport | Layout |
 |---|---|
 | Phones (< 768px web; all phones in Flutter) | Exactly the Figma mobile frames: the Dock at the bottom of Home and Inbox (D-090), full-width screens, bottom sheets. Check at 360, 393 and 430 wide |
@@ -11,6 +12,7 @@ Rules from 768px: sheets become centred dialogs (480px), hover states (`gray-50`
 ring (2px `black`, 2px offset). URLs are the same at every size.
 
 **Platform behaviours (visuals never change, D-043)**
+
 | Behaviour | Web | Android | iOS |
 |---|---|---|---|
 | Back | Browser back + in-app back arrow | System back gesture / button closes sheets first | Edge swipe; back arrow top left |
@@ -34,6 +36,7 @@ bar; the work inbox has a Chats · Cases · Tasks switch; anything else opens *O
 phones the composer's note label is shortened to "Team only" and keyboard hints are hidden.
 
 ## Frames and grids
+
 | Target | Frame | Check also | Grid |
 |---|---|---|---|
 | Mobile (Flutter + mobile web) | 393 × 852 | 360 × 800 (small Android), 430 × 932 (large iPhone) | 4 columns, 20 margins, 16 gutters |

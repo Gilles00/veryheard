@@ -5,6 +5,7 @@ checks start with M25.1. Visuals never differ by platform; platform behaviours d
 (D-043). These checks keep them the same where it matters.
 
 ## Must be identical
+
 | Area | How it is kept identical | Check |
 |---|---|---|
 | API calls and models | Both use clients generated from the same contract | `pnpm codegen` leaves no diff |
@@ -19,9 +20,11 @@ checks start with M25.1. Visuals never differ by platform; platform behaviours d
 | Permissions-driven UI (work mode) | `permissions[]` from `/v1/me` | Widget/Playwright tests per role |
 
 ## Platform behaviours (expected differences)
+
 Back navigation, share sheets, pickers, permission prompts, haptics, sign-in button order (D-094), PWA install vs
 store install, web push limits on iPhone (`docs/design/foundations/layout-and-platforms.md`).
 
 ## Process
+
 A PR that changes customer behaviour on one platform either changes the other in the same PR or opens the matching
 work item and links it; the PR template asks which.

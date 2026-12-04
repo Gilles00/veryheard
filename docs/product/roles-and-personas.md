@@ -4,6 +4,7 @@ Who uses Veryheard, what they need, and which role they hold. Permissions per ro
 `docs/features/identity-and-membership/README.md`.
 
 ## 5. Personas
+
 | Persona | Job to be done | Value / adoption barrier |
 |---|---|---|
 | Consumer | Find the right company, describe an issue, know what happens next | Free, familiar, easy; network cold start |
@@ -15,6 +16,7 @@ Who uses Veryheard, what they need, and which role they hold. Permissions per ro
 | Platform operator | Keep the network secure, compliant and sustainable | Trust, fraud controls, monitoring, narrow powers |
 
 ## Roles at a glance
+
 | Person | Identity | Role / access | Main surface |
 |---|---|---|---|
 | Customer | Customer account (Apple, Google or email code) | Own conversations and cases | Customer app (web; Flutter from Phase 2, D-176) |
@@ -29,6 +31,7 @@ Who uses Veryheard, what they need, and which role they hold. Permissions per ro
 | Platform staff | `platform_staff` + MFA | Platform roles; content only by support access | Console |
 
 ## 6. Journeys to design, build and validate
+
 | ID | Journey | Release |
 |---|---|---|
 | J1 | A supermarket customer scans the store's QR code, chats, reports a missing product, gets a case number and follows the replacement to the end | Phase 1 |

@@ -1,6 +1,7 @@
 # Decisions: AI
 
 ## AI-first direction (user, 2026-11-24)
+
 Veryheard is **AI-first, not AI-only**: customers describe a problem once and Veryheard AI gets it to the
 right company and keeps it moving. Scan, search, a direct chat with a company and *Talk to a person* stay
 one tap away, and every AI screen has a non-AI way out (outages, accessibility, trust). D-072 holds
@@ -8,6 +9,7 @@ everywhere: the AI proposes, the customer confirms, commands act. Every AI capab
 providers (D-074).
 
 ## Latest decisions (2026-11-25)
+
 | ID | Decision | Why |
 |---|---|---|
 | D-121 | **AI platform** (extends D-074): one gateway package in Django (`apps/api/veryheard/ai`) for every model call. **Capabilities** (`intake_chat`, `case_companion`, `photo_read`, `speech_to_text`, `web_lookup`, `voice_agent`, `setup_assist`, `staff_assist`, `moderation`, `embedding`, `summarise`, `translate`) each have an ordered list of at least two approved provider/model routes (embeddings: D-133). Provider adapters (candidates: Anthropic, OpenAI, Google Gemini, Mistral; a hosted gateway may be one route, never the only one) map one internal request format (messages, tools, JSON-schema outputs, streaming) to each SDK. The gateway does redaction, budgets per organisation / user / capability, timeouts, retries, circuit breakers (state in Postgres), failover, streaming, kill switches and `ai_runs` logging without content. Spec: `docs/architecture/ai-platform.md` | User decision: several AI platforms, with fallback, and no single dependency |
@@ -21,6 +23,7 @@ providers (D-074).
 | D-184 | **Qualify Anthropic and OpenAI first; add Google by capability.** The pilot matrix in `docs/contracts/ai/routes-pilot.yaml` is a shortlist, not approval of exact models or data terms (Q-037 remains open). Mistral is a text-moderation candidate only for this rollout. D-180 company keys remain unchanged. Clarifies D-074/D-121: one model serves each embedding index version (D-133); use permission-scoped keyword search on embedding outage, not incompatible vectors. A separate evaluated backup index may be introduced later. Internal tools remain in Django; the read-only external MCP is a design outside the pilot’s critical path. | Ship the gateway first without unnecessary integrations or unsafe fallback. |
 
 ## Foundation decisions
+
 | ID | Decision | Why |
 |---|---|---|
 | D-068 | **Veryheard AI is the first chat** (user, 2026-11-23): every customer's Chats list starts with a pinned "Veryheard AI" chat for people who cannot scan a code or do not know whether a company is on Veryheard. It asks what happened and which company, finds the company, gathers the details and drafts the case; it hands over to companies already on Veryheard and replaces the "Veryheard Support" chat (people can still ask for a person). Spec: `docs/features/veryheard-ai/README.md` | The QR / link wedge (D-005) leaves out every customer who has no code in hand; the AI makes "any company" the entry point |
@@ -41,6 +44,7 @@ providers (D-074).
 | D-106 | **Ask Veryheard AI to set up and change the workspace** (user, 2026-11-24; inspired by Cloudflare's dashboard assistant; entry point amended by D-107: an *Ask AI* button, not the search). Setup can start with *Tell us how <company> works* (A40): the owner describes the business in their own words and Veryheard AI suggests a setup to review (A41): branches and hours, case types, workflows from the industry template, approvals, service targets, queues. On every page, the *Ask AI* button at the top right (D-107) opens a panel where an admin asks for a change in plain words (A42 workflow, A43 opening hours). **Rules**: the AI proposes and the person applies; every change is listed before → after and nothing is saved until *Apply*; workflow changes go into a draft that still needs a sandbox test and *Publish*; it only proposes what the person's role may do, and changes that need two-step sign-in (roles, exports, retention) still ask for it; it never changes plans or payment methods and never deletes anything **DEFAULT**; it reads configuration only (settings, workflows, queues, templates, the milestone list), never customers, chats, cases or internal notes **DEFAULT**; customer-facing words come only from the Veryheard milestone list (D-104), and message texts it drafts (welcome, after-hours) are shown for approval; applied changes are audited as "<person> with Veryheard AI"; it goes through the AI gateway with at least two providers (D-074) as the task `setup_assist`. Ships with the pilot, separately from staff AI assist (M17, Q-030) **DEFAULT** | A new company should not need to learn every screen before it can help its customers; describing the business is faster, and reviewing a proposal keeps people in control |
 
 ## Company AI agent (user, 2026-11-27)
+
 Veryheard AI also works **for companies**: it answers a company's customers on the company's behalf, from the
 company's own knowledge and the customer's history with that company, hands off to a person when it cannot help,
 and reads every incoming message, including WhatsApp. An agent reviews every AI answer. Spec:
@@ -55,6 +59,7 @@ and reads every incoming message, including WhatsApp. An agent reviews every AI 
 | D-150 | (Extended by D-159: AI agents ship in the same milestone. Amended by D-160: suggested case fields, duplicate suggestions and task briefings move to M11 with the Case assistant.) **The company AI agent ships in the pilot** (user, 2026-11-27; answers Q-030 for reply drafts and summaries). Company knowledge (articles, versions, imports, `kb_chunks`), the company agent, message analysis, AI review and hand-offs move from M17 into **M11**, renamed *Channels and the company AI agent*, after the channels they serve. Reply drafts and conversation summaries for agents ship with it. Duplicate suggestions, task briefings, suggested case fields and the case companion answering from public articles stay in M17 | User decision: pilot companies should feel the AI from day one, where their customers already write |
 
 ## AI agents: a support team of people and AI (user, 2026-11-28)
+
 Companies create several AI agents next to their people, each with its own role, job, knowledge, tools, place of
 work and autonomy, and each answering only from what it was given (agentic retrieval-augmented generation). Spec:
 `docs/features/veryheard-ai/ai-agents.md`.
@@ -71,6 +76,7 @@ work and autonomy, and each answering only from what it was given (agentic retri
 | D-160 | **Every AI agent role ships in the pilot** (user, 2026-11-28; answers Q-047). Besides Front desk, Specialist, After-hours cover and Copilot, three team-facing roles ship in M11. **Case assistant**: suggested case type, title and fields when a person creates a case, duplicate and related-case suggestions, and the *What you need to know* briefing on a task; suggestions only, a person applies them. **Knowledge curator**: turns *Knowledge gaps* and repeated corrections into article drafts and flags articles that look out of date or contradict each other; drafts only, someone with `knowledge.manage` publishes. **QA reviewer**: scores a sample of closed conversations, AI answers included, against the company's own checklist, citing the messages behind each score; results are staff-only and advisory. Team-facing agents read L0 and the L1 rows the viewing member may see, never restricted notes (L2), and never write to customers. AI that monitors or evaluates workers' performance is a high-risk use under the EU AI Act (Annex III point 4; obligations apply from 2 December 2027 under the Digital Omnibus, Regulation (EU) 2026/1744), so the QA reviewer reviews **conversations, not people**: no per-person scores, rankings or comparisons; results are grouped by queue, channel, case type and AI agent; a person confirms a finding before it is used in coaching **DEFAULT**; any per-person use needs legal review per market first (Q-016). Team-facing agents do not count towards the live-agent limit (D-158). Amends D-150 (suggested case fields, duplicate suggestions and task briefings move from M17 to M11) and D-153 | User decision: the AI team should help the people behind the inbox from day one, not only customers |
 
 ## Your own AI providers (user, 2026-11-28)
+
 Companies can bring API keys from their own AI provider accounts so their AI keeps working when Veryheard AI credits
 run out. Spec: `docs/features/veryheard-ai/own-ai-providers.md`.
 

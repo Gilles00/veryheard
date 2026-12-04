@@ -5,6 +5,7 @@ it, where it is stored, which realtime topic carries it and which AI contexts ma
 the product safe: **derived data inherits the most restrictive layer of its sources.**
 
 ## 1. The layers
+
 | Layer | Holds | Tables (examples) | Who sees it | Realtime topic |
 |---|---|---|---|---|
 | **L0 public** | Messages, public case events and updates, info requests and answers, ratings, resolution prompts | `messages`, `case_events where is_public`, `case_info_requests`, `case_feedback` | The customer and staff who can see the conversation or case | `conversation:<id>`, `user:<id>` |
@@ -12,11 +13,13 @@ the product safe: **derived data inherits the most restrictive layer of its sour
 | **L2 restricted** | Restricted notes, sensitive attachments (IDs, finance, health, disputes), verification evidence, call transcripts | `internal_notes (visibility = restricted)`, `restricted_note_access`, `attachments (classification = sensitive)` | Named people on an access list that can expire; trust reviewers for evidence | `conversation:<id>:restricted:<membership>` (notifications only, no content) |
 | **L3 derived** | AI summaries, suggestions, drafts, embeddings, search vectors, link previews, translations, transcripts of voice input | `ai_summaries`, `ai_suggestions`, `*_embeddings`, `message_link_previews`, `message_translations` | Whoever may see **all** of its sources | Same as its layer |
 | **L4 system** | Domain events, delivery logs, audit, AI run metadata, rate limits | `domain_events`, `notification_deliveries`, `audit.*`, `ai_runs` | Platform roles and audit viewers; never customers | none |
+
 A derived row stores `layer` and `source_refs` (kind + id list). Its layer is computed when it is written:
 `max(layer of each source)` with L0 < L1 < L2. A summary of a case built from public messages **and** one
 internal note is L1, not L0.
 
 ## 2. Rules
+
 1. **Separate storage.** L0, L1 and L2 never share a table with a visibility flag that a query could forget
    (D-014). `internal_notes.visibility` distinguishes only L1 and L2, both staff layers.
 2. **Separate topics and payloads.** Customer topics carry only L0 ids. Push payloads for customers carry
@@ -39,6 +42,7 @@ internal note is L1, not L0.
    or pasted by a person in Reply mode; no button moves content from L1/L2 to L0.
 
 ## 3. Tests that prove it (mandatory)
+
 - pgTAP: for every customer-facing view and command, no row from `internal_notes`, non-public `case_events`,
   `case_tasks` or L1/L2 derived tables is returned for a customer, an anonymous user or a guest.
 - API: customer endpoints never serialise fields from L1/L2 models (schema test on response serializers +

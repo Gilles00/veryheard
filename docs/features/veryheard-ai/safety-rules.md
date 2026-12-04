@@ -4,6 +4,7 @@ These rules bind every AI capability (D-072, D-077, D-121, D-134, D-135, D-146â€
 `docs/architecture/ai-platform.md` Â§6. Tests: `docs/delivery/testing/ai-evals.md`.
 
 ## Rules for every AI feature
+
 - An agent reviews every AI-drafted message: before it is sent, or, in a company's *Answer, then review* mode, after
   (D-147); admins choose the knowledge sources.
 - No autonomous promises of refunds, compensation, credit, availability or legal outcomes.
@@ -58,6 +59,7 @@ These rules bind every AI capability (D-072, D-077, D-121, D-134, D-135, D-146â€
   route.
 
 ## Rules for Veryheard AI
+
 - Labelled as automated everywhere, in chat and at the start of every call; never pretends to be a person or to
   speak for a company.
 - Never promises outcomes (refunds, replacements, dates) and never states an ETA (D-018).
@@ -77,6 +79,7 @@ These rules bind every AI capability (D-072, D-077, D-121, D-134, D-135, D-146â€
 - No provider may train on Veryheard data; providers are approved in console S13 â†’ AI governance (D-074).
 
 ## Further rules
+
 - **Providers** (D-134): only routes with a DPA, no training on our data, retention â‰¤ 30 days or zero, EU
   processing where offered; listed as sub-processors.
 - **Redaction before sending**: card numbers, one-time codes, passwords and government ID numbers are masked;

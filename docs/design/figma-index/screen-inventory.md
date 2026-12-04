@@ -45,6 +45,7 @@ company · 9 Cases · 10 Notifications, account and help · 11 System states. Ro
 line with arrows and a caption per step, then labelled sub-rows for the alternatives (row 3: other ways the company is
 found, other ways the chat opens; row 7: not on Veryheard or nothing found, refine and browse, company profile
 details). The table below lists screens by ID, not by row.
+
 | ID | Screen / state | Node | Status |
 |---|---|---|---|
 | C01 | Welcome — archived on page 90; replaced by C15 first run (D-087) | `9:3` | archived |
@@ -162,6 +163,7 @@ every Chats frame, and the AI starts from Home (C15). Every `SearchField` reads 
 show the AI summary line, hidden when the status line already says the same thing (D-085). Since D-090 the tab bar is gone: C10 and C40 frames carry the Dock (Inbox state) and the title "Inbox" (their search fields and scan icons are hidden), C70 opens from the avatar with a back arrow, and every Veryheard AI frame (C14, C47) uses the Dock in its Chat state.
 
 Page **11 Customer – Web** (desktop 1440 × 900, D-098). Rows: 1 signed in, 2 signed out, 3 account and settings, 4 search, 5 sheets as dialogs and the 1024 px check, 6 on phones in the browser (C91).
+
 | ID | Screen / state | Node | Status |
 |---|---|---|---|
 | C15 | Home / desktop (rail, live cards two across, centred Dock) | `157:3` | draft |
@@ -180,6 +182,7 @@ Page **11 Customer – Web** (desktop 1440 × 900, D-098). Rows: 1 signed in, 2 
 | C91 | Open in the app banner on a phone (mobile web, C90) | `393:2023` | draft |
 | C91 | Install Veryheard sheet (Android, Chrome) | `393:2099` | draft |
 | C91 | Add to Home Screen sheet for notifications (iPhone, Safari) | `393:2210` | draft |
+
 Prototype on page 11: *F11 Desktop web from a shared link* (C90 → sign in → Inbox · Chats), *F18 Desktop Home and Inbox*
 (rail, Chats ⇄ Cases, Dock → AI chat). Component: `NavRail` `156:708` (Active Home / Inbox / None).
 
@@ -187,6 +190,7 @@ Page **12 Widget** (website widget, D-063, D-094, D-129): one labelled row. The 
 380 × 640 with the `shadow/raised` effect; mobile web is full screen at 393 × 852. Components: `Widget/Launcher` (`384:7979`, Unread False / True),
 `Widget/Greeting` (`384:7980`, Text, Close exposed) and `Widget/Footer` (`384:7987`) in section *Website widget* `384:7971` on page 03; the rest
 reuses the app's ChatHeader, MessageBubble, Composer, Banner, ProgressTracker, StatusPill, Input and Button.
+
 | ID | Screen / state | Node | Status |
 |---|---|---|---|
 | G01 | Launcher with unread dot and greeting bubble on fernway.test (placeholder company site) | `385:5` | draft |
@@ -201,6 +205,7 @@ Page **25 Platform console** (operator console, desktop 1440 × 900; D-161 drawn
 *Platform console* `394:1383` on page 03: `Console/Sidebar` (`394:2595`, one Active variant per page), `Console/NavItem` (`394:1394`, State Default / Active;
 Label, Icon), `Console/TopBar` (`394:2596`, environment exposed, search, alerts). Everything else reuses the workspace set (WS/PageHeader, WS/TableCell,
 WS/KpiCard, WS/SettingRow, WS/CheckRow, WS/ListItem, WS/Note).
+
 | ID | Screen / state | Node | Status |
 |---|---|---|---|
 | S01 | Dashboard: network counts and aggregates, queues for platform staff | `395:6` | draft |
@@ -339,6 +344,7 @@ whether QA reviewers may be client staff. The screens show one possible answer f
 Page **20 Workspace** (company side; desktop 1440 × 900; claim, My tasks and work mode in the app at 393 × 852),
 thirteen labelled rows in the order a company meets it (row 13 is the 1024 px check) (D-099, D-102, D-103, D-104, D-106, D-153, D-160). Sample companies: Quayside Hardware
 (new; rows 1–2) and Fernway Market (in use; rows 4–13; row 3 mixes both).
+
 | Row | ID | Screen / state | Node | Status |
 |---|---|---|---|---|
 | 1 Get in | A20 | Case link — claim landing | `70:3` | draft |
@@ -455,6 +461,7 @@ this go here?*; A06 *New policy*; A08 *New macro*; every Settings tab opens the 
 the sidebar (`232:9712`) and the rail's button expands it. *W8 AI agents: create, test and publish* (A46 → *New AI agent* → A47 → *Create draft* → A48 Knowledge ⇄ Tools ⇄ Tests; A46 *AI policy* → A44; the *Returns* row → A48; A49 *Add a test* → A48 Tests; *AI agents* in the sidebar returns to A46).
 
 **Components** (page 03 Components; node = component or component set):
+
 | Component | Node | Variants / properties |
 |---|---|---|
 | Icon/* (97 Lucide icons, 24 px, 1.75 stroke; added for M8–M9: sparkles, circle-dashed, hourglass, circle, building-2; for AI agents: bot `339:1192`) | section `3:2` | instance-swap |
@@ -586,6 +593,7 @@ the sidebar (`232:9712`) and the rail's button expands it. *W8 AI agents: create
 **Fix plan, 28 Nov 2026 (D-162).** Every spacing, radius and stroke on pages 03, 10, 11, 12, 20 and 25 is bound to a variable (new half steps `space/6`, `space/10`, `space/14` and `radius/xs`); every text uses a style (canvas labels `canvas/*`, posters `poster/*`, `wordmark/splash`, `code/snippet`, `emoji`); every workspace table uses `WS/TableCell` (83 composite cells keep their badges and icons); sidebars use page variants instead of highlight overrides; hidden dead layers were removed and generic layer names replaced; every variable, style and component has a description; screen frames carry a layout grid style and a Dev Mode annotation with the spec path. Sections become *Ready for dev* only when Gordon marks them.
 
 **Asset check, 24 Nov 2026 (D-109).**
+
 - Icons: every icon is a component in section `3:2`; there are no loose vectors.
 - Instances: every instance on pages 10, 11 and 20 links to a local component on page 03; none is broken or detached.
 - Repeated widgets: each one is now a component. The workspace set is in section *Workspace widgets* `246:995` and the customer set in *App widgets* `261:17192`.
@@ -593,8 +601,10 @@ the sidebar (`232:9712`) and the rail's button expands it. *W8 AI agents: create
 - Descriptions: every component has one.
 
 ## 9a. Search patterns (D-066, amended by D-081 and D-082)
+>
 > D-081 removed the Discover tab and its rails; the rail bullets below are kept for reference only. Help tiles live on
 > Home as quick starts, categories are chips in search results, and "Your companies" logo tiles stay in C11 before typing.
+
 - **Discover is a curated feed of rails**, ordered personal → problem-first → categories → social proof: Your
   companies, What do you need help with?, Browse by category, Most contacted this week, Verified near you. Each
   rail: title, one-line reason, → see all. Horizontal rails show a partly visible last item so scrolling is obvious.
@@ -611,6 +621,7 @@ the sidebar (`232:9712`) and the rail's button expands it. *W8 AI agents: create
   camera, mic (black). It replaced the tab bar.
 
 ## 9b. One visual language (D-067)
+
 - **Shape tells you what a thing is.** Circles are people: the customer's own avatar, agents. Rounded squares are
   companies and things: company logos (radius `sm` at 40/48 px, `md` at 72 px, `border/subtle` hairline), icon
   boxes in notifications and search rows (`sm`), help, category and company tiles. Controls (close, send, icon
@@ -631,6 +642,7 @@ the sidebar (`232:9712`) and the rail's button expands it. *W8 AI agents: create
   "Replies in about 1 h"; "Open now" follows it after " · ".
 
 ## 9c. Veryheard AI patterns (D-068–D-072)
+
 - **The AI is a thing, not a person**: Veryheard logo in a rounded square, name "Veryheard AI", subtitle "Automated
   assistant", and a disclosure line at the start of every session. No human name, no avatar face, no typing that
   pretends to be a person beyond the dots.
@@ -645,6 +657,7 @@ the sidebar (`232:9712`) and the rail's button expands it. *W8 AI agents: create
   customer's details never appear before the claim, and contacts are masked ("+1 206 *** 0177").
 
 ## 9d. AI-first patterns (D-081–D-088)
+
 - **AI-first, not AI-only.** Every AI surface keeps a manual way: scan, search, open the chat, *Edit* the draft,
   *Talk to a person*, *Send anyway*. Nothing is sent or changed without the customer's tap (D-072).
 - **Home (D-089–D-091)**, read from the bottom up: the Dock; one row of suggestion chips; the live cards (*Needs
@@ -665,6 +678,7 @@ the sidebar (`232:9712`) and the rail's button expands it. *W8 AI agents: create
 - **Sign-in at Send case** is a sheet over the draft, so the customer sees what they are about to send.
 
 ## 10. Not designed in Figma
+
 **Sign-up, sign-in and security (D-164–D-174), drawn 2026-11-28**. Page 20 gained three rows at the top (0a, 0b, 0c;
 every older row moved down 4,520 px). Sign-up screens reuse the A00 setup layout (`WS/SetupHeader`, `WS/StepperItem`,
 `WS/Field`); sign-in screens reuse the web sign-in card (C02 desktop). Status `draft` = built, awaiting your review.

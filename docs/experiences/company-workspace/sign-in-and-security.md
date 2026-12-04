@@ -8,6 +8,7 @@ Customer screens are in `docs/experiences/customer/sign-in-and-account.md` (C02�
 Ready for dev (D-161).
 
 ## Where things live (D-166)
+
 | What | Where | Who |
 |---|---|---|
 | Company sign-up (D-170) | A23–A25 in `onboarding-claim-and-ask-ai.md` | A business owner |
@@ -17,6 +18,7 @@ Ready for dev (D-161).
 | Each member's two-step status, *Reset two-step sign-in* | A09 Team & access → member | `team.manage` at `aal2` |
 
 ## Screens (desktop 1440 first, then 1024; the same pages work on a phone browser at 393)
+
 **A50 Sign in** `work.veryheard.com/sign-in` — Logo, "Sign in to your workspace". *Continue with a passkey*
 (only when `passkeys_enabled`; the email field also offers saved passkeys through the browser's autofill),
 *Continue with Google*, *Continue with Apple*, then email and password with *Forgot password?* and *Email me a sign-in
@@ -53,6 +55,7 @@ from the account menu under the person's name at the bottom of the sidebar (*You
 The page has its own settings list, like Settings: *Your account* › Profile · **Security & sign-in** · Notifications ·
 Language & display · Workspaces, then *Organisation settings ↗* for those allowed. Same content and order as C74 so a
 person who is both customer and staff sees one set of settings:
+
 1. *Sign-in methods*: email, Google, Apple (linked or not), password (*Change password*; last changed date).
 2. *Passkeys*: list with name, device type, added, last used; *Add a passkey*; rename; remove (two-step check).
 3. *Two-step sign-in*: status (On / Off / Required by Fernway Market), authenticator apps (name, added, *Remove*),
@@ -99,6 +102,7 @@ A51 and A52 layouts with the console title; the two-step check comes first, as i
 lost their two-step method recover by email (D-173), behind Cloudflare Access.
 
 ## API used
+
 Supabase Auth from the browser (password, magic link, Google, Apple, passkeys, `mfa.enroll`, `mfa.challenge`,
 `mfa.verify`, `resetPasswordForEmail`). A new password is set with `PUT /v1/me/password`, not `updateUser`, so the
 two-step check comes first and other sessions end (D-165, D-181 DEFAULT). Django (in `docs/contracts/http/openapi.yaml`

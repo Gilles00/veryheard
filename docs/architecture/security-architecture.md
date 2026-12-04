@@ -4,6 +4,7 @@ Security and privacy are the first requirement (user, 2026-11-25). This page is 
 controls each layer must implement. It is product and engineering guidance, not legal advice (Q-016).
 
 ## 1. Principles
+
 1. **Deny by default.** RLS on every table; no policy, no access. Endpoints without explicit permission
    classes fail CI.
 2. **Least privilege everywhere**: narrow permissions and scopes for people; `NOINHERIT` login role with no
@@ -16,6 +17,7 @@ controls each layer must implement. It is product and engineering guidance, not 
 8. **Assume breach**: short-lived tokens, rotation runbooks, tamper-evident audit, tested restores.
 
 ## 2. Assets and data classification
+
 | Class | Examples | Rules |
 |---|---|---|
 | Secret | Provider keys, Vault channel tokens, companies' own AI provider keys (Vault, D-179), HMAC secrets, DB passwords, signing keys | Never in code, logs, client builds or AI prompts; never returned by an API once stored; rotation runbook |
@@ -23,11 +25,13 @@ controls each layer must implement. It is product and engineering guidance, not 
 | Confidential | Messages, cases, internal notes, contacts, AI transcripts, billing records | Tenant isolation, encryption in transit and at rest, retention policies |
 | Internal | Metrics, configuration, workflow templates | Role-based access |
 | Public | Public company profiles, help content | Still served through the API with rate limits |
+
 Customer data held is the minimum in D-095. Veryheard is **not end-to-end encrypted**: companies read the
 chats sent to them and AI processes content under the rules in `docs/features/veryheard-ai/safety-rules.md`;
 the privacy notice says so plainly.
 
 ## 3. Threat model (top risks and controls)
+
 | Threat | Controls |
 |---|---|
 | Cross-tenant read or write (IDOR, policy bug) | Composite FKs, RLS on every table, commands derive `org_id`, Django runs as `authenticated`, pgTAP + API isolation tests per table/endpoint, P0 rule for every reviewer (D-168) |
@@ -49,6 +53,7 @@ the privacy notice says so plainly.
 | Denial of service and cost spikes | Vercel Firewall and bot protection, Supabase limits, per-route throttles, AI budgets and circuit breakers, Google Maps quotas, Stripe-side limits |
 
 ## 4. Controls by layer
+
 **Edge (Cloudflare + Vercel)**: DNSSEC, CAA records, HSTS preload, Vercel Firewall custom rules (block
 `/internal/*` from the public, rate-limit auth-adjacent routes), bot protection on web apps, Cloudflare
 Access for the console (D-120), Turnstile widgets on anonymous flows.
@@ -88,6 +93,7 @@ where providers support it; Actions pinned by SHA; Dependabot; CodeQL; secret sc
 **AI**: `docs/architecture/ai-platform.md` §6 and `docs/features/veryheard-ai/safety-rules.md`.
 
 ## 5. Identity and session rules (summary)
+
 Customers: Apple, Google, email code (D-094), passkey (D-164). Staff in the app: same methods; staff on the web
 workspace: email + password, magic link, Google, Apple or passkey; two-step sign-in (passkey or authenticator app;
 backup codes to recover; email codes only where the organisation allows them and never for required roles) for owner,
@@ -97,6 +103,7 @@ tokens rotate; staff sessions end after inactivity (12 hours **DEFAULT**, organi
 is per device; suspension and removal take effect on the next request.
 
 ## 6. Audit and logging
+
 - `audit.org_audit_log`: every configuration change, role/scope change, export, grant change, support
   access, deletion, setup-assist application ("with Veryheard AI").
 - `audit.platform_audit_log`: every platform action; append-only; each row stores the previous row's hash;
@@ -109,12 +116,14 @@ is per device; suspension and removal take effect on the next request.
   message bodies, emails, phones, tokens, codes or AI prompts with customer content.
 
 ## 7. Privacy engineering
+
 `docs/features/privacy-and-data-rights/README.md` holds the rules (minimum data, rights, retention,
 processors). Engineering duties: every new personal-data field is added to that file's inventory in the
 same PR; deletion pipelines cover database rows, storage, vectors, search rows, caches and processors;
 exports include everything the person can see about themselves; AI providers receive redacted content only.
 
 ## 8. Compliance map (to confirm with lawyers, Q-016)
+
 GDPR / UK GDPR (EU hosting, rights in app, DPAs, records of processing, DPIA for AI and outreach, EU/UK
 representative if needed), US state privacy laws (CCPA/CPRA and others), COPPA (age gate, Q-029), EU AI Act
 transparency for chatbots (Veryheard AI is always labelled, D-096), European Accessibility Act (WCAG 2.2 AA,
@@ -122,6 +131,7 @@ D-044), PCI DSS scope kept minimal (Stripe Checkout, SAQ A), telemarketing and m
 (D-127), app-store privacy disclosures and in-app account deletion.
 
 ## 9. Where each part of security is written
+
 | Concern | Documents |
 |---|---|
 | Testing (proving controls and data handling) | `docs/delivery/testing/security-testing.md`, `tenant-isolation.md`, `ai-evals.md` |

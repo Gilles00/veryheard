@@ -51,6 +51,7 @@ veryheard/  (Git repository, D-139)
 ```
 
 ## Boundaries enforced by lint
+
 - `apps/customer` and the Flutter customer features must not import workspace or console modules
   (ESLint `no-restricted-imports`; Dart `import_lint` rule); work mode lives in `apps/customer/app/work/`
   and `apps/mobile/lib/work_mode/` with its own data layer.

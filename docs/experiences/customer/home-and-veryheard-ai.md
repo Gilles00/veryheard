@@ -4,6 +4,7 @@ Rules: `docs/features/veryheard-ai/README.md`, `docs/features/veryheard-ai/safet
 Figma: page 10 rows 2–5 (`docs/design/figma-index/screen-inventory.md`).
 
 ## Home
+
 **C15 Home** — P0 (pilot). Principles in `docs/design/README.md` §0 (D-089). A calm canvas anchored to the bottom.
 Top: history (past AI chats) left, the customer's avatar right; nothing else. Bottom up: the **Dock** (Inbox with
 badge · "Ask or search" · camera · mic); one row of suggestion chips (Report a problem, Scan a receipt, Where's my
@@ -20,6 +21,7 @@ Cases* switch; then the C10 list or the C40 cards; the Dock (Veryheard AI button
 mic). The C10 and C40 frames are now the two halves of Inbox.
 
 ## The Veryheard AI chat
+
 - **How the chat appears** (Figma page 10, row 3). The customer starts on Home (C15) and uses the Dock: they type
   and send (or tap *Ask Veryheard AI* in the suggestions), talk (mic → ✓) or scan a receipt or signboard (camera).
   The chat (C14) then opens full screen with their words or photo as the first message, and the AI answers. The
@@ -69,6 +71,7 @@ mic). The C10 and C40 frames are now the two halves of Inbox.
   so, keeps the customer's message to answer when it is back **DEFAULT**, and offers *Scan a code*, *Search companies* and *Talk to a person*.
 
 ## API used
+
 `POST /v1/ai/sessions`, `POST /v1/ai/sessions/{id}/turns` (SSE), `GET /v1/ai/sessions`,
 `GET /v1/ai/drafts/{id}`, `PATCH /v1/ai/drafts/{id}`, `POST /v1/ai/drafts/{id}/submit`,
 `POST /v1/uploads` (photos), `GET /v1/me/needs-you` (live cards). Contract: `docs/contracts/http/paths/ai.yaml`.

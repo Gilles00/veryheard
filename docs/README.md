@@ -4,6 +4,7 @@ This documentation is the exact rule set Claude Code (and its subagents) and Cod
 `architecture/decisions/` override everything else.
 
 ## I'm working on X → start here
+
 | Task | Read first | Then |
 |---|---|---|
 | Any work item | `../AGENTS.md`, the work item in `delivery/work-items/` | The documents the work item links |
@@ -42,6 +43,7 @@ This documentation is the exact rule set Claude Code (and its subagents) and Cod
 | Claude Code subagents, review with or without Codex | `delivery/runbooks/agents.md` | `delivery/runbooks/code-review.md`, `../CLAUDE.md` |
 
 ## The folders
+
 | Folder | Answers | Changes when |
 |---|---|---|
 | `product/` | Why, for whom, boundaries, markets, plans, scope, words | Strategy changes |
@@ -54,6 +56,7 @@ This documentation is the exact rule set Claude Code (and its subagents) and Cod
 | `delivery/` | Roadmap, work items, tests, runbooks | Work is planned, done or operated |
 
 ## Conventions
+
 - IDs: `D-xxx` decisions · `Q-xxx` questions · `M<N>` milestones and `M<N>.<n>` items (file `m<N>.md`) ·
   screens `C` customer, `G` widget, `A` workspace (A30–A34 work mode), `B` BPO, `S` console · `F` prototype
   flows · `J` journeys.
@@ -64,6 +67,7 @@ This documentation is the exact rule set Claude Code (and its subagents) and Cod
   implemented by one function (`contracts/data/functions.md`).
 
 ## Share with the Flutter developer
+
 `product/`, `experiences/customer/`, `experiences/staff-work-mode/`, `features/`, `contracts/`,
 `design/`, `delivery/testing/parity.md`, `delivery/runbooks/mobile-releases.md`, and the generated Dart
 client.

@@ -4,6 +4,7 @@ Environments and domains: `docs/architecture/environments-and-config.md`. Claude
 production; only the workflows do (D-055).
 
 ## Order (staging and production)
+
 1. **Migrations** (`supabase db push` with the environment's project ref). Migrations are backward compatible with
    the previous API and the two latest mobile releases (expand → migrate → contract).
 2. **Edge functions** (`supabase functions deploy webhook-ingest auth-send-email`) and changed function secrets.
@@ -14,6 +15,7 @@ Vercel Git integration builds **previews** only; branch deployments for `develop
 `vercel.json` so the workflow controls order.
 
 ## Release checklist
+
 - [ ] Included PRs merged to `develop` and verified on staging (web, API and the staging app build)
 - [ ] Migrations reviewed for compatibility with the previous web/API release and the two latest app versions
 - [ ] Contract changelog reviewed; no breaking change in `/v1`
@@ -27,6 +29,7 @@ Vercel Git integration builds **previews** only; branch deployments for `develop
 - [ ] Tag created; SBOM attached; status page note if behaviour changed
 
 ## Rollback
+
 Full runbook with targets and the order of levers: `rollback.md` (D-167). In short: flags and kill switches first;
 Vercel instant rollback for web and API; redeploy the previous tag for edge functions; fix forward for the
 database (no down-migrations); backups only into a new project, never over production for one organisation.

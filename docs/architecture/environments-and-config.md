@@ -1,6 +1,7 @@
 # Environments and configuration
 
 ## 1. Environments
+
 | Env | Web and API | Database | Mobile | Changed by |
 |---|---|---|---|---|
 | Local | `pnpm dev` (three Next.js apps), `pnpm api:dev` (Django), against the dev project | `veryheard-dev` (cloud, D-053), ref in `.env.local` | `dev` flavour on a simulator / device | Claude Code through `scripts/supabase-dev.sh` |
@@ -12,6 +13,7 @@
 Region: Supabase `eu-west-3`; Vercel Functions `cdg1` (D-125).
 
 ## 2. Domains
+
 | Host | Serves | DNS (Cloudflare) |
 |---|---|---|
 | `veryheard.com` | Customer web app, public company pages `/c/<handle>`, widget pages, app-link files, `/.well-known/security.txt` | DNS-only → Vercel |
@@ -23,6 +25,7 @@ Region: Supabase `eu-west-3`; Vercel Functions `cdg1` (D-125).
 | `*.staging.veryheard.com` | Staging equivalents | DNS-only |
 
 ## 3. Configuration rules
+
 - Configuration comes from environment variables, validated at start-up (Django: a typed settings module
   that fails fast; Next.js: a Zod schema in `packages/core/env`; Flutter: `--dart-define-from-file` per
   flavour with only public values).
@@ -34,6 +37,7 @@ Region: Supabase `eu-west-3`; Vercel Functions `cdg1` (D-125).
   redeploying.
 
 ## 4. Variables
+
 | Name | App | Secret | Notes |
 |---|---|---|---|
 | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | all web apps (`NEXT_PUBLIC_` prefix), Flutter, API | No | D-111 |

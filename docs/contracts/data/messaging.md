@@ -3,6 +3,7 @@
 Rules: `docs/features/conversations/`. Implementation: `docs/architecture/chat-architecture.md`.
 
 ## Tables
+
 - `channels` (tenant): `kind`, `name`, `status`, `config jsonb` (non-secret), `vault_secret_id?` (D-023),
   `is_default_native`.
 - `contacts` (tenant): `user_id?` (linked Veryheard account), `display_name`, `phone?` (only from the company's own channels such as WhatsApp; never copied from a Veryheard account, D-095), `email?` (from the company's channels, or shared by the customer),
@@ -31,6 +32,7 @@ Rules: `docs/features/conversations/`. Implementation: `docs/architecture/chat-a
 - `message_reactions` (tenant): `message_id`, `user_id`, `emoji`; unique per user per message.
 
 ## Further tables and columns (D-122, D-136)
+
 - `conversations.last_seq bigint not null default 0`, `customer_last_read_seq bigint`,
   `conversation_reads.last_read_seq bigint` (replace read timestamps for ordering).
 - `messages.seq bigint not null` with `unique (org_id, conversation_id, seq)`; `messages.removed_at`

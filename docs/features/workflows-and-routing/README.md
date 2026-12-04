@@ -4,6 +4,7 @@ Companies build workflows that mirror their own operations; what customers see i
 (D-104).
 
 ## Workflows, stages and versions
+
 - A **workflow template** belongs to one company and one or more case types. It has versions; only one version
   is `published` at a time; a published version never changes (D-015).
 - A version has ordered **stages**. Each stage maps to exactly one system state (`assigned`, `in_progress`,
@@ -24,6 +25,7 @@ Companies build workflows that mirror their own operations; what customers see i
   every company.
 
 ## Standard milestones (D-104)
+
 Veryheard keeps one list of customer-facing milestone words (`app.public_milestones`, console S13 →
 Standard milestones and templates), for example *Out for delivery*, *Technician visit booked*, *Waiting for
 parts*, *Replacement on the way*, *Refund sent*, *Ready for collection*. Each milestone lists the system states
@@ -31,6 +33,7 @@ it may be shown with. A company picks; it never types customer-facing labels. A 
 add a milestone; once reviewed it is added for everyone **DEFAULT**.
 
 ## Ownership, queues and routing
+
 - One owner per case (D-016): a membership with `cases.own` (or a BPO agent under a grant). Unowned cases sit in
   their queue ("Unassigned").
 - **Queues** hold work by type, branch, channel or skill. A case and a conversation each have one queue.
@@ -45,6 +48,7 @@ add a milestone; once reviewed it is added for everyone **DEFAULT**.
 - Supervisors can **take over** an escalated case (`assign_case` to themselves), logged with reason.
 
 ## Validation rules for a workflow version (checked by `app.org_publish_workflow`)
+
 - Every stage is reachable from the first stage; at least one stage maps to `resolved`.
 - Each stage maps to exactly one allowed state (`assigned`, `in_progress`, `waiting_customer`,
   `waiting_partner`, `resolved`).

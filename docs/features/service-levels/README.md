@@ -4,6 +4,7 @@ Rules from D-017, D-018 and D-019. Timers and escalations run in Postgres
 (`pg_cron`, `docs/architecture/events-and-jobs.md` §4); every function takes an injectable `p_now`.
 
 ## SLA clocks (D-017)
+
 Each case gets an **SLA policy** chosen by the first matching rule (case type, severity, channel, branch, plan)
 with three targets in working minutes and a business calendar.
 
@@ -23,7 +24,9 @@ with three targets in working minutes and a business calendar.
   spent is kept.
 
 ## ETA policy (D-018)
+
 The customer sees an ETA only when one of these is true:
+
 1. The SLA policy marks the resolution target as a **customer promise** → ETA = resolution due time (moves with
    allowed pauses). Copy: "Expected by Fri 22 Nov · based on Fernway's 48-hour service target".
 2. The owner **sets an ETA** with a reason → copy: "Expected by Fri 22 Nov · estimated by the Support team".
@@ -32,9 +35,11 @@ Every ETA change records old and new values, reason, actor, time and whether the
 customer is notified by DEFAULT. No statistical ETA until there is enough calibrated history (Phase 4).
 
 ## Escalation (D-019)
+
 The escalation matrix: levels, a working-time clock, targets per level, and a history that is never reset.
 
 **Triggers**
+
 | Trigger | Fires when | Typical target |
 |---|---|---|
 | `unattended` | A conversation is unanswered and unassigned, or a case has no owner, for N working minutes | Queue lead → supervisor |
@@ -55,6 +60,7 @@ recipient per case per level. Escalations resolve when their condition clears (t
 resolved) but stay in history. Supervisors acknowledge with `acknowledge_escalation`.
 
 ## Customer nudges and reminders (D-088)
+
 When a company passes a reply target it shows to customers (an SLA target marked customer-visible) or, without
 one, after 3 business days with no public update **DEFAULT**, the customer sees it on the case and as a live
 card. *Send a reminder* (`send_case_reminder`) adds a public case event and notifies the owner and their
@@ -62,6 +68,7 @@ supervisor. Limits **DEFAULT**: one reminder per case per 24 hours, three per ca
 cases. Reminders never pause, reset or change SLA clocks or escalation.
 
 ## Defaults a company can change
+
 | Setting | DEFAULT | Limits |
 |---|---|---|
 | Auto-close after `resolved` | 7 days | 1–30 days |

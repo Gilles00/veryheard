@@ -5,6 +5,7 @@ codes, staff invitations and digests, security notices and opted-in customer ema
 (D-095); SMS only to reach businesses where a market allows it (D-127).
 
 ## Channels
+
 | Channel | Customers | Staff | Notes |
 |---|---|---|---|
 | In-app (`app.notifications`, realtime `user:<id>`) | Yes | Yes | Source of truth for the bell and badges |
@@ -12,6 +13,7 @@ codes, staff invitations and digests, security notices and opted-in customer ema
 | Email | Sign-in codes; optional case milestones | Invitations, mentions digest, escalations, security | Brevo (D-183) |
 
 ## Rules
+
 - The `notify` consumer checks preferences per category and channel, per-company mutes, quiet hours
   (customer-set; staff on-call overrides only for escalations **DEFAULT**) before sending.
 - **Payload privacy**: push payloads carry `{ type, target, org_id }` and a short neutral title and body;
@@ -25,6 +27,7 @@ codes, staff invitations and digests, security notices and opted-in customer ema
   with "That page isn't available."
 
 ## Categories
+
 | Category | Default (customer) | Default (staff) |
 |---|---|---|
 | `messages` | Push on | Push on (assigned and mentions) |
@@ -36,5 +39,6 @@ codes, staff invitations and digests, security notices and opted-in customer ema
 | `digests` | — | Email daily for supervisors **DEFAULT** |
 
 ## Notification content
+
 Copy for each notification lives with the screens (FIGMA_BRIEF §12 in
 `docs/design/figma-index/figma-brief.md`) and in the message catalogues (D-031).

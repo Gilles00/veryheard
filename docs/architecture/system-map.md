@@ -36,6 +36,7 @@ agent should hold in their head.
 ```
 
 ## Main flows
+
 | Flow | Path |
 |---|---|
 | Sign in | Client → Supabase Auth (Apple, Google, email code; Turnstile token) → access + refresh tokens → `GET /v1/me` (profile, memberships, permissions, app config) |
@@ -49,6 +50,7 @@ agent should hold in their head.
 | Outbound work | Domain event → pgmq queue → `pg_cron` + `pg_net` signs a call to `POST /internal/jobs/<queue>` → Django drains a batch with retries → provider → status recorded |
 
 ## Where logic lives
+
 | Kind of logic | Place | Never in |
 |---|---|---|
 | Who may read a row | RLS policies using `private` helpers | Django views, React, Flutter |
@@ -61,6 +63,7 @@ agent should hold in their head.
 | Formatting money, dates, phones, case numbers | `packages/core/format` (web), `apps/mobile/lib/core/format` (Flutter); rules in `docs/design/foundations/copy-and-formats.md` | Ad hoc in components |
 
 ## Related
+
 `api-boundary.md` · `database-ownership.md` · `tenancy-and-permissions.md` · `events-and-jobs.md` ·
 `security-architecture.md` · `ai-platform.md` · `chat-architecture.md` · `integrations.md` ·
 `environments-and-config.md` · `stack-and-versions.md` · `repository-layout.md` · `observability.md`

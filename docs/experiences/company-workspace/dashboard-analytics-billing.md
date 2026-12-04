@@ -3,6 +3,7 @@
 Rules: `docs/features/reporting/README.md`, `docs/features/billing-and-plans/README.md`.
 
 ## A01 Dashboard `/o/[org]` (M10; metrics M16)
+
 KPI cards: open cases, unassigned, at risk, breached, median first response, median resolution, CSAT,
 customer-confirmed resolution, agents online. Filters: period, branch, channel, queue. Each rate shows its
 definition (`docs/features/reporting/README.md`), comparison period and sample size. At-risk list (case, queue, owner, time
@@ -10,6 +11,7 @@ left), supervisor actions (reassign, acknowledge escalation), queue volume chart
 causes. Scope: only branches and queues the member may see.
 
 ## A12 Analytics & Quality `/o/[org]/analytics` (M16)
+
 Volume by type and channel, response and resolution distributions, SLA attainment, backlog age, reopen rate,
 first-contact resolution, CSAT, root causes, agent workload adjusted for complexity (no raw ticket-count
 rankings); scheduled reports; every chart can show the cases behind it.
@@ -19,10 +21,12 @@ behind every score; supervisors *Confirm* or *Dispute* a finding. Never by perso
 comparisons (EU AI Act Annex III; legal review per market before any per-person use).
 
 ## A14 Billing & Usage `/o/[org]/billing` (M12)
+
 Plan, seats in use by type, projected charge, usage meters, invoices, payment method (M12), alerts. Finance and
 owner only.
 
 ## A14 with Stripe (D-118)
+
 - **Plan card**: current plan, status (trialing with days left, active, past due, restricted), renewal date,
   currency; *Change plan* and *Upgrade* open Stripe Checkout; *Manage billing* opens the Customer Portal.
   Both need `billing.portal` and `aal2`.

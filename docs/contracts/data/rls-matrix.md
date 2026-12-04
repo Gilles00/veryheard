@@ -4,6 +4,7 @@ Every table: RLS enabled and forced, default deny. "Commands" = SQL command func
 Customers never read L1/L2 tables (D-014, D-122).
 
 ## Tables
+
 | Table | select | write |
 |---|---|---|
 | `profiles` | own row; staff see the display name of contacts' linked users, and the email only where the customer shared it (`contact_shares`), only through views | RPCs |
@@ -31,6 +32,7 @@ Customers never read L1/L2 tables (D-014, D-122).
 | `domain_events`, `private.*` (including `session_step_ups`, `mfa_email_challenges`, `mfa_backup_codes`, `account_recovery_requests`, `security_events`, `security_notice_tokens`, `org_signup_answers`) | none; people read their own security data only through `my_security_overview`, `my_auth_sessions` and the security-events read function | RPCs and jobs |
 
 ## Further tables
+
 | Table | select | write |
 |---|---|---|
 | `message_versions`, `message_link_previews` | Same as the message | System and commands |
@@ -49,6 +51,7 @@ Customers never read L1/L2 tables (D-014, D-122).
 | `private.*`, `audit.deletion_receipts` | None (functions only) | System |
 
 ## Realtime and storage
+
 Topics and bucket rules: `docs/contracts/realtime/README.md` and `docs/contracts/storage/README.md`. Policies on
 `realtime.messages` use the same helpers as table RLS; `storage.objects` has no client policies (signed URLs
 only).

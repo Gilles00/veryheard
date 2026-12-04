@@ -3,6 +3,7 @@
 Adding a value is a contract change (clients treat unknown values neutrally); removing or renaming is breaking.
 
 ## Enums
+
 ```
 org_kind:            company, bpo
 org_status:          onboarding, active, quarantined, suspended, closed
@@ -37,6 +38,7 @@ platform_role:       platform_support, trust_reviewer, platform_finance, securit
 ```
 
 ## Added values
+
 ```
 invitation_status:   pending, accepted, revoked                       (M1.5; expired = pending past expires_at)
 step_up_method:      email_code, backup_code                          (D-164)

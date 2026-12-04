@@ -13,6 +13,7 @@ website widget. It is for screen and journey tests, not unit tests:
 | Flutter app | flutter_test (unit, widget, golden), integration_test | Dart VM, simulator or device |
 
 ## Browsers (D-142, D-143)
+
 - Tests run in the **Google Chrome that is already installed** (`channel: 'chrome'`): the Chrome on the
   developer's Mac, and the Chrome that GitHub preinstalls on its Ubuntu runners. Playwright downloads no browser
   for this.
@@ -42,6 +43,7 @@ website widget. It is for screen and journey tests, not unit tests:
   `@playwright/test` (D-124); never pin or downgrade Chrome.
 
 ## Configuration
+
 Each web app's `playwright.config.ts` (created in M0.6) uses these settings. Check every option against the docs
 of the installed Playwright version first.
 
@@ -84,6 +86,7 @@ Firefox has no mobile emulation, so it runs at desktop width only. Local runs st
 `E2E_BASE_URLS`.
 
 ## Commands
+
 | Command | What it does |
 |---|---|
 | `pnpm e2e` | All browser tests in the installed Chrome, against the local app and the dev project |
@@ -93,6 +96,7 @@ Firefox has no mobile emulation, so it runs at desktop width only. Local runs st
 | `pnpm exec playwright show-trace <trace.zip>` | Open the trace of a failed run |
 
 ## Writing tests
+
 - Find elements the way a person does: `getByRole`, `getByLabel`, `getByText`. Use `data-testid` only when nothing
   visible identifies the element.
 - No fixed waits (`waitForTimeout`); rely on the auto-waiting `expect(...)` assertions.

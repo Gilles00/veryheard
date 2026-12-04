@@ -1,6 +1,7 @@
 # Supabase
 
 ## Projects (region `eu-west-3`, D-059, D-061)
+
 All three are new Veryheard projects, created as `docs/delivery/runbooks/local-setup.md` §4 describes. Plans and
 organisations: D-145.
 
@@ -11,6 +12,7 @@ organisations: D-145.
 | `veryheard-prod` | Pro + PITR add-on (Pro organisation) | Production |
 
 ## One-time settings per project (Gordon)
+
 1. **API**: exposed schemas — none (D-111); GraphQL off.
 2. **Auth**: providers Apple, Google, Email (OTP 6 digits, no magic link in apps), Anonymous sign-ins on;
    **CAPTCHA = Cloudflare Turnstile** with the secret key; phone provider off (D-094); MFA TOTP on; asymmetric **JWT
@@ -26,6 +28,7 @@ organisations: D-145.
 7. **Secrets for edge functions**: set by `deploy.yml` from GitHub Environment secrets.
 
 ## Working rules
+
 - Schema changes only through migrations (`docs/architecture/database-ownership.md`); the dashboard is read-only for
   agents and for Gordon except the one-time settings above.
 - Before each release: Advisors (security, performance) show no new warnings.

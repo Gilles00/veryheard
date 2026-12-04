@@ -15,6 +15,7 @@ code**, then run `pnpm codegen` and `pnpm contracts:check`.
 | `changelog.md` | Every client-visible change | Flutter developer, web, reviewers |
 
 ## Rules for changing a contract
+
 - **Never break a released client.** Mobile apps stay in use for months (D-060). Within `/v1` do not rename or
   remove an endpoint, field, parameter, enum value, error code, realtime event or event field. Add a new one
   and mark the old one deprecated (OpenAPI `deprecated: true`, `Deprecation`/`Sunset` headers) with a removal
@@ -27,6 +28,7 @@ code**, then run `pnpm codegen` and `pnpm contracts:check`.
   generated clients must be committed and current.
 
 ## Connecting a client
+
 Per environment the user shares: API base URL, Supabase URL, the publishable key (D-054, D-111), Turnstile
 site key, restricted Maps keys, Sentry DSN, and test accounts on **staging** only (a customer, an agent and an
 admin in two different companies). Never share the secret key, the database password or tokens.
@@ -36,6 +38,7 @@ together: `com.veryheard.app.dev`, `com.veryheard.app.staging`, `com.veryheard.a
 first store upload).
 
 ## Display rules shared by every client
+
 Show `customer_label` exactly as returned; never compute your own. Show the ETA only when `eta_at` is not null,
 with its basis copy. Formats (case numbers, dates, durations, money, phones):
 `docs/design/foundations/copy-and-formats.md`.

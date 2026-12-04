@@ -4,6 +4,7 @@ Platform: `docs/architecture/ai-platform.md`. `ai_intake_drafts` and `ai_runs` a
 `claims-and-outreach.md` → AI intake and claiming; their further columns are below.
 
 ## AI routing, runs and budgets (M7)
+
 - `ai_routes` (platform): `capability ai_capability`, `position`, `provider`, `model`, `settings jsonb`
   (temperature, max tokens, region), `prompt_version`, `is_enabled`, `eval_passed_at`, `terms_checked_at`
   (D-134), `rollout_pct`; unique `(capability, position)`. Mirrors `apps/api/veryheard/ai/routes.yaml`.
@@ -27,14 +28,17 @@ agent test runs. Console S13 reads the authorised summary; no direct client data
 D-052 schema, access policy and write mechanism in separate implementation work items.
 
 ## Setup assist (M10, D-106)
+
 - `ai_setup_proposals` (tenant): `created_by`, `page`, `prompt`, `items jsonb` (each: id, kind, target,
   before, after, command, args, requires_mfa), `status` (`proposed`, `applied`, `partly_applied`,
   `discarded`, `expired`), `applied_items`, `applied_at?`, `expires_at` (24 hours **DEFAULT**). Readable by its
   creator and admins; written by the setup-assist service and `apply_setup_proposal`.
 
 ## AI agents and knowledge (M11, D-146–D-150, D-153–D-159)
+
 Specs: `docs/features/veryheard-ai/ai-agents.md` (the team of AI agents) and `company-agent.md` (rules every
 customer-facing agent follows). All tenant tables carry `org_id` and RLS by membership.
+
 - `kb_articles` (tenant): `title`, `audience` (`public`, `internal`, `bpo`), `ai_answer_mode`
   (`draft_only`, `may_answer`; only for `public`), `case_type_ids uuid[]`, `owner_membership_id`,
   `review_by date?`, `current_version_id?`, `status` (`draft`, `published`, `archived`). Changing
@@ -124,7 +128,9 @@ customer-facing agent follows). All tenant tables carry `org_id` and RLS by memb
   it; `ai_handoffs` follow the internal note.
 
 ## Company AI providers (M11, D-179)
+
 Spec: `docs/features/veryheard-ai/own-ai-providers.md`; gateway: `docs/architecture/ai-platform.md` §2a.
+
 - `org_ai_providers` (tenant): `provider ai_provider`, `label?` (≤ 60 characters),
   `vault_secret_id uuid` (reference to the Supabase Vault secret; never selected by any view, endpoint or export),
   `key_hint text` (the key's last 4 characters), `position smallint` (the company's order), `is_enabled boolean`,
@@ -154,6 +160,7 @@ Spec: `docs/features/veryheard-ai/own-ai-providers.md`; gateway: `docs/architect
   Vault secret; no view, function result or `domain_events` payload contains the key.
 
 ## Embeddings (M7, D-133)
+
 Common columns for every embedding table: `org_id uuid` (null only for platform-public sources), `layer
 data_layer not null`, `source_kind text`, `source_id uuid`, `chunk_no int`, `content_hash bytea`,
 `model_version text not null`, `embedding halfvec(<dims>) not null`, `created_at`. Unique
@@ -180,5 +187,6 @@ data_layer not null`, `source_kind text`, `source_id uuid`, `chunk_no int`, `con
 - Deletion: deleting a source deletes its vectors in the same job (privacy pipeline).
 
 ## Further columns of `ai_intake_drafts`
+
 Adds `session_id`, `is_anonymous boolean`, `device_hash` (anonymous limits, D-087), `expires_at` (7 days for
 unsent anonymous drafts), `place_id?` for a Google-matched company (D-119).
