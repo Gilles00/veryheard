@@ -2,7 +2,7 @@
 
 ## At the start of each milestone
 
-1. `pnpm outdated -r`, `uv lock --upgrade --dry-run` (in `apps/api`), `flutter pub outdated` (in `apps/mobile`),
+1. `pnpm outdated -r`, `pnpm outdated --dir .github/deploy-tools` (the CI-only Vercel CLI), `uv lock --upgrade --dry-run` (in `apps/api`), `flutter pub outdated` (in `apps/mobile`),
    `supabase --version` vs latest, Node/Python/Flutter channel versions, GitHub Actions (Dependabot PRs).
 2. Upgrade to the latest **stable** releases older than 7 days, one ecosystem per PR (`chore(deps): …`), reading each
    changelog for breaking changes.

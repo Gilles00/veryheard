@@ -23,11 +23,11 @@ on:
         required: false
       META_APP_SECRET:
         required: false
-      EMAIL_WEBHOOK_SECRET:
+      BREVO_WEBHOOK_TOKEN:
         required: false
       SEND_EMAIL_HOOK_SECRET:
         required: false
-      EMAIL_PROVIDER_API_KEY:
+      BREVO_API_KEY:
         required: false
       VERCEL_TOKEN:
         required: false
@@ -110,12 +110,12 @@ jobs:
         env:
           STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
           META_APP_SECRET: ${{ secrets.META_APP_SECRET }}
-          EMAIL_WEBHOOK_SECRET: ${{ secrets.EMAIL_WEBHOOK_SECRET }}
+          BREVO_WEBHOOK_TOKEN: ${{ secrets.BREVO_WEBHOOK_TOKEN }}
           SEND_EMAIL_HOOK_SECRET: ${{ secrets.SEND_EMAIL_HOOK_SECRET }}
-          EMAIL_PROVIDER_API_KEY: ${{ secrets.EMAIL_PROVIDER_API_KEY }}
+          BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
         run: |
           args=()
-          for name in STRIPE_WEBHOOK_SECRET META_APP_SECRET EMAIL_WEBHOOK_SECRET SEND_EMAIL_HOOK_SECRET EMAIL_PROVIDER_API_KEY; do
+          for name in STRIPE_WEBHOOK_SECRET META_APP_SECRET BREVO_WEBHOOK_TOKEN SEND_EMAIL_HOOK_SECRET BREVO_API_KEY; do
             value="${!name}"
             [ -n "$value" ] && args+=("$name=$value")
           done
