@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://veryheard.com/.well-known/security.txt
+    about: Please do not open public issues for security problems. Email security@veryheard.com.

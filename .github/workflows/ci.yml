@@ -1,0 +1,341 @@
+# CI for every PR and push (docs/delivery/runbooks/ci-cd.md). `ci-ok` is the only required status check (D-137).
+# Jobs skip cleanly when their area did not change or does not exist yet, so this file works from day one.
+# Third-party actions are pinned to full commit SHAs (D-124); Dependabot keeps them current.
+name: ci
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  SUPABASE_CLI_VERSION: '3.4.0' # bump per docs/delivery/runbooks/dependency-updates.md
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      docs: ${{ steps.filter.outputs.docs }}
+      contracts: ${{ steps.filter.outputs.contracts }}
+      db: ${{ steps.filter.outputs.db }}
+      functions: ${{ steps.filter.outputs.functions }}
+      api: ${{ steps.filter.outputs.api }}
+      web: ${{ steps.filter.outputs.web }}
+      mobile: ${{ steps.filter.outputs.mobile }}
+      has_js: ${{ steps.exists.outputs.has_js }}
+      has_db: ${{ steps.exists.outputs.has_db }}
+      has_functions: ${{ steps.exists.outputs.has_functions }}
+      has_api: ${{ steps.exists.outputs.has_api }}
+      has_mobile: ${{ steps.exists.outputs.has_mobile }}
+    steps:
+      - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: filter
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          filters: |
+            docs:
+              - 'docs/**'
+              - '*.md'
+              - '.claude/**'
+            contracts:
+              - 'docs/contracts/**'
+              - 'apps/api/**'
+              - 'packages/api-client/**'
+              - 'apps/mobile/packages/api_client/**'
+            db:
+              - 'supabase/migrations/**'
+              - 'supabase/tests/**'
+              - 'supabase/seed.sql'
+              - 'supabase/config.toml'
+            functions:
+              - 'supabase/functions/**'
+            api:
+              - 'apps/api/**'
+              - 'supabase/migrations/**'
+            web:
+              - 'apps/customer/**'
+              - 'apps/workspace/**'
+              - 'apps/console/**'
+              - 'packages/**'
+              - 'package.json'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+            mobile:
+              - 'apps/mobile/**'
+      - id: exists
+        run: |
+          {
+            [ -f package.json ] && echo "has_js=true" || echo "has_js=false"
+            [ -d supabase/migrations ] && echo "has_db=true" || echo "has_db=false"
+            [ -d supabase/functions ] && echo "has_functions=true" || echo "has_functions=false"
+            [ -f apps/api/pyproject.toml ] && echo "has_api=true" || echo "has_api=false"
+            [ -f apps/mobile/pubspec.yaml ] && echo "has_mobile=true" || echo "has_mobile=false"
+          } >> "$GITHUB_OUTPUT"
+
+  docs:
+    needs: changes
+    if: needs.changes.outputs.docs == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: DavidAnson/markdownlint-cli2-action@3ce8f712b5d8f31acd8e201be6d97e3d2bb23eb7 # v25.1.0
+        with:
+          globs: |
+            *.md
+            docs/**/*.md
+      - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          args: --offline --no-progress './*.md' './docs/**/*.md'
+          fail: true
+      - name: Agent guard hook tests (D-169)
+        run: node --test .claude/hooks/guard.test.mjs
+
+  contracts:
+    needs: changes
+    if: needs.changes.outputs.contracts == 'true' && needs.changes.outputs.has_js == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # oasdiff compares with origin/develop
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: apps/api/uv.lock
+      - run: pnpm install --frozen-lockfile
+      - name: Lint, breaking-change check, drift, generated clients
+        run: pnpm contracts:check
+        env:
+          CONTRACTS_BASE_REF: origin/develop
+
+  db:
+    needs: changes
+    if: needs.changes.outputs.db == 'true' && needs.changes.outputs.has_db == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+      - run: supabase start
+      - run: supabase db reset
+      - name: pgTAP tests
+        run: supabase test db
+      - name: Database lint
+        run: supabase db lint --level warning --fail-on error
+      - if: always()
+        run: supabase stop --no-backup
+
+  functions:
+    needs: changes
+    if: needs.changes.outputs.functions == 'true' && needs.changes.outputs.has_functions == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: v2.x
+      - run: deno fmt --check supabase/functions
+      - run: deno lint supabase/functions
+      - run: deno check supabase/functions/*/index.ts
+      - run: deno test --allow-env --allow-read supabase/functions
+
+  api:
+    needs: changes
+    if: needs.changes.outputs.api == 'true' && needs.changes.outputs.has_api == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: apps/api/uv.lock
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+      - name: Start the local Supabase stack with migrations
+        working-directory: .
+        run: supabase start && supabase db reset
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy veryheard
+      - run: uv run bandit -q -r veryheard -c pyproject.toml
+      - name: Audit dependencies
+        run: uv export --locked --format requirements-txt --no-hashes > /tmp/requirements.txt && uv run pip-audit -r /tmp/requirements.txt --strict
+      - name: Tests (authz matrix, contract conformance, AI fixtures)
+        run: uv run pytest -q
+        env:
+          DJANGO_SETTINGS_MODULE: veryheard.settings.test
+      - if: always()
+        working-directory: .
+        run: supabase stop --no-backup
+
+  web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true' && needs.changes.outputs.has_js == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      # Chrome: the one preinstalled on GitHub's Ubuntu runners (D-142).
+      # Safari: Playwright's WebKit, downloaded on this runner only, never on a developer's Mac (D-143).
+      - run: google-chrome --version
+      - run: pnpm exec playwright install --with-deps webkit
+      - run: pnpm e2e:smoke
+        env:
+          E2E_BROWSERS: chrome,webkit
+
+  mobile:
+    needs: changes
+    if: needs.changes.outputs.mobile == 'true' && needs.changes.outputs.has_mobile == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - run: dart format --output=none --set-exit-if-changed lib test
+      - run: flutter analyze
+      - run: flutter test
+
+  security:
+    needs: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Secret scanning
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }} # required for organisation-owned repositories
+      - name: Dependency review (new vulnerable or disallowed-licence dependencies)
+        if: github.event_name == 'pull_request'
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: moderate
+          allow-licenses: MIT, BSD-2-Clause, BSD-3-Clause, Apache-2.0, ISC, MPL-2.0, 0BSD, Unlicense, Python-2.0, PSF-2.0, CC0-1.0, BlueOak-1.0.0
+      - name: Known vulnerabilities in lockfiles
+        if: needs.changes.outputs.has_js == 'true' || needs.changes.outputs.has_api == 'true' || needs.changes.outputs.has_mobile == 'true'
+        uses: google/osv-scanner-action/osv-scanner-action@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
+        with:
+          scan-args: |-
+            --recursive
+            ./
+      - name: Workflow security (zizmor)
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          advanced-security: false
+
+  ci-ok:
+    if: always()
+    needs: [changes, docs, contracts, db, functions, api, web, mobile, security]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: All needed jobs passed or were skipped
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS" | jq -e 'to_entries | all(.value.result == "success" or .value.result == "skipped")'
+
+  deploy-staging:
+    needs: ci-ok
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: staging
+    secrets: inherit
+
+  deploy-production:
+    needs: ci-ok
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write # release tag
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: production
+    secrets: inherit

@@ -1,0 +1,235 @@
+conversations:
+  get:
+    operationId: listMyConversations
+    tags: [conversations]
+    summary: Customer chats list (C16 Chats).
+    x-milestone: M3
+    parameters:
+      - $ref: ../components/parameters.yaml#/Cursor
+      - $ref: ../components/parameters.yaml#/Limit
+      - name: archived
+        in: query
+        schema:
+          type: boolean
+          default: false
+    responses:
+      '200':
+        description: Page of conversations.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ConversationSummaryPage
+      '401':
+        $ref: ../components/errors.yaml#/Unauthorized
+  post:
+    operationId: startConversation
+    tags: [conversations]
+    summary: First contact with a company; records the D-008 sharing choice; returns the existing one if any.
+    x-milestone: M3
+    x-command: app.start_conversation
+    x-throttle: new_conversations
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/ConversationStart
+    responses:
+      '200':
+        description: Existing conversation.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/Conversation
+      '201':
+        description: New conversation.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/Conversation
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '409':
+        $ref: ../components/errors.yaml#/Conflict
+      '429':
+        $ref: ../components/errors.yaml#/TooManyRequests
+conversation:
+  get:
+    operationId: getConversation
+    tags: [conversations]
+    x-milestone: M3
+    parameters:
+      - $ref: ../components/parameters.yaml#/ConversationId
+    responses:
+      '200':
+        description: Conversation.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/Conversation
+      '404':
+        $ref: ../components/errors.yaml#/NotFound
+  patch:
+    operationId: setConversationPrefs
+    tags: [conversations]
+    summary: Mute or archive.
+    x-milestone: M3
+    x-command: app.set_conversation_prefs
+    parameters:
+      - $ref: ../components/parameters.yaml#/ConversationId
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/ConversationPrefs
+    responses:
+      '200':
+        description: Updated.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/Conversation
+      '404':
+        $ref: ../components/errors.yaml#/NotFound
+messages:
+  get:
+    operationId: listMessages
+    tags: [conversations, work-mode]
+    summary: Public messages by server sequence (L0 only for customers; staff use the workspace stream for notes).
+    security:
+      - bearerOrAnonymous: []
+    x-milestone: M3
+    parameters:
+      - $ref: ../components/parameters.yaml#/ConversationId
+      - name: after_seq
+        in: query
+        schema:
+          type: integer
+      - name: before_seq
+        in: query
+        schema:
+          type: integer
+      - $ref: ../components/parameters.yaml#/Limit
+    responses:
+      '200':
+        description: Messages ordered by `seq`.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/MessagePage
+      '404':
+        $ref: ../components/errors.yaml#/NotFound
+  post:
+    operationId: sendMessage
+    tags: [conversations]
+    summary: Send text and/or attachments; the same client_id returns the original message (D-020).
+    security:
+      - bearerOrAnonymous: []
+    x-milestone: M3
+    x-command: app.send_message
+    x-throttle: customer_messages
+    parameters:
+      - $ref: ../components/parameters.yaml#/ConversationId
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/MessageCreate
+    responses:
+      '200':
+        description: Replay of an earlier send.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/Message
+      '201':
+        description: Sent.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/Message
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '404':
+        $ref: ../components/errors.yaml#/NotFound
+      '422':
+        $ref: ../components/errors.yaml#/Unprocessable
+      '429':
+        $ref: ../components/errors.yaml#/TooManyRequests
+read:
+  put:
+    operationId: markRead
+    tags: [conversations, work-mode]
+    x-milestone: M3
+    x-command: app.mark_read
+    parameters:
+      - $ref: ../components/parameters.yaml#/ConversationId
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/ReadUpTo
+    responses:
+      '204':
+        description: Saved.
+      '404':
+        $ref: ../components/errors.yaml#/NotFound
+message:
+  patch:
+    operationId: editMessage
+    tags: [conversations, work-mode]
+    summary: Edit within the window (15 minutes DEFAULT).
+    x-milestone: M3
+    x-command: app.edit_message
+    parameters:
+      - $ref: ../components/parameters.yaml#/MessageId
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/MessageEdit
+    responses:
+      '200':
+        description: Edited.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/Message
+      '409':
+        $ref: ../components/errors.yaml#/Conflict
+  delete:
+    operationId: unsendMessage
+    tags: [conversations, work-mode]
+    summary: Unsend within the window; leaves a "Message removed" stub (D-136).
+    x-milestone: M3
+    x-command: app.unsend_message
+    parameters:
+      - $ref: ../components/parameters.yaml#/MessageId
+    responses:
+      '204':
+        description: Removed.
+      '409':
+        $ref: ../components/errors.yaml#/Conflict
+reaction:
+  put:
+    operationId: setReaction
+    tags: [conversations, work-mode]
+    x-milestone: M3
+    x-command: app.react_to_message
+    parameters:
+      - $ref: ../components/parameters.yaml#/MessageId
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/ReactionSet
+    responses:
+      '204':
+        description: Saved.
+      '422':
+        $ref: ../components/errors.yaml#/Unprocessable

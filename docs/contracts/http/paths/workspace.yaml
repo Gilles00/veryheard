@@ -1,0 +1,1768 @@
+inbox:
+  get:
+    operationId: listInbox
+    tags: [workspace, work-mode]
+    summary: Inbox folders (Mine, Unassigned, Mentions, All open, a queue, Closed).
+    x-milestone: M3
+    x-permission: conversations.view
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - name: folder
+        in: query
+        schema:
+          type: string
+          enum: [mine, unassigned, mentions, all_open, queue, closed]
+          default: mine
+      - name: queue_id
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - $ref: ../components/parameters.yaml#/Cursor
+      - $ref: ../components/parameters.yaml#/Limit
+    responses:
+      '200':
+        description: Inbox page.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/InboxPage
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+replies:
+  post:
+    operationId: agentReply
+    tags: [workspace, work-mode]
+    summary: Public reply through the conversation's channel (window and template rules per channel).
+    x-milestone: M3
+    x-permission: conversations.reply
+    x-command: app.agent_reply
+    x-throttle: staff_messages
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - $ref: ../components/parameters.yaml#/ConversationId
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/StaffReply
+    responses:
+      '201':
+        description: Sent or queued.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/Message
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '404':
+        $ref: ../components/errors.yaml#/NotFound
+      '409':
+        $ref: ../components/errors.yaml#/Conflict
+notes:
+  get:
+    operationId: listNotes
+    tags: [workspace, work-mode]
+    summary: Internal and restricted notes the member may see (L1/L2). Never available to customers.
+    x-milestone: M3
+    x-permission: conversations.view
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - $ref: ../components/parameters.yaml#/ConversationId
+      - $ref: ../components/parameters.yaml#/Cursor
+      - $ref: ../components/parameters.yaml#/Limit
+    responses:
+      '200':
+        description: Notes.
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                items:
+                  type: array
+                  items:
+                    $ref: ../components/schemas.yaml#/Note
+                next_cursor:
+                  type: [string, 'null']
+  post:
+    operationId: addInternalNote
+    tags: [workspace, work-mode]
+    x-milestone: M3
+    x-permission: conversations.note
+    x-command: app.add_internal_note
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - $ref: ../components/parameters.yaml#/ConversationId
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/NoteCreate
+    responses:
+      '201':
+        description: Note added.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/Note
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+conversation_assignment:
+  post:
+    operationId: changeConversationAssignment
+    tags: [workspace, work-mode]
+    summary: Claim, transfer, close or snooze a conversation.
+    x-milestone: M3
+    x-permission: conversations.assign
+    x-command: app.claim_conversation | app.transfer_conversation | app.close_conversation
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - $ref: ../components/parameters.yaml#/ConversationId
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/AssignmentChange
+    responses:
+      '204':
+        description: Done.
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '409':
+        $ref: ../components/errors.yaml#/Conflict
+org_cases:
+  get:
+    operationId: listOrgCases
+    tags: [workspace, work-mode]
+    x-milestone: M4
+    x-permission: cases.view
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - name: view
+        in: query
+        description: Saved view id or a built-in filter.
+        schema:
+          type: string
+      - $ref: ../components/parameters.yaml#/Cursor
+      - $ref: ../components/parameters.yaml#/Limit
+    responses:
+      '200':
+        description: Cases in scope.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/OrgCasePage
+  post:
+    operationId: createCase
+    tags: [workspace, work-mode]
+    x-milestone: M4
+    x-permission: cases.create
+    x-command: app.create_case
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/OrgCaseCreate
+    responses:
+      '201':
+        description: Created.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/OrgCase
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '422':
+        $ref: ../components/errors.yaml#/Unprocessable
+case_transitions:
+  post:
+    operationId: transitionCase
+    tags: [workspace, work-mode]
+    summary: Assign, change state, move stage, request info, set ETA, resolve, close, reopen (one command each).
+    x-milestone: M4
+    x-permission: depends on action (cases.assign, cases.update, cases.resolve, cases.close_unresolved)
+    x-command: app.assign_case | app.change_case_state | app.move_case_stage | app.request_customer_info | app.set_case_eta | app.resolve_case | app.close_case | app.reopen_case
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - $ref: ../components/parameters.yaml#/CaseId
+      - $ref: ../components/parameters.yaml#/IdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/CaseTransition
+    responses:
+      '200':
+        description: Updated case.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/OrgCase
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '409':
+        $ref: ../components/errors.yaml#/Conflict
+      '422':
+        $ref: ../components/errors.yaml#/Unprocessable
+case_updates:
+  post:
+    operationId: publishCaseUpdate
+    tags: [workspace, work-mode]
+    x-milestone: M4
+    x-permission: cases.update
+    x-command: app.publish_case_update
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - $ref: ../components/parameters.yaml#/CaseId
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/CaseUpdateCreate
+    responses:
+      '201':
+        description: Published.
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+my_tasks:
+  get:
+    operationId: listMyTasks
+    tags: [workspace, work-mode]
+    summary: A16 My tasks, grouped by the client (Overdue, Today, Later).
+    x-milestone: M4
+    x-permission: tasks.work
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - $ref: ../components/parameters.yaml#/Cursor
+      - $ref: ../components/parameters.yaml#/Limit
+    responses:
+      '200':
+        description: Tasks.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/TaskPage
+org_search:
+  get:
+    operationId: searchOrg
+    tags: [workspace]
+    summary: Keyword + semantic search over conversations, cases, contacts and notes in scope (D-133, D-122).
+    x-milestone: M3
+    x-permission: conversations.view
+    x-throttle: search
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - name: q
+        in: query
+        required: true
+        schema:
+          type: string
+          maxLength: 200
+      - $ref: ../components/parameters.yaml#/Limit
+    responses:
+      '200':
+        description: Results.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/OrgSearchResults
+members:
+  get:
+    operationId: listMembers
+    tags: [workspace]
+    summary: A09 Team & access, members tab.
+    x-milestone: M1
+    x-permission: team.manage
+    description: |
+      Reads `org_memberships` with profiles and two-step status for the organisation in the path (RLS: members with
+      `team.manage`). Removed members are left out unless `status=removed` is asked for. Another organisation's id,
+      or no `team.manage`, gives `404` / `403` without revealing members.
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum: [active, suspended, removed]
+      - $ref: ../components/parameters.yaml#/Cursor
+      - $ref: ../components/parameters.yaml#/Limit
+    responses:
+      '200':
+        description: Members.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/MemberPage
+      '401':
+        $ref: ../components/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '404':
+        $ref: ../components/errors.yaml#/NotFound
+member:
+  patch:
+    operationId: updateMember
+    tags: [workspace]
+    summary: Change a member's role, title or scopes (A09).
+    x-milestone: M1
+    x-permission: team.manage (aal2)
+    x-command: app.org_update_member
+    x-throttle: team_changes
+    description: |
+      The command loads the membership, takes `org_id` from it, checks `team.manage` and `aal2`. Giving or removing
+      the owner role needs the caller to be an owner (`403 FORBIDDEN` otherwise). Demoting the last active owner →
+      `409 LAST_OWNER`. Changing your own role → `403 FORBIDDEN`. Scopes must point at rows of the same
+      organisation (`fields.scopes`: `UNKNOWN_SCOPE`); `fields.role_key`: `UNKNOWN_ROLE`, `ROLE_INACTIVE`. Writes
+      `org_audit_log` (before and after), `membership.changed`; a new owner or admin raises the D-167 alert.
+      The member's next request uses the new permissions.
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - $ref: ../components/parameters.yaml#/MembershipId
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/MemberUpdate
+    responses:
+      '200':
+        description: Updated.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/Member
+      '401':
+        $ref: ../components/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '404':
+        $ref: ../components/errors.yaml#/NotFound
+      '409':
+        $ref: ../components/errors.yaml#/Conflict
+      '422':
+        $ref: ../components/errors.yaml#/Unprocessable
+  delete:
+    operationId: removeMember
+    tags: [workspace]
+    summary: Remove a member (A09). Their records stay; access ends at their next request.
+    x-milestone: M1
+    x-permission: team.manage (aal2)
+    x-command: app.org_remove_member
+    x-throttle: team_changes
+    description: |
+      Sets `status = removed` (no row is deleted; cases and messages keep their author). Refused on yourself (`403
+      FORBIDDEN`; leaving a workspace is not in M1), on an owner unless the caller is an owner, and on the last active
+      owner (`409 LAST_OWNER`). Ends the member's step-ups for this organisation's work; their next request to any
+      workspace endpoint of this organisation answers `404`. Writes `org_audit_log` and `membership.changed`.
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - $ref: ../components/parameters.yaml#/MembershipId
+    requestBody:
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/ReasonBody
+    responses:
+      '204':
+        description: Removed.
+      '401':
+        $ref: ../components/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '404':
+        $ref: ../components/errors.yaml#/NotFound
+      '409':
+        $ref: ../components/errors.yaml#/Conflict
+member_suspend:
+  post:
+    operationId: suspendMember
+    tags: [workspace]
+    summary: Suspend a member (A09); access stops at their next request.
+    x-milestone: M1
+    x-permission: team.manage (aal2)
+    x-command: app.org_suspend_member
+    x-throttle: team_changes
+    description: |
+      Same refusals as removal (yourself, an owner by a non-owner, the last active owner). Already suspended → `409
+      INVALID_STATE`. Writes `org_audit_log` and `membership.changed`.
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - $ref: ../components/parameters.yaml#/MembershipId
+    requestBody:
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/ReasonBody
+    responses:
+      '200':
+        description: Suspended.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/Member
+      '401':
+        $ref: ../components/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '404':
+        $ref: ../components/errors.yaml#/NotFound
+      '409':
+        $ref: ../components/errors.yaml#/Conflict
+member_reactivate:
+  post:
+    operationId: reactivateMember
+    tags: [workspace]
+    summary: Lift a suspension (A09).
+    x-milestone: M1
+    x-permission: team.manage (aal2)
+    x-command: app.org_reactivate_member
+    x-throttle: team_changes
+    description: Only a `suspended` membership (`409 INVALID_STATE` otherwise); an owner's only by an owner. Writes `org_audit_log` and `membership.changed`.
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - $ref: ../components/parameters.yaml#/MembershipId
+    responses:
+      '200':
+        description: Active again.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/Member
+      '401':
+        $ref: ../components/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '404':
+        $ref: ../components/errors.yaml#/NotFound
+      '409':
+        $ref: ../components/errors.yaml#/Conflict
+member_two_step_reset:
+  post:
+    operationId: resetMemberTwoStep
+    tags: [workspace]
+    summary: Reset a member's two-step sign-in (A09 member detail; D-165).
+    x-milestone: M1
+    x-permission: team.manage (aal2)
+    x-command: app.org_reset_member_two_step
+    x-throttle: team_changes
+    description: |
+      M1.9. Refused on yourself and, unless the caller is an owner, on an owner (`403 FORBIDDEN`). Removes the
+      member's passkeys and authenticator factors (Auth admin API before commit, D-181 DEFAULT), their backup codes
+      and step-ups; writes `security_events` (`two_step_reset`), `org_audit_log` with the reason, and a
+      `security.notice` (the member is emailed and must set up two-step at the next sign-in).
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - $ref: ../components/parameters.yaml#/MembershipId
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/ResetReason
+    responses:
+      '204':
+        description: Reset.
+      '401':
+        $ref: ../components/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '404':
+        $ref: ../components/errors.yaml#/NotFound
+      '503':
+        $ref: ../components/errors.yaml#/ServiceUnavailable
+invitations:
+  get:
+    operationId: listInvitations
+    tags: [workspace]
+    summary: A09 invitations (pending first, then expired, accepted and revoked from the last 90 days).
+    x-milestone: M1
+    x-permission: team.manage
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum: [pending, expired, accepted, revoked]
+      - $ref: ../components/parameters.yaml#/Cursor
+      - $ref: ../components/parameters.yaml#/Limit
+    responses:
+      '200':
+        description: Invitations. Never a token or its hash.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/InvitationPage
+      '401':
+        $ref: ../components/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '404':
+        $ref: ../components/errors.yaml#/NotFound
+  post:
+    operationId: inviteMember
+    tags: [workspace]
+    summary: Invite someone by email (A09; A58 opens from the email).
+    x-milestone: M1
+    x-permission: team.manage (aal2)
+    x-command: app.org_invite_member
+    x-throttle: invitations
+    description: |
+      The command checks `team.manage` and `aal2`, refuses an owner invitation from a non-owner (`403 FORBIDDEN`), an
+      email that already has an active or suspended membership here (`409 CONFLICT`) and a second pending
+      invitation for the same email (`409 CONFLICT`; use *Resend*). It stores the invitation with the SHA-256 of a
+      32-byte random token and `expires_at` = now + 7 days (DEFAULT), writes `org_audit_log` and
+      `membership.invited` (no email in the payload), and returns the raw token to Django only. Django sends the
+      email with the link `https://work.veryheard.com/invite#<token>` after commit (a URL fragment, so no server
+      or log ever receives it) and never logs or returns the token; a provider failure still answers `201` with `delivery: failed`. Organisation not `active` or
+      `onboarding` → `403 ORG_INACTIVE`. `fields`: `email` → `INVALID`; `role_key` → `UNKNOWN_ROLE`, `ROLE_INACTIVE`;
+      `scopes` → `UNKNOWN_SCOPE`. Sent through Brevo (D-183).
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - $ref: ../components/parameters.yaml#/IdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/InvitationCreate
+    responses:
+      '201':
+        description: Invitation created (and sent unless `delivery` is `failed`).
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/Invitation
+      '401':
+        $ref: ../components/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '404':
+        $ref: ../components/errors.yaml#/NotFound
+      '409':
+        $ref: ../components/errors.yaml#/Conflict
+      '422':
+        $ref: ../components/errors.yaml#/Unprocessable
+      '429':
+        $ref: ../components/errors.yaml#/TooManyRequests
+invitation:
+  delete:
+    operationId: revokeInvitation
+    tags: [workspace]
+    summary: Withdraw a pending invitation (A09); its link stops working at once.
+    x-milestone: M1
+    x-permission: team.manage (aal2)
+    x-command: app.org_revoke_invitation
+    description: Only `pending` (expired counts as pending) → `status = revoked`; otherwise `409 INVALID_STATE`. Writes `org_audit_log` and `membership.changed` (`invitation_revoked`).
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - $ref: ../components/parameters.yaml#/InvitationId
+    responses:
+      '204':
+        description: Revoked.
+      '401':
+        $ref: ../components/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '404':
+        $ref: ../components/errors.yaml#/NotFound
+      '409':
+        $ref: ../components/errors.yaml#/Conflict
+invitation_resend:
+  post:
+    operationId: resendInvitation
+    tags: [workspace]
+    summary: Send a pending or expired invitation again with a new link and a new 7-day expiry.
+    x-milestone: M1
+    x-permission: team.manage (aal2)
+    x-command: app.org_resend_invitation
+    x-throttle: invitations
+    description: |
+      Replaces `token_hash` (the old link stops working), sets `expires_at` = now + 7 days, `last_sent_at`, `send_count
+      + 1` (at most 5 sends per invitation DEFAULT, then `429`). Accepted or revoked → `409 INVALID_STATE`. Email and
+      `delivery` as for the create.
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - $ref: ../components/parameters.yaml#/InvitationId
+    responses:
+      '200':
+        description: Sent again.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/Invitation
+      '401':
+        $ref: ../components/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '404':
+        $ref: ../components/errors.yaml#/NotFound
+      '409':
+        $ref: ../components/errors.yaml#/Conflict
+      '429':
+        $ref: ../components/errors.yaml#/TooManyRequests
+security_policy:
+  get:
+    operationId: getSecurityPolicy
+    tags: [workspace]
+    summary: A15 Team & security, two-step policy and session length.
+    x-milestone: M1
+    x-permission: settings.manage
+    description: M1.4 (read, with the fixed minimum); editing comes with M1.9. Every organisation has a row from creation (DEFAULT values).
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+    responses:
+      '200':
+        description: Policy.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/SecurityPolicy
+      '401':
+        $ref: ../components/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '404':
+        $ref: ../components/errors.yaml#/NotFound
+  put:
+    operationId: updateSecurityPolicy
+    tags: [workspace]
+    summary: Change the two-step policy and session length (A15).
+    x-milestone: M1
+    x-permission: settings.manage (aal2)
+    x-command: app.org_update_security_policy
+    x-throttle: team_changes
+    description: |
+      M1.9. The fixed minimum cannot be lowered: owner, admin and finance always require two-step, `passkey` and
+      `totp` are always allowed (`fields.allowed_methods`: `METHOD_REQUIRED`; `fields.role_keys`: `UNKNOWN_ROLE`).
+      Writes `org_audit_log` (before and after). Members who now need two-step get `must_set_up_method` at their next
+      `GET /v1/me`. Email codes switched off end no existing session.
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/SecurityPolicyUpdate
+    responses:
+      '200':
+        description: Saved.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/SecurityPolicy
+      '401':
+        $ref: ../components/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '404':
+        $ref: ../components/errors.yaml#/NotFound
+      '422':
+        $ref: ../components/errors.yaml#/Unprocessable
+security_policy_preview:
+  post:
+    operationId: previewSecurityPolicy
+    tags: [workspace]
+    summary: How many members a proposed policy would ask to set up two-step ("4 members will be asked…").
+    x-milestone: M1
+    x-permission: settings.manage
+    x-command: app.org_preview_security_policy
+    description: M1.9. Read only; changes nothing.
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/SecurityPolicyUpdate
+    responses:
+      '200':
+        description: Count.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/SecurityPolicyPreview
+      '401':
+        $ref: ../components/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '404':
+        $ref: ../components/errors.yaml#/NotFound
+      '422':
+        $ref: ../components/errors.yaml#/Unprocessable
+setup_proposals:
+  post:
+    operationId: proposeSetupChanges
+    tags: [workspace, ai]
+    summary: Ask Veryheard AI for a configuration proposal (D-106); nothing is saved.
+    x-milestone: M10
+    x-permission: setup.ai
+    x-throttle: ai_messages
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/SetupProposalRequest
+    responses:
+      '201':
+        description: Proposal.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/SetupProposal
+      '503':
+        $ref: ../components/errors.yaml#/ServiceUnavailable
+apply_proposal:
+  post:
+    operationId: applySetupProposal
+    tags: [workspace, ai]
+    summary: Apply chosen items through the normal commands in one transaction; audited "with Veryheard AI".
+    x-milestone: M10
+    x-command: app.apply_setup_proposal
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - $ref: ../components/parameters.yaml#/ProposalId
+      - $ref: ../components/parameters.yaml#/IdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/ApplyProposal
+    responses:
+      '200':
+        description: Result.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/SetupProposal
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '409':
+        $ref: ../components/errors.yaml#/Conflict
+ai_policy:
+  get:
+    operationId: getAiPolicy
+    tags: [workspace, ai]
+    summary: Company AI policy, the ceiling for every AI agent (A44, D-157).
+    x-milestone: M11
+    x-permission: ai.manage
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+    responses:
+      '200':
+        description: Policy.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/AiPolicy
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+  put:
+    operationId: setAiPolicy
+    tags: [workspace, ai]
+    summary: Change the company AI policy; allowing answer_then_review needs aal2; audited.
+    x-milestone: M11
+    x-permission: ai.manage (aal2 to allow answer_then_review)
+    x-command: app.org_set_ai_policy
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - $ref: ../components/parameters.yaml#/IdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/AiPolicy
+    responses:
+      '200':
+        description: Saved policy.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/AiPolicy
+      '402':
+        $ref: ../components/errors.yaml#/PaymentRequired
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '422':
+        $ref: ../components/errors.yaml#/Unprocessable
+ai_providers:
+  get:
+    operationId: getAiProviders
+    tags: [workspace, ai]
+    summary: The company's own AI provider keys, when they are used, which task uses what, and the credit state (A59, D-179). Never returns a key.
+    x-milestone: M11
+    x-permission: ai.manage
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+    responses:
+      '200':
+        description: Providers and usage.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/AiProviderSettings
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+  post:
+    operationId: addAiProvider
+    tags: [workspace, ai]
+    summary: Add a key from the company's own provider account. Django checks it with a no-content request to the provider's fixed host, then stores it in Vault; the key is never returned (D-179).
+    x-milestone: M11
+    x-permission: ai.manage (aal2)
+    x-command: app.org_add_ai_provider
+    x-throttle: ai_provider_keys
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - $ref: ../components/parameters.yaml#/IdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/AiProviderCreate
+    responses:
+      '200':
+        description: Added. `status` is `connected`, `model_unavailable` or `unchecked` (provider not reachable; checked again within the hour).
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/OrgAiProvider
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '409':
+        $ref: ../components/errors.yaml#/Conflict
+      '422':
+        $ref: ../components/errors.yaml#/Unprocessable
+      '429':
+        $ref: ../components/errors.yaml#/TooManyRequests
+ai_provider:
+  patch:
+    operationId: updateAiProvider
+    tags: [workspace, ai]
+    summary: Rename a provider key, turn it on or off, or change its order (D-179).
+    x-milestone: M11
+    x-permission: ai.manage (aal2)
+    x-command: app.org_update_ai_provider
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - $ref: ../components/parameters.yaml#/AiProviderId
+      - $ref: ../components/parameters.yaml#/IdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/AiProviderUpdate
+    responses:
+      '200':
+        description: Updated.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/OrgAiProvider
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '404':
+        $ref: ../components/errors.yaml#/NotFound
+      '422':
+        $ref: ../components/errors.yaml#/Unprocessable
+  delete:
+    operationId: removeAiProvider
+    tags: [workspace, ai]
+    summary: Remove a provider key; its Vault secret is deleted at once and work moves on per the usage setting (D-179).
+    x-milestone: M11
+    x-permission: ai.manage (aal2)
+    x-command: app.org_remove_ai_provider
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - $ref: ../components/parameters.yaml#/AiProviderId
+    responses:
+      '204':
+        description: Removed.
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '404':
+        $ref: ../components/errors.yaml#/NotFound
+ai_provider_key:
+  put:
+    operationId: replaceAiProviderKey
+    tags: [workspace, ai]
+    summary: Replace the key with a new one; the same check runs and the old secret is deleted in the same step (D-179).
+    x-milestone: M11
+    x-permission: ai.manage (aal2)
+    x-command: app.org_replace_ai_provider_key
+    x-throttle: ai_provider_keys
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - $ref: ../components/parameters.yaml#/AiProviderId
+      - $ref: ../components/parameters.yaml#/IdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/AiProviderKeyReplace
+    responses:
+      '200':
+        description: Replaced.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/OrgAiProvider
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '404':
+        $ref: ../components/errors.yaml#/NotFound
+      '422':
+        $ref: ../components/errors.yaml#/Unprocessable
+      '429':
+        $ref: ../components/errors.yaml#/TooManyRequests
+ai_provider_check:
+  post:
+    operationId: checkAiProvider
+    tags: [workspace, ai]
+    summary: Check the key again now with a no-content request (D-179).
+    x-milestone: M11
+    x-permission: ai.manage
+    x-command: app.ai_provider_set_status (system, after the check)
+    x-throttle: ai_provider_keys
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - $ref: ../components/parameters.yaml#/AiProviderId
+    responses:
+      '200':
+        description: Checked; the current status.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/OrgAiProvider
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '404':
+        $ref: ../components/errors.yaml#/NotFound
+      '429':
+        $ref: ../components/errors.yaml#/TooManyRequests
+ai_provider_usage:
+  put:
+    operationId: setAiProviderUsage
+    tags: [workspace, ai]
+    summary: When the company's own providers are used (when credits run out, or always first), the fallback to credits and the optional monthly limit; audited (D-179).
+    x-milestone: M11
+    x-permission: ai.manage (aal2)
+    x-command: app.org_set_ai_provider_usage
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - $ref: ../components/parameters.yaml#/IdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/AiProviderUsage
+    responses:
+      '200':
+        description: Saved.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/AiProviderUsage
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '422':
+        $ref: ../components/errors.yaml#/Unprocessable
+ai_agents:
+  get:
+    operationId: listAiAgents
+    tags: [workspace, ai]
+    summary: AI agents roster (A46) with status, assignments and last-7-day counts (D-153).
+    x-milestone: M11
+    x-permission: ai.use
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - $ref: ../components/parameters.yaml#/Cursor
+      - $ref: ../components/parameters.yaml#/Limit
+    responses:
+      '200':
+        description: Page of AI agents.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/AiAgentPage
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+  post:
+    operationId: createAiAgent
+    tags: [workspace, ai]
+    summary: Create an AI agent from a role template; starts as draft version 1 (A47).
+    x-milestone: M11
+    x-permission: ai.manage
+    x-command: app.ai_agent_create
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - $ref: ../components/parameters.yaml#/IdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/AiAgentCreate
+    responses:
+      '200':
+        description: Created agent.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/AiAgent
+      '402':
+        $ref: ../components/errors.yaml#/PaymentRequired
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '422':
+        $ref: ../components/errors.yaml#/Unprocessable
+ai_agent:
+  get:
+    operationId: getAiAgent
+    tags: [workspace, ai]
+    summary: One AI agent with its live and draft versions (A48).
+    x-milestone: M11
+    x-permission: ai.use (job and tests need ai.manage)
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - $ref: ../components/parameters.yaml#/AgentId
+    responses:
+      '200':
+        description: Agent.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/AiAgent
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '404':
+        $ref: ../components/errors.yaml#/NotFound
+  put:
+    operationId: saveAiAgentDraft
+    tags: [workspace, ai]
+    summary: Save the draft version (job, knowledge, tools, review and autonomy); the live version keeps answering.
+    x-milestone: M11
+    x-permission: ai.manage
+    x-command: app.ai_agent_save_draft
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - $ref: ../components/parameters.yaml#/AgentId
+      - $ref: ../components/parameters.yaml#/IdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/AiAgentVersionInput
+    responses:
+      '200':
+        description: Draft saved.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/AiAgent
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '409':
+        $ref: ../components/errors.yaml#/Conflict
+      '422':
+        $ref: ../components/errors.yaml#/Unprocessable
+ai_agent_publish:
+  post:
+    operationId: publishAiAgent
+    tags: [workspace, ai]
+    summary: Publish the draft version; needs a passing test run (D-157), the plan limit (D-158) and aal2 when the version may send on its own or widens its collections; audited with the diff.
+    x-milestone: M11
+    x-permission: ai.manage (aal2, see summary)
+    x-command: app.ai_agent_publish
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - $ref: ../components/parameters.yaml#/AgentId
+      - $ref: ../components/parameters.yaml#/IdempotencyKey
+    responses:
+      '200':
+        description: Published.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/AiAgent
+      '402':
+        $ref: ../components/errors.yaml#/PaymentRequired
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '409':
+        $ref: ../components/errors.yaml#/Conflict
+      '422':
+        $ref: ../components/errors.yaml#/Unprocessable
+ai_agent_status:
+  post:
+    operationId: setAiAgentStatus
+    tags: [workspace, ai]
+    summary: Pause, resume or archive an agent; pausing sends the conversations it holds to people at once. Supervisors may pause agents in their queues.
+    x-milestone: M11
+    x-permission: ai.manage (supervisors in scope may pause)
+    x-command: app.ai_agent_set_status
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - $ref: ../components/parameters.yaml#/AgentId
+      - $ref: ../components/parameters.yaml#/IdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/AiAgentStatusChange
+    responses:
+      '200':
+        description: Status changed.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/AiAgent
+      '402':
+        $ref: ../components/errors.yaml#/PaymentRequired
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '409':
+        $ref: ../components/errors.yaml#/Conflict
+ai_agent_assignments:
+  put:
+    operationId: setAiAgentAssignments
+    tags: [workspace, ai]
+    summary: Where the agent works (entrance or queues, channels and hours, D-156); at most one customer-facing agent per queue and at the entrance.
+    x-milestone: M11
+    x-permission: ai.manage
+    x-command: app.ai_agent_assign
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - $ref: ../components/parameters.yaml#/AgentId
+      - $ref: ../components/parameters.yaml#/IdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/AiAgentAssignments
+    responses:
+      '200':
+        description: Saved.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/AiAgentAssignments
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '409':
+        $ref: ../components/errors.yaml#/Conflict
+      '422':
+        $ref: ../components/errors.yaml#/Unprocessable
+ai_agent_tests:
+  get:
+    operationId: listAiAgentTests
+    tags: [workspace, ai]
+    summary: The agent's tests, with Veryheard AI's suggested tests not yet kept.
+    x-milestone: M11
+    x-permission: ai.manage
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - $ref: ../components/parameters.yaml#/AgentId
+    responses:
+      '200':
+        description: Tests.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/AiAgentTestPage
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '404':
+        $ref: ../components/errors.yaml#/NotFound
+  post:
+    operationId: upsertAiAgentTest
+    tags: [workspace, ai]
+    summary: Add or change one test.
+    x-milestone: M11
+    x-permission: ai.manage
+    x-command: app.ai_agent_upsert_test
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - $ref: ../components/parameters.yaml#/AgentId
+      - $ref: ../components/parameters.yaml#/IdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/AiAgentTest
+    responses:
+      '200':
+        description: Saved.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/AiAgentTest
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '422':
+        $ref: ../components/errors.yaml#/Unprocessable
+ai_agent_test_runs:
+  post:
+    operationId: runAiAgentTests
+    tags: [workspace, ai]
+    summary: Run every test against the draft version; nothing is sent to anyone.
+    x-milestone: M11
+    x-permission: ai.manage
+    x-throttle: ai_messages
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - $ref: ../components/parameters.yaml#/AgentId
+    responses:
+      '200':
+        description: Results.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/AiAgentTestRun
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '503':
+        $ref: ../components/errors.yaml#/ServiceUnavailable
+ai_agent_try:
+  post:
+    operationId: tryAiAgent
+    tags: [workspace, ai]
+    summary: Ask the agent (draft or live version) a question as a customer would; returns the answer, sources with scores, tools, checks and decision; nothing is sent or stored as a message.
+    x-milestone: M11
+    x-permission: ai.manage
+    x-throttle: ai_messages
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - $ref: ../components/parameters.yaml#/AgentId
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/AiAgentTryRequest
+    responses:
+      '200':
+        description: What the agent would do.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/AiAgentTryResult
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '503':
+        $ref: ../components/errors.yaml#/ServiceUnavailable
+ai_replies:
+  get:
+    operationId: listAiReplies
+    tags: [workspace, work-mode, ai]
+    summary: AI review (A45) - AI answers waiting for review and drafts waiting for approval, oldest first; or one conversation's.
+    x-milestone: M11
+    x-permission: ai.use
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - name: status
+        in: query
+        schema:
+          type: string
+          enum: [needs_review, drafted, window_closing, all]
+          default: needs_review
+      - name: ai_agent_id
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - name: conversation_id
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - $ref: ../components/parameters.yaml#/Cursor
+      - $ref: ../components/parameters.yaml#/Limit
+    responses:
+      '200':
+        description: Page of AI replies within the member's scope.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/AiReplyPage
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+ai_reply_send:
+  post:
+    operationId: sendAiDraft
+    tags: [workspace, work-mode, ai]
+    summary: Send an AI draft as the agent, unchanged or edited (channel window and template rules as agentReply).
+    x-milestone: M11
+    x-permission: ai.use, conversations.reply
+    x-command: app.send_ai_draft
+    x-throttle: staff_messages
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - $ref: ../components/parameters.yaml#/AiReplyId
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/AiDraftSend
+    responses:
+      '200':
+        description: Sent; the reply now references the message.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/AiReply
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '409':
+        $ref: ../components/errors.yaml#/Conflict
+      '422':
+        $ref: ../components/errors.yaml#/Unprocessable
+ai_reply_discard:
+  post:
+    operationId: discardAiDraft
+    tags: [workspace, work-mode, ai]
+    summary: Discard an AI draft.
+    x-milestone: M11
+    x-permission: ai.use
+    x-command: app.discard_ai_draft
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - $ref: ../components/parameters.yaml#/AiReplyId
+    responses:
+      '200':
+        description: Discarded.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/AiReply
+      '409':
+        $ref: ../components/errors.yaml#/Conflict
+ai_reply_review:
+  post:
+    operationId: reviewAiReply
+    tags: [workspace, work-mode, ai]
+    summary: Approve, correct (sends a new public reply) or flag an AI answer that was already sent (D-147).
+    x-milestone: M11
+    x-permission: ai.use (conversations.reply to correct)
+    x-command: app.review_ai_reply
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - $ref: ../components/parameters.yaml#/AiReplyId
+      - $ref: ../components/parameters.yaml#/IdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/AiReview
+    responses:
+      '200':
+        description: Reviewed.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/AiReply
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '409':
+        $ref: ../components/errors.yaml#/Conflict
+conversation_ai_analysis:
+  get:
+    operationId: listConversationAiAnalysis
+    tags: [workspace, work-mode, ai]
+    summary: Staff-only analyses of a conversation's inbound messages (D-149), newest first.
+    x-milestone: M11
+    x-permission: conversations.view
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - $ref: ../components/parameters.yaml#/ConversationId
+      - $ref: ../components/parameters.yaml#/Limit
+    responses:
+      '200':
+        description: Analyses.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/AiMessageAnalysisList
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+kb_articles:
+  get:
+    operationId: listKbArticles
+    tags: [workspace, knowledge]
+    summary: Knowledge articles (A08) visible to the member by audience.
+    x-milestone: M11
+    x-permission: knowledge.view
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - name: audience
+        in: query
+        schema:
+          type: string
+          enum: [public, internal, bpo]
+      - name: status
+        in: query
+        schema:
+          type: string
+          enum: [draft, published, archived]
+      - $ref: ../components/parameters.yaml#/Cursor
+      - $ref: ../components/parameters.yaml#/Limit
+    responses:
+      '200':
+        description: Page of articles.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/KbArticlePage
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+  post:
+    operationId: createKbArticle
+    tags: [workspace, knowledge]
+    summary: Create an article draft.
+    x-milestone: M11
+    x-permission: knowledge.manage
+    x-command: app.kb_upsert_article
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/KbArticleUpsert
+    responses:
+      '201':
+        description: Draft created.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/KbArticle
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+kb_article:
+  put:
+    operationId: updateKbArticle
+    tags: [workspace, knowledge]
+    summary: Save a new draft version; setting ai_answer_mode to may_answer needs ai.manage at aal2.
+    x-milestone: M11
+    x-permission: knowledge.manage
+    x-command: app.kb_upsert_article
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - $ref: ../components/parameters.yaml#/ArticleId
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/KbArticleUpsert
+    responses:
+      '200':
+        description: Draft saved.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/KbArticle
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '409':
+        $ref: ../components/errors.yaml#/Conflict
+kb_article_publish:
+  post:
+    operationId: publishKbArticle
+    tags: [workspace, knowledge]
+    summary: Publish the current draft version; it is embedded and becomes usable by the company AI agent.
+    x-milestone: M11
+    x-permission: knowledge.manage
+    x-command: app.kb_publish_version
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - $ref: ../components/parameters.yaml#/ArticleId
+      - $ref: ../components/parameters.yaml#/IdempotencyKey
+    responses:
+      '200':
+        description: Published.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/KbArticle
+      '409':
+        $ref: ../components/errors.yaml#/Conflict
+kb_sources:
+  post:
+    operationId: addKbSource
+    tags: [workspace, knowledge]
+    summary: Import a page on the company's verified domain or an uploaded file into article drafts.
+    x-milestone: M11
+    x-permission: knowledge.manage
+    x-command: app.kb_add_source
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - $ref: ../components/parameters.yaml#/IdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/KbSourceCreate
+    responses:
+      '202':
+        description: Import queued.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/KbSource
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '422':
+        $ref: ../components/errors.yaml#/Unprocessable
+ai_reply_trace:
+  get:
+    operationId: getAiReplyTrace
+    tags: [workspace, work-mode, ai]
+    summary: Why did the AI say this? (A49) The steps of the turn (searches, sources and scores, tools, checks and decision); staff who can see the conversation.
+    x-milestone: M11
+    x-permission: ai.use
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - $ref: ../components/parameters.yaml#/AiReplyId
+    responses:
+      '200':
+        description: Trace.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/AiAgentTrace
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '404':
+        $ref: ../components/errors.yaml#/NotFound
+kb_collections:
+  get:
+    operationId: listKbCollections
+    tags: [workspace, knowledge]
+    summary: Knowledge collections with article counts and the AI agents that use them (D-154).
+    x-milestone: M11
+    x-permission: knowledge.view
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+    responses:
+      '200':
+        description: Collections.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/KbCollectionPage
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+  post:
+    operationId: upsertKbCollection
+    tags: [workspace, knowledge]
+    summary: Create or rename a collection; a public collection accepts public articles only.
+    x-milestone: M11
+    x-permission: knowledge.manage
+    x-command: app.kb_upsert_collection
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - $ref: ../components/parameters.yaml#/IdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/KbCollectionUpsert
+    responses:
+      '200':
+        description: Saved.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/KbCollection
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '409':
+        $ref: ../components/errors.yaml#/Conflict
+      '422':
+        $ref: ../components/errors.yaml#/Unprocessable
+ai_suggestions:
+  get:
+    operationId: listAiSuggestions
+    tags: [workspace, work-mode, ai]
+    summary: Case assistant and Knowledge curator suggestions for one target the member can see (D-160).
+    x-milestone: M11
+    x-permission: ai.use
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - name: target_kind
+        in: query
+        required: true
+        schema:
+          type: string
+          enum: [conversation, case, task, kb_article]
+      - name: target_id
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      '200':
+        description: Suggestions.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/AiSuggestionPage
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+ai_suggestion_decide:
+  post:
+    operationId: decideAiSuggestion
+    tags: [workspace, work-mode, ai]
+    summary: Apply or dismiss a suggestion; applying runs the normal command for the target with the suggested values.
+    x-milestone: M11
+    x-permission: ai.use and the target command permission
+    x-command: app.apply_ai_suggestion / app.dismiss_ai_suggestion
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - $ref: ../components/parameters.yaml#/SuggestionId
+      - $ref: ../components/parameters.yaml#/IdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/AiSuggestionDecision
+    responses:
+      '200':
+        description: Decided.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/AiSuggestion
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '409':
+        $ref: ../components/errors.yaml#/Conflict
+      '422':
+        $ref: ../components/errors.yaml#/Unprocessable
+qa_checklists:
+  get:
+    operationId: listQaChecklists
+    tags: [workspace, ai]
+    summary: QA checklists (A12 Quality, D-160).
+    x-milestone: M11
+    x-permission: analytics.view
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+    responses:
+      '200':
+        description: Checklists.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/QaChecklistPage
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+  post:
+    operationId: upsertQaChecklist
+    tags: [workspace, ai]
+    summary: Create or change a QA checklist.
+    x-milestone: M11
+    x-permission: analytics.view and ai.manage
+    x-command: app.org_upsert_qa_checklist
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - $ref: ../components/parameters.yaml#/IdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/QaChecklist
+    responses:
+      '200':
+        description: Saved.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/QaChecklist
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '422':
+        $ref: ../components/errors.yaml#/Unprocessable
+qa_reviews:
+  get:
+    operationId: listQaReviews
+    tags: [workspace, ai]
+    summary: QA reviewer results by queue, channel, case type or AI agent; never by staff member (D-160).
+    x-milestone: M11
+    x-permission: analytics.view
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - $ref: ../components/parameters.yaml#/Cursor
+      - $ref: ../components/parameters.yaml#/Limit
+    responses:
+      '200':
+        description: Reviews and summary.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/QaReviewPage
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+qa_review_decide:
+  post:
+    operationId: decideQaReview
+    tags: [workspace, ai]
+    summary: Confirm or dispute a QA finding before it is used in coaching.
+    x-milestone: M11
+    x-permission: analytics.view
+    x-command: app.confirm_qa_review
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - $ref: ../components/parameters.yaml#/QaReviewId
+      - $ref: ../components/parameters.yaml#/IdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/QaReviewDecision
+    responses:
+      '200':
+        description: Decided.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/QaReview
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '409':
+        $ref: ../components/errors.yaml#/Conflict

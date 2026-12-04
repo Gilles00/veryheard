@@ -1,0 +1,134 @@
+# Ways into a workspace (M1): a company signs up (D-170) or a person accepts an invitation (A58).
+# The takeover of a profile customers created (A25 matches, D-170) is added here with M9.5.
+organisations:
+  post:
+    operationId: signUpOrganisation
+    tags: [workspace]
+    summary: Create a company account for the signed-in owner (A24 → A54 → A00; D-170, D-174).
+    x-milestone: M1
+    x-command: app.org_sign_up
+    x-throttle: org_sign_up
+    x-turnstile: required
+    description: |
+      M1.10. The caller signed up or in at A23 (Google, Apple, or email with a password or code; never a passkey,
+      D-175) and is not anonymous. Order of checks: Turnstile → throttle (3 sign-ups a day per email hash, device id
+      and IP prefix, DEFAULT; the command adds 3 a day per user) → the command: active profile, verified email
+      (`auth.users.email_confirmed_at`, `403 EMAIL_NOT_VERIFIED`), name rules (`private.check_org_name`: reserved
+      words and lookalikes of verified companies), open market for the country (`app.market_settings.is_active`),
+      address country equals `country_code`, known industry, valid IANA time zone; then the M1 duplicate stop: an
+      `active` or `onboarding` organisation with the same normalised business phone, or the same website domain
+      when it is not a free-mail domain, refuses with `409 ALREADY_CLAIMED` (copy: "This business is already on
+      Veryheard. Ask its owner or an admin to invite you."; no organisation is named). M9.5 replaces this stop with
+      the full A25 matching and takeover.
+      **Database effects, one transaction**: `organisations` (kind `company`, `status = onboarding`, `claim_status
+      = claimed`, `origin = self_signup`, `display_name` and `legal_name` = business name, `country_code`,
+      `market_code`, `timezone`, `currency` = the market's first currency, `data_region = eu`, unique `slug` and
+      `case_prefix`, `created_by`); the role templates and their permissions (`private.seed_org_roles`); the
+      `org_security_policies` row with the DEFAULT values; the owner membership (role `owner`, `status = active`,
+      `seat_type = full`, `title` = `role_title`, `joined_at`); the first branch (name = business name, typed
+      address); `private.org_signup_answers` (phone, website, industry, address as entered); `org_audit_log`
+      (`org.signed_up`); events `org.created` and `membership.changed` (`joined`, role `owner`). The D-167 new-owner
+      alert fires. Starter case types, workflow and SLA come with M4 and M5; the 7-day trial with M12 (both from
+      `organisations.created_at`).
+    parameters:
+      - $ref: ../components/parameters.yaml#/IdempotencyKey
+      - $ref: ../components/parameters.yaml#/TurnstileToken
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/OrgSignUp
+    responses:
+      '201':
+        description: Created; the caller is its owner.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/OrgSignUpResult
+      '401':
+        $ref: ../components/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '409':
+        $ref: ../components/errors.yaml#/Conflict
+      '422':
+        $ref: ../components/errors.yaml#/Unprocessable
+      '429':
+        $ref: ../components/errors.yaml#/TooManyRequests
+invitation_preview:
+  post:
+    operationId: previewInvitation
+    tags: [public]
+    summary: What A58 shows before sign-in ("Grace Kim invited you to Fernway Market as Agent").
+    security: []
+    x-milestone: M1
+    x-command: app.preview_invitation
+    x-throttle: public_ip
+    description: |
+      M1.5. The token goes in the body, never in a URL the API logs. Unknown token → `404 NOT_FOUND`. Expired,
+      accepted and revoked invitations answer `200` with that `status` so A58 can show the right state. Returns no
+      full email, no member list and nothing about customers. Runs as `anon` through a `security definer` function
+      that looks the invitation up by `sha256(token)`.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/TokenBody
+    responses:
+      '200':
+        description: Preview.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/InvitationPreview
+      '404':
+        $ref: ../components/errors.yaml#/NotFound
+      '429':
+        $ref: ../components/errors.yaml#/TooManyRequests
+invitation_accept:
+  post:
+    operationId: acceptInvitation
+    tags: [workspace]
+    summary: Join the organisation with the invited email (A58).
+    x-milestone: M1
+    x-command: app.org_accept_invitation
+    x-throttle: invitation_accept
+    description: |
+      M1.5. Signed in, not anonymous (`401 AUTH_REQUIRED`). The command finds the invitation by `sha256(token)`
+      (`404` if unknown), refuses `revoked` (`409 INVALID_STATE`) and past `expires_at` (`410 LINK_EXPIRED`), needs a
+      verified email (`403 EMAIL_NOT_VERIFIED`) equal, case-insensitively, to the invited one (`403
+      EMAIL_MISMATCH`; a Hide My Email relay never matches, D-102), and an organisation that is `active` or
+      `onboarding` (`403 ORG_INACTIVE`). **Database effects, one transaction**: an `org_memberships` row (role,
+      title and scopes from the invitation, `status = active`, `seat_type = full`, `invited_by`, `joined_at`), or
+      the existing `removed` membership of the same person set back to `active` with the invited role; the
+      invitation `status = accepted`, `accepted_at`, `accepted_by`; `org_audit_log`; `membership.changed`
+      (`joined`). A new owner or admin raises the D-167 alert. Calling it again after success with the same token
+      returns `200` with the same membership (idempotent by token); an active membership created another way →
+      `409 CONFLICT`.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/TokenBody
+    responses:
+      '200':
+        description: Joined.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/InvitationAcceptResult
+      '401':
+        $ref: ../components/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '404':
+        $ref: ../components/errors.yaml#/NotFound
+      '409':
+        $ref: ../components/errors.yaml#/Conflict
+      '410':
+        $ref: ../components/errors.yaml#/Gone
+      '429':
+        $ref: ../components/errors.yaml#/TooManyRequests

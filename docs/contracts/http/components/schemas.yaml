@@ -1,0 +1,3227 @@
+# Shared schemas for /v1. Field rules: docs/contracts/data/ and docs/features/.
+Uuid:
+  type: string
+  format: uuid
+Timestamp:
+  type: string
+  format: date-time
+Money:
+  type: object
+  required: [amount_minor, currency]
+  properties:
+    amount_minor:
+      type: integer
+      description: Amount in the currency's minor unit (D-024).
+    currency:
+      type: string
+      pattern: '^[A-Z]{3}$'
+PermissionKey:
+  type: string
+  x-extensible-enum: true
+  enum:
+    - conversations.view
+    - conversations.reply
+    - conversations.note
+    - conversations.assign
+    - cases.view
+    - cases.create
+    - cases.own
+    - cases.assign
+    - cases.update
+    - cases.resolve
+    - cases.close_unresolved
+    - cases.merge
+    - notes.restricted
+    - tasks.work
+    - tasks.assign
+    - contacts.view
+    - contacts.manage
+    - contacts.export
+    - knowledge.view
+    - knowledge.manage
+    - analytics.view
+    - reports.export
+    - queues.manage
+    - routing.manage
+    - workflows.manage
+    - sla.manage
+    - profile.manage
+    - channels.manage
+    - team.manage
+    - roles.manage
+    - partners.manage
+    - billing.view
+    - billing.manage
+    - billing.portal
+    - privacy.manage
+    - settings.manage
+    - audit.view
+    - ai.use
+    - ai.manage
+    - setup.ai
+    - search.semantic
+Profile:
+  type: object
+  required: [id, display_name, language, status, is_anonymous]
+  properties:
+    id:
+      $ref: '#/Uuid'
+    display_name:
+      type: [string, 'null']
+      maxLength: 60
+    preferred_name:
+      type: [string, 'null']
+      maxLength: 40
+    email:
+      type: [string, 'null']
+      format: email
+    avatar_url:
+      type: [string, 'null']
+      format: uri
+    language:
+      type: string
+      examples: [en]
+    status:
+      type: string
+      x-extensible-enum: true
+      enum: [active, deactivated, pending_deletion]
+    is_anonymous:
+      type: boolean
+    age_confirmed:
+      type: boolean
+ProfileUpdate:
+  type: object
+  properties:
+    display_name:
+      type: string
+      minLength: 1
+      maxLength: 60
+    preferred_name:
+      type: string
+      maxLength: 40
+    language:
+      type: string
+    avatar_attachment_id:
+      $ref: '#/Uuid'
+    age_confirmed:
+      type: boolean
+      description: '"I''m 16 or older" (Q-029); can only be set to true.'
+Membership:
+  type: object
+  required: [org_id, org_slug, org_name, kind, role_key, permissions, status]
+  properties:
+    org_id:
+      $ref: '#/Uuid'
+    org_slug:
+      type: string
+    org_name:
+      type: string
+    kind:
+      type: string
+      enum: [company, bpo]
+    role_key:
+      type: string
+    permissions:
+      type: array
+      items:
+        $ref: '#/PermissionKey'
+    scopes:
+      type: array
+      items:
+        type: object
+        properties:
+          kind:
+            type: string
+            enum: [branch, team, queue]
+          id:
+            $ref: '#/Uuid'
+    status:
+      type: string
+      enum: [active, suspended]
+    requires_mfa:
+      type: boolean
+AppConfig:
+  type: object
+  properties:
+    min_app_version_android:
+      type: string
+    min_app_version_ios:
+      type: string
+    maintenance_message:
+      type: [string, 'null']
+    flags:
+      type: object
+      additionalProperties:
+        type: boolean
+Me:
+  type: object
+  required: [profile, memberships, platform_roles, app_config]
+  properties:
+    profile:
+      $ref: '#/Profile'
+    memberships:
+      type: array
+      items:
+        $ref: '#/Membership'
+    platform_roles:
+      type: array
+      items:
+        type: string
+    app_config:
+      $ref: '#/AppConfig'
+    two_step:
+      $ref: '#/TwoStepState'
+      description: Added in M1.4. Tells the client whether to show the two-step check (A53, C09), the forced setup (A54) or nothing.
+NeedsYouCard:
+  type: object
+  required: [kind, target, title]
+  properties:
+    kind:
+      type: string
+      x-extensible-enum: true
+      enum: [action_needed, update, nudge, continue_draft, company_joined]
+    target:
+      type: string
+      description: Deep link path.
+    title:
+      type: string
+    subtitle:
+      type: string
+    action:
+      type: string
+      x-extensible-enum: true
+      enum: [add_photo, reply, send_reminder, continue, view]
+    company:
+      $ref: '#/CompanyCard'
+    at:
+      $ref: '#/Timestamp'
+DeviceCreate:
+  type: object
+  required: [platform, token, app_version]
+  properties:
+    platform:
+      type: string
+      enum: [web, android, ios]
+    token:
+      type: string
+      description: FCM token or Web Push subscription JSON.
+    app_version:
+      type: string
+Device:
+  type: object
+  properties:
+    id:
+      $ref: '#/Uuid'
+    platform:
+      type: string
+    app_version:
+      type: string
+    last_seen_at:
+      $ref: '#/Timestamp'
+NotificationPreferences:
+  type: object
+  properties:
+    categories:
+      type: object
+      additionalProperties:
+        type: object
+        properties:
+          push:
+            type: boolean
+          email:
+            type: boolean
+    quiet_hours:
+      type: [object, 'null']
+      properties:
+        start:
+          type: string
+          pattern: '^\d{2}:\d{2}$'
+        end:
+          type: string
+          pattern: '^\d{2}:\d{2}$'
+        timezone:
+          type: string
+PrivacyRequest:
+  type: object
+  properties:
+    id:
+      $ref: '#/Uuid'
+    type:
+      type: string
+      enum: [export, delete]
+    status:
+      type: string
+      enum: [pending, in_progress, done, cancelled]
+    due_at:
+      $ref: '#/Timestamp'
+    result_url:
+      type: [string, 'null']
+      format: uri
+CompanyCard:
+  type: object
+  required: [org_id, name, claim_status]
+  properties:
+    org_id:
+      $ref: '#/Uuid'
+    handle:
+      type: [string, 'null']
+    name:
+      type: string
+    logo_url:
+      type: [string, 'null']
+      format: uri
+    initials:
+      type: string
+    industry:
+      type: [string, 'null']
+    area:
+      type: [string, 'null']
+    is_verified:
+      type: boolean
+    claim_status:
+      type: string
+      x-extensible-enum: true
+      enum: [claimed, unclaimed, claim_pending]
+    distance_m:
+      type: [integer, 'null']
+      description: Only when the request carried a location; never stored (D-095).
+CompanyPublic:
+  allOf:
+    - $ref: '#/CompanyCard'
+    - type: object
+      properties:
+        description:
+          type: [string, 'null']
+        verification_scope:
+          type: [string, 'null']
+          examples: ['Verified business · phone, website and premises checked']
+        accepts_conversations:
+          type: boolean
+        reply_time_label:
+          type: [string, 'null']
+          examples: ['Replies in about 1 h']
+        open_now:
+          type: [boolean, 'null']
+        help_topics:
+          type: array
+          items:
+            type: string
+        website:
+          type: [string, 'null']
+          format: uri
+        place_id:
+          type: [string, 'null']
+          description: Google place id for the map (D-119).
+SearchResults:
+  type: object
+  properties:
+    ask_ai_first:
+      type: boolean
+      description: True for sentences of four or more words or no strong match (D-082).
+    companies:
+      type: array
+      items:
+        $ref: '#/CompanyCard'
+    conversations:
+      type: array
+      items:
+        $ref: '#/ConversationSummary'
+    cases:
+      type: array
+      items:
+        $ref: '#/CaseSummary'
+ReportCreate:
+  type: object
+  required: [category, details]
+  properties:
+    category:
+      type: string
+      x-extensible-enum: true
+      enum: [fraud, impersonation, harassment, spam, unsafe, not_real_business, other]
+    details:
+      type: string
+      maxLength: 2000
+    org_id:
+      $ref: '#/Uuid'
+    message_id:
+      $ref: '#/Uuid'
+    attachment_ids:
+      type: array
+      maxItems: 5
+      items:
+        $ref: '#/Uuid'
+ReportResult:
+  type: object
+  properties:
+    reference_no:
+      type: string
+ConversationSummary:
+  type: object
+  required: [id, company, last_message_at, unread_count]
+  properties:
+    id:
+      $ref: '#/Uuid'
+    company:
+      $ref: '#/CompanyCard'
+    last_message_preview:
+      type: [string, 'null']
+    last_message_at:
+      $ref: '#/Timestamp'
+    unread_count:
+      type: integer
+    open_case_count:
+      type: integer
+    is_muted:
+      type: boolean
+    is_archived:
+      type: boolean
+ConversationSummaryPage:
+  type: object
+  required: [items, next_cursor]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/ConversationSummary'
+    next_cursor:
+      type: [string, 'null']
+ConversationStart:
+  type: object
+  required: [org_id, share_email, client_id]
+  properties:
+    org_id:
+      $ref: '#/Uuid'
+    share_email:
+      type: boolean
+      description: D-008 sharing choice, stored as a consent record.
+    source_tag:
+      type: [string, 'null']
+    client_id:
+      $ref: '#/Uuid'
+Conversation:
+  allOf:
+    - $ref: '#/ConversationSummary'
+    - type: object
+      properties:
+        channel:
+          type: string
+          x-extensible-enum: true
+          enum: [native, widget, whatsapp, email, api]
+        last_seq:
+          type: integer
+        customer_last_read_seq:
+          type: integer
+        unverified_warning:
+          type: boolean
+ConversationPrefs:
+  type: object
+  properties:
+    muted:
+      type: boolean
+    archived:
+      type: boolean
+Message:
+  type: object
+  required: [id, conversation_id, seq, kind, sender, created_at, delivery_state]
+  properties:
+    id:
+      $ref: '#/Uuid'
+    conversation_id:
+      $ref: '#/Uuid'
+    seq:
+      type: integer
+    client_id:
+      type: [string, 'null']
+      format: uuid
+    kind:
+      type: string
+      x-extensible-enum: true
+      enum: [text, attachment, case_update, case_milestone, info_request, resolution_prompt, system, ai_card]
+    sender:
+      type: string
+      x-extensible-enum: true
+      enum: [customer, staff, system, bot]
+    sender_display:
+      type: [string, 'null']
+      description: '"Grace · Support team", the team name, or the company name (company setting).'
+    body:
+      type: [string, 'null']
+      maxLength: 4000
+    payload:
+      type: [object, 'null']
+      description: Structured content for cards; clients render unknown `payload.type` as text.
+    attachments:
+      type: array
+      items:
+        $ref: '#/Attachment'
+    reply_to_id:
+      type: [string, 'null']
+      format: uuid
+    case_id:
+      type: [string, 'null']
+      format: uuid
+    reactions:
+      type: array
+      items:
+        type: object
+        properties:
+          emoji:
+            type: string
+          count:
+            type: integer
+          mine:
+            type: boolean
+    delivery_state:
+      type: string
+      x-extensible-enum: true
+      enum: [queued, sent, delivered, read, failed, unknown]
+    edited_at:
+      type: [string, 'null']
+      format: date-time
+    removed:
+      type: boolean
+    link_preview:
+      type: [object, 'null']
+      properties:
+        url:
+          type: string
+          format: uri
+        title:
+          type: string
+        site_name:
+          type: string
+        description:
+          type: string
+    created_at:
+      $ref: '#/Timestamp'
+MessagePage:
+  type: object
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/Message'
+    has_more:
+      type: boolean
+MessageCreate:
+  type: object
+  required: [client_id]
+  properties:
+    client_id:
+      $ref: '#/Uuid'
+    body:
+      type: string
+      minLength: 1
+      maxLength: 4000
+    attachment_ids:
+      type: array
+      maxItems: 10
+      items:
+        $ref: '#/Uuid'
+    reply_to_id:
+      $ref: '#/Uuid'
+    case_id:
+      $ref: '#/Uuid'
+MessageEdit:
+  type: object
+  required: [body]
+  properties:
+    body:
+      type: string
+      minLength: 1
+      maxLength: 4000
+ReactionSet:
+  type: object
+  properties:
+    emoji:
+      type: [string, 'null']
+      description: Null clears my reaction.
+ReadUpTo:
+  type: object
+  required: [up_to_seq]
+  properties:
+    up_to_seq:
+      type: integer
+UploadCreate:
+  type: object
+  required: [owner_kind, mime, size_bytes, file_name, client_id]
+  properties:
+    owner_kind:
+      type: string
+      enum: [message, note, case_info, evidence, avatar, intake_photo]
+    conversation_id:
+      $ref: '#/Uuid'
+    case_id:
+      $ref: '#/Uuid'
+    mime:
+      type: string
+      enum: [image/jpeg, image/png, image/webp, application/pdf, application/vnd.openxmlformats-officedocument.wordprocessingml.document, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet]
+    size_bytes:
+      type: integer
+      minimum: 1
+      maximum: 20971520
+    file_name:
+      type: string
+      maxLength: 200
+    client_id:
+      $ref: '#/Uuid'
+UploadTicket:
+  type: object
+  required: [attachment_id, upload_url, expires_at]
+  properties:
+    attachment_id:
+      $ref: '#/Uuid'
+    upload_url:
+      type: string
+      format: uri
+      description: Supabase Storage signed upload URL (5 minutes).
+    upload_token:
+      type: string
+    path:
+      type: string
+    expires_at:
+      $ref: '#/Timestamp'
+Attachment:
+  type: object
+  required: [id, mime, size_bytes, scan_status]
+  properties:
+    id:
+      $ref: '#/Uuid'
+    mime:
+      type: string
+    size_bytes:
+      type: integer
+    file_name:
+      type: string
+    width:
+      type: [integer, 'null']
+    height:
+      type: [integer, 'null']
+    scan_status:
+      type: string
+      x-extensible-enum: true
+      enum: [pending, not_scanned, clean, blocked]
+DownloadUrl:
+  type: object
+  required: [url, expires_at]
+  properties:
+    url:
+      type: string
+      format: uri
+    expires_at:
+      $ref: '#/Timestamp'
+CaseState:
+  type: string
+  x-extensible-enum: true
+  enum: [pending_company, new, triage, assigned, in_progress, waiting_customer, waiting_partner, resolved, closed, reopened]
+CaseSummary:
+  type: object
+  required: [id, case_no, title, company, state, customer_label]
+  properties:
+    id:
+      $ref: '#/Uuid'
+    case_no:
+      type: string
+      examples: [FWM-1042]
+    title:
+      type: string
+    company:
+      $ref: '#/CompanyCard'
+    state:
+      $ref: '#/CaseState'
+    customer_label:
+      type: string
+      description: Exact copy to show (D-104); never computed by clients.
+    milestone_label:
+      type: [string, 'null']
+    next_step:
+      type: [string, 'null']
+    ai_summary:
+      type: [string, 'null']
+      description: '"Summary by Veryheard AI" from the public timeline only (D-085).'
+    eta_at:
+      type: [string, 'null']
+      format: date-time
+    eta_basis:
+      type: [string, 'null']
+      enum: [sla_promise, agent, null]
+    eta_basis_label:
+      type: [string, 'null']
+    needs_action:
+      type: boolean
+    last_public_update_at:
+      type: [string, 'null']
+      format: date-time
+CaseSummaryPage:
+  type: object
+  required: [items, next_cursor]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/CaseSummary'
+    next_cursor:
+      type: [string, 'null']
+Case:
+  allOf:
+    - $ref: '#/CaseSummary'
+    - type: object
+      properties:
+        description:
+          type: string
+        conversation_id:
+          type: [string, 'null']
+          format: uuid
+        owner_display:
+          type: [string, 'null']
+        progress_step:
+          type: integer
+          minimum: 0
+          maximum: 5
+        open_info_request_id:
+          type: [string, 'null']
+          format: uuid
+        can_reopen_until:
+          type: [string, 'null']
+          format: date-time
+        can_rate:
+          type: boolean
+        can_send_reminder:
+          type: boolean
+        join_tracker:
+          type: [array, 'null']
+          description: Steps for `pending_company` cases.
+          items:
+            type: object
+            properties:
+              step:
+                type: string
+              done:
+                type: boolean
+              at:
+                type: [string, 'null']
+                format: date-time
+CaseCreate:
+  type: object
+  required: [conversation_id, title, description, client_id]
+  description: report_issue.
+  properties:
+    conversation_id:
+      $ref: '#/Uuid'
+    case_type_id:
+      $ref: '#/Uuid'
+    title:
+      type: string
+      maxLength: 120
+    description:
+      type: string
+      maxLength: 4000
+    message_ids:
+      type: array
+      items:
+        $ref: '#/Uuid'
+    attachment_ids:
+      type: array
+      items:
+        $ref: '#/Uuid'
+    client_id:
+      $ref: '#/Uuid'
+TimelineItem:
+  type: object
+  required: [id, kind, at]
+  properties:
+    id:
+      $ref: '#/Uuid'
+    kind:
+      type: string
+      x-extensible-enum: true
+      enum: [milestone, public_update, message, info_request, info_answer, resolution, reopened, eta_changed, reminder, notice]
+    label:
+      type: string
+    body:
+      type: [string, 'null']
+    actor_display:
+      type: [string, 'null']
+    at:
+      $ref: '#/Timestamp'
+TimelinePage:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/TimelineItem'
+    next_cursor:
+      type: [string, 'null']
+InfoAnswer:
+  type: object
+  required: [answer]
+  properties:
+    answer:
+      type: object
+    attachment_ids:
+      type: array
+      items:
+        $ref: '#/Uuid'
+ResolutionResponse:
+  type: object
+  required: [resolved]
+  properties:
+    resolved:
+      type: boolean
+    reason:
+      type: string
+      maxLength: 1000
+ReasonBody:
+  type: object
+  properties:
+    reason:
+      type: string
+      maxLength: 1000
+RatingCreate:
+  type: object
+  required: [rating]
+  properties:
+    rating:
+      type: integer
+      minimum: 1
+      maximum: 5
+    comment:
+      type: string
+      maxLength: 1000
+ClientIdBody:
+  type: object
+  required: [client_id]
+  properties:
+    client_id:
+      $ref: '#/Uuid'
+CompanionQuestion:
+  type: object
+  required: [question]
+  properties:
+    question:
+      type: string
+      maxLength: 500
+CompanionAnswer:
+  type: object
+  properties:
+    answer:
+      type: string
+    sources:
+      type: array
+      items:
+        type: string
+Notification:
+  type: object
+  required: [id, kind, title, target, created_at]
+  properties:
+    id:
+      $ref: '#/Uuid'
+    kind:
+      type: string
+      x-extensible-enum: true
+      enum: [message, case_update, nudge, work, account_security, company_joined]
+    title:
+      type: string
+    body:
+      type: [string, 'null']
+    target:
+      type: string
+    read_at:
+      type: [string, 'null']
+      format: date-time
+    created_at:
+      $ref: '#/Timestamp'
+NotificationPage:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/Notification'
+    next_cursor:
+      type: [string, 'null']
+IdsBody:
+  type: object
+  properties:
+    ids:
+      type: [array, 'null']
+      description: Null marks all as read.
+      items:
+        $ref: '#/Uuid'
+AiSession:
+  type: object
+  required: [id, conversation_id, created_at]
+  properties:
+    id:
+      $ref: '#/Uuid'
+    conversation_id:
+      $ref: '#/Uuid'
+    draft_id:
+      type: [string, 'null']
+      format: uuid
+    title:
+      type: [string, 'null']
+    created_at:
+      $ref: '#/Timestamp'
+AiSessionPage:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/AiSession'
+    next_cursor:
+      type: [string, 'null']
+AiSessionCreate:
+  type: object
+  required: [client_id]
+  properties:
+    client_id:
+      $ref: '#/Uuid'
+    company_handle:
+      type: [string, 'null']
+      description: '`/ai?company=<handle>` (D-078).'
+AiTurnCreate:
+  type: object
+  required: [client_id]
+  properties:
+    client_id:
+      $ref: '#/Uuid'
+    text:
+      type: string
+      maxLength: 4000
+    photo_attachment_id:
+      $ref: '#/Uuid'
+    input_mode:
+      type: string
+      enum: [typed, voice_transcript, quick_reply, photo]
+AiDraft:
+  type: object
+  required: [id, status]
+  properties:
+    id:
+      $ref: '#/Uuid'
+    status:
+      type: string
+      enum: [collecting, ready, submitted, abandoned]
+    intent:
+      type: [string, 'null']
+      enum: [report_problem, find_company, question, null]
+    company:
+      type: [object, 'null']
+      description: Proposed company with the source of every detail.
+    summary:
+      type: [object, 'null']
+      properties:
+        title:
+          type: string
+        what_happened:
+          type: string
+        occurred_on:
+          type: [string, 'null']
+          format: date
+        references:
+          type: array
+          items:
+            type: string
+        desired_outcome:
+          type: string
+    attachment_ids:
+      type: array
+      items:
+        $ref: '#/Uuid'
+    share_email:
+      type: boolean
+AiDraftPatch:
+  type: object
+  properties:
+    summary:
+      type: object
+    share_email:
+      type: boolean
+    attachment_ids:
+      type: array
+      items:
+        $ref: '#/Uuid'
+SubmitIntake:
+  type: object
+  required: [client_id, share_email]
+  properties:
+    client_id:
+      $ref: '#/Uuid'
+    share_email:
+      type: boolean
+SubmitIntakeResult:
+  type: object
+  required: [conversation_id, org_id, path]
+  properties:
+    conversation_id:
+      $ref: '#/Uuid'
+    case_id:
+      type: [string, 'null']
+      format: uuid
+    org_id:
+      $ref: '#/Uuid'
+    path:
+      type: string
+      enum: [handover, unclaimed]
+ClaimLinkSummary:
+  type: object
+  description: Safe summary only, no customer data (D-070).
+  properties:
+    company_name:
+      type: string
+    initials:
+      type: string
+    waiting_cases:
+      type: integer
+    case_types:
+      type: array
+      items:
+        type: string
+    first_case_at:
+      $ref: '#/Timestamp'
+    claim_methods:
+      type: array
+      items:
+        type: string
+        enum: [phone, work_email]
+    masked_phone:
+      type: [string, 'null']
+ClaimStart:
+  type: object
+  required: [token]
+  properties:
+    token:
+      type: string
+Claim:
+  type: object
+  properties:
+    id:
+      $ref: '#/Uuid'
+    state:
+      type: string
+      x-extensible-enum: true
+      enum: [started, code_sent, code_verified, claimed, frozen, reversed, withdrawn]
+    org_id:
+      $ref: '#/Uuid'
+ClaimCodeRequest:
+  type: object
+  required: [method]
+  properties:
+    method:
+      type: string
+      enum: [phone, work_email]
+    email:
+      type: string
+      format: email
+      description: Must be at the listing's website domain and not a free-mail domain (D-100).
+ClaimCodeVerify:
+  type: object
+  required: [code]
+  properties:
+    code:
+      type: string
+      pattern: '^\d{6}$'
+ClaimSubmit:
+  type: object
+  required: [role_title]
+  properties:
+    role_title:
+      type: string
+      maxLength: 60
+InboxItem:
+  type: object
+  properties:
+    conversation_id:
+      $ref: '#/Uuid'
+    contact_display:
+      type: string
+    channel:
+      type: string
+    preview:
+      type: [string, 'null']
+    unanswered_since:
+      type: [string, 'null']
+      format: date-time
+    assignee_membership_id:
+      type: [string, 'null']
+      format: uuid
+    queue_id:
+      $ref: '#/Uuid'
+    sla_badge:
+      type: [string, 'null']
+      enum: [on_track, at_risk, breached, paused, met, null]
+InboxPage:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/InboxItem'
+    next_cursor:
+      type: [string, 'null']
+StaffReply:
+  type: object
+  required: [client_id, body]
+  properties:
+    client_id:
+      $ref: '#/Uuid'
+    body:
+      type: string
+      maxLength: 4000
+    attachment_ids:
+      type: array
+      items:
+        $ref: '#/Uuid'
+    template_id:
+      type: [string, 'null']
+      format: uuid
+      description: WhatsApp template outside the customer-service window.
+    ai_draft_id:
+      type: [string, 'null']
+      format: uuid
+NoteCreate:
+  type: object
+  required: [client_id, body]
+  properties:
+    client_id:
+      $ref: '#/Uuid'
+    body:
+      type: string
+      maxLength: 8000
+    visibility:
+      type: string
+      enum: [internal, restricted]
+      default: internal
+    mentions:
+      type: array
+      items:
+        $ref: '#/Uuid'
+    restricted_to:
+      type: array
+      items:
+        $ref: '#/Uuid'
+Note:
+  type: object
+  properties:
+    id:
+      $ref: '#/Uuid'
+    body:
+      type: string
+    visibility:
+      type: string
+      enum: [internal, restricted]
+    author_display:
+      type: string
+    created_at:
+      $ref: '#/Timestamp'
+AssignmentChange:
+  type: object
+  required: [action]
+  properties:
+    action:
+      type: string
+      enum: [claim, transfer, close, snooze]
+    to_membership_id:
+      $ref: '#/Uuid'
+    to_queue_id:
+      $ref: '#/Uuid'
+    reason:
+      type: string
+    snooze_until:
+      $ref: '#/Timestamp'
+OrgCase:
+  allOf:
+    - $ref: '#/CaseSummary'
+    - type: object
+      properties:
+        severity:
+          type: integer
+          minimum: 1
+          maximum: 4
+        stage_id:
+          type: [string, 'null']
+          format: uuid
+        owner_membership_id:
+          type: [string, 'null']
+          format: uuid
+        queue_id:
+          $ref: '#/Uuid'
+        sla:
+          type: object
+          additionalProperties:
+            type: object
+            properties:
+              status:
+                type: string
+              due_at:
+                $ref: '#/Timestamp'
+OrgCasePage:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/OrgCase'
+    next_cursor:
+      type: [string, 'null']
+OrgCaseCreate:
+  type: object
+  required: [client_id, conversation_id, case_type_id, title]
+  properties:
+    client_id:
+      $ref: '#/Uuid'
+    conversation_id:
+      $ref: '#/Uuid'
+    case_type_id:
+      $ref: '#/Uuid'
+    title:
+      type: string
+    description:
+      type: string
+    message_ids:
+      type: array
+      items:
+        $ref: '#/Uuid'
+    severity:
+      type: integer
+      minimum: 1
+      maximum: 4
+CaseTransition:
+  type: object
+  required: [action]
+  properties:
+    action:
+      type: string
+      x-extensible-enum: true
+      enum: [assign, change_state, move_stage, request_info, set_eta, resolve, close, reopen]
+    to_membership_id:
+      $ref: '#/Uuid'
+    to_state:
+      $ref: '#/CaseState'
+    to_stage_id:
+      $ref: '#/Uuid'
+    eta_at:
+      $ref: '#/Timestamp'
+    reason:
+      type: string
+    resolution_code_id:
+      $ref: '#/Uuid'
+    root_cause_code_id:
+      $ref: '#/Uuid'
+    public_message:
+      type: string
+    close_reason:
+      type: string
+      enum: [duplicate, spam, withdrawn, merged, no_response]
+    info_fields:
+      type: array
+      items:
+        type: object
+CaseUpdateCreate:
+  type: object
+  required: [client_id, body]
+  properties:
+    client_id:
+      $ref: '#/Uuid'
+    body:
+      type: string
+      maxLength: 2000
+    milestone_key:
+      type: [string, 'null']
+Task:
+  type: object
+  properties:
+    id:
+      $ref: '#/Uuid'
+    case_id:
+      $ref: '#/Uuid'
+    case_no:
+      type: string
+    title:
+      type: string
+    instructions:
+      type: [string, 'null']
+    checklist:
+      type: array
+      items:
+        type: object
+        properties:
+          label:
+            type: string
+          done:
+            type: boolean
+    due_at:
+      type: [string, 'null']
+      format: date-time
+    status:
+      type: string
+      x-extensible-enum: true
+      enum: [open, done, cancelled, declined]
+TaskPage:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/Task'
+    next_cursor:
+      type: [string, 'null']
+OrgSearchResults:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        type: object
+        properties:
+          kind:
+            type: string
+            enum: [conversation, case, contact, note]
+          id:
+            $ref: '#/Uuid'
+          title:
+            type: string
+          snippet:
+            type: string
+          score:
+            type: number
+Member:
+  type: object
+  properties:
+    membership_id:
+      $ref: '#/Uuid'
+    display_name:
+      type: string
+    email:
+      type: string
+      format: email
+    role_key:
+      type: string
+    seat_type:
+      type: string
+      enum: [full, collaborator, bpo_pooled]
+    status:
+      type: string
+    mfa_enabled:
+      type: boolean
+    last_active_at:
+      type: [string, 'null']
+      format: date-time
+    title:
+      type: [string, 'null']
+      maxLength: 80
+    scopes:
+      type: array
+      items:
+        $ref: '#/MembershipScope'
+    joined_at:
+      type: [string, 'null']
+      format: date-time
+    two_step:
+      type: string
+      x-extensible-enum: true
+      enum: [on, off, required_not_set_up]
+      description: '`on` = at least one passkey or authenticator app; `required_not_set_up` = the role or the organisation policy requires two-step and the member has no method yet.'
+    two_step_methods:
+      type: array
+      items:
+        type: string
+        x-extensible-enum: true
+        enum: [passkey, totp, email_code]
+MemberPage:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/Member'
+    next_cursor:
+      type: [string, 'null']
+InvitationCreate:
+  type: object
+  required: [email, role_key]
+  properties:
+    email:
+      type: string
+      format: email
+      maxLength: 254
+    role_key:
+      type: string
+      description: An active role of the organisation. Only an owner may invite an owner.
+    title:
+      type: string
+      maxLength: 80
+    scopes:
+      type: array
+      maxItems: 50
+      items:
+        $ref: '#/MembershipScope'
+Invitation:
+  type: object
+  required: [id, email, role_key, status, expires_at]
+  properties:
+    id:
+      $ref: '#/Uuid'
+    email:
+      type: string
+    role_key:
+      type: string
+    title:
+      type: [string, 'null']
+    scopes:
+      type: array
+      items:
+        $ref: '#/MembershipScope'
+    status:
+      type: string
+      x-extensible-enum: true
+      enum: [pending, expired, accepted, revoked]
+      description: '`expired` is reported for a pending invitation past `expires_at`; it is not stored.'
+    invited_by_name:
+      type: [string, 'null']
+    created_at:
+      $ref: '#/Timestamp'
+    last_sent_at:
+      $ref: '#/Timestamp'
+    expires_at:
+      $ref: '#/Timestamp'
+    delivery:
+      type: string
+      x-extensible-enum: true
+      enum: [sent, failed]
+      description: Only on the create and resend responses. `failed` = the invitation exists but the email provider refused it; offer *Resend*.
+SetupProposalRequest:
+  type: object
+  required: [prompt, page]
+  properties:
+    prompt:
+      type: string
+      maxLength: 4000
+    page:
+      type: string
+    proposal_id:
+      type: [string, 'null']
+      format: uuid
+SetupProposal:
+  type: object
+  properties:
+    id:
+      $ref: '#/Uuid'
+    status:
+      type: string
+      enum: [proposed, applied, partly_applied, discarded, expired]
+    items:
+      type: array
+      items:
+        type: object
+        properties:
+          id:
+            type: string
+          kind:
+            type: string
+          target:
+            type: string
+          before:
+            type: [object, string, 'null']
+          after:
+            type: [object, string, 'null']
+          requires_mfa:
+            type: boolean
+    expires_at:
+      $ref: '#/Timestamp'
+ApplyProposal:
+  type: object
+  required: [item_ids]
+  properties:
+    item_ids:
+      type: array
+      items:
+        type: string
+AiPolicy:
+  type: object
+  description: Company AI policy, the ceiling for every AI agent (D-157). Replaces the single agent's settings.
+  required: [enabled, max_mode]
+  properties:
+    enabled:
+      type: boolean
+    max_mode:
+      type: string
+      enum: [approve_first, answer_then_review]
+      x-extensible-enum: true
+    confidence_floor:
+      type: number
+      minimum: 0.6
+      maximum: 0.95
+    always_person_topics:
+      type: array
+      items:
+        type: string
+    always_person_case_type_ids:
+      type: array
+      items:
+        $ref: '#/Uuid'
+    analysis_enabled:
+      type: boolean
+    alert_emails:
+      type: array
+      items:
+        type: string
+        format: email
+    alert_membership_ids:
+      type: array
+      items:
+        $ref: '#/Uuid'
+    review_target_minutes:
+      type: integer
+      minimum: 60
+      maximum: 1440
+    handoff_message_enabled:
+      type: boolean
+    auto_pause_pct:
+      type: integer
+      minimum: 5
+      maximum: 30
+    monthly_credit_cap_micro_usd:
+      type: [integer, 'null']
+    live_agent_limit:
+      type: integer
+      readOnly: true
+      description: From the plan (D-158).
+AiProviderName:
+  type: string
+  enum: [anthropic, openai, google, mistral]
+  x-extensible-enum: true
+  description: Providers a company can bring its own key for (D-179). Clients treat unknown values as "Other provider".
+AiProviderSettings:
+  type: object
+  description: Settings → AI providers (A59, D-179). Never contains a key.
+  required: [usage, providers, catalogue, coverage, credits]
+  properties:
+    usage:
+      $ref: '#/AiProviderUsage'
+    providers:
+      type: array
+      maxItems: 3
+      items:
+        $ref: '#/OrgAiProvider'
+    catalogue:
+      type: array
+      items:
+        $ref: '#/AiProviderOption'
+    coverage:
+      type: array
+      description: Which provider each task uses now, and what it would use once credits run out.
+      items:
+        $ref: '#/AiProviderCoverage'
+    credits:
+      $ref: '#/AiCreditState'
+AiProviderUsage:
+  type: object
+  required: [mode, fallback_to_credits]
+  properties:
+    mode:
+      type: string
+      enum: [when_credits_run_out, always_first]
+      x-extensible-enum: true
+    fallback_to_credits:
+      type: boolean
+      description: With always_first, use Veryheard AI credits while any are left if every company provider fails.
+    monthly_cap_micro_usd:
+      type: [integer, 'null']
+      minimum: 0
+      description: Optional limit on the estimated cost of calls on the company's own keys this month.
+    spent_this_month_micro_usd:
+      type: integer
+      readOnly: true
+      description: Estimated from Veryheard's price table; the provider's invoice is what the company pays.
+OrgAiProvider:
+  type: object
+  description: One of the company's own provider keys. The key itself is never returned; `key_hint` is its last four characters.
+  required: [id, provider, key_hint, status, is_enabled, position]
+  properties:
+    id:
+      $ref: '#/Uuid'
+    provider:
+      $ref: '#/AiProviderName'
+    label:
+      type: [string, 'null']
+      maxLength: 60
+    key_hint:
+      type: string
+      minLength: 4
+      maxLength: 4
+    status:
+      type: string
+      enum: [unchecked, connected, rejected, model_unavailable, out_of_quota]
+      x-extensible-enum: true
+    unavailable_capabilities:
+      type: array
+      description: Tasks whose model this key cannot use; they stay on Veryheard's routes.
+      items:
+        type: string
+    is_enabled:
+      type: boolean
+    position:
+      type: integer
+      minimum: 1
+      maximum: 3
+    last_checked_at:
+      oneOf:
+        - $ref: '#/Timestamp'
+        - type: 'null'
+    last_used_at:
+      oneOf:
+        - $ref: '#/Timestamp'
+        - type: 'null'
+    last_error_code:
+      type: [string, 'null']
+      description: Veryheard's error class (for example `key_rejected`, `out_of_quota`); never the provider's message.
+    created_at:
+      $ref: '#/Timestamp'
+AiProviderCreate:
+  type: object
+  required: [provider, api_key, terms_confirmed]
+  properties:
+    provider:
+      $ref: '#/AiProviderName'
+    api_key:
+      type: string
+      writeOnly: true
+      format: password
+      minLength: 20
+      maxLength: 512
+      description: Sent once over HTTPS, checked, stored in Vault, never returned or logged.
+    label:
+      type: [string, 'null']
+      maxLength: 60
+    terms_confirmed:
+      type: boolean
+      const: true
+      description: The company confirms it has its own agreement with the provider and is responsible for it.
+AiProviderKeyReplace:
+  type: object
+  required: [api_key]
+  properties:
+    api_key:
+      type: string
+      writeOnly: true
+      format: password
+      minLength: 20
+      maxLength: 512
+AiProviderUpdate:
+  type: object
+  minProperties: 1
+  properties:
+    label:
+      type: [string, 'null']
+      maxLength: 60
+    is_enabled:
+      type: boolean
+    position:
+      type: integer
+      minimum: 1
+      maximum: 3
+AiProviderOption:
+  type: object
+  required: [provider, name, availability]
+  properties:
+    provider:
+      $ref: '#/AiProviderName'
+    name:
+      type: string
+    availability:
+      type: string
+      enum: [available, coming_soon]
+      x-extensible-enum: true
+    keys_url:
+      type: string
+      format: uri
+      description: The provider's page where a company creates an API key.
+    usage_url:
+      type: string
+      format: uri
+      description: The provider's page where a company sees its own usage and spend limits.
+AiProviderCoverage:
+  type: object
+  required: [capability, now, when_credits_run_out]
+  properties:
+    capability:
+      type: string
+    now:
+      $ref: '#/AiProviderUse'
+    when_credits_run_out:
+      $ref: '#/AiProviderUse'
+AiProviderUse:
+  type: object
+  required: [uses]
+  properties:
+    uses:
+      type: string
+      enum: [veryheard, org_key, people_only, draft_only]
+      x-extensible-enum: true
+      description: draft_only = the answer check has no different provider, so AI answers wait for a person.
+    org_ai_provider_id:
+      oneOf:
+        - $ref: '#/Uuid'
+        - type: 'null'
+    model:
+      type: [string, 'null']
+AiCreditState:
+  type: object
+  required: [used_pct, exhausted, own_keys_in_use]
+  properties:
+    used_pct:
+      type: integer
+      minimum: 0
+    cap_micro_usd:
+      type: [integer, 'null']
+    resets_at:
+      $ref: '#/Timestamp'
+    exhausted:
+      type: boolean
+    own_keys_in_use:
+      type: boolean
+AiClaimSource:
+  type: object
+  properties:
+    source_kind:
+      type: string
+      enum: [kb_article_version, profile, settings, message, case_event, info_request]
+      x-extensible-enum: true
+    source_id:
+      type: string
+    title:
+      type: string
+    collection_id:
+      oneOf:
+        - $ref: '#/Uuid'
+        - type: 'null'
+    score:
+      type: [number, 'null']
+AiReply:
+  type: object
+  description: An AI draft or an AI answer sent for a company (D-147). Staff only.
+  properties:
+    id:
+      $ref: '#/Uuid'
+    conversation_id:
+      $ref: '#/Uuid'
+    ai_agent_id:
+      $ref: '#/Uuid'
+    agent_name:
+      type: string
+    agent_version:
+      type: integer
+    status:
+      type: string
+      enum: [drafted, sent, sent_by_agent, discarded, superseded, expired]
+      x-extensible-enum: true
+    body:
+      type: string
+    sources:
+      type: array
+      items:
+        $ref: '#/AiClaimSource'
+    confidence:
+      type: number
+    topic:
+      type: [string, 'null']
+    message_id:
+      oneOf:
+        - $ref: '#/Uuid'
+        - type: 'null'
+    review_outcome:
+      type: [string, 'null']
+      enum: [approved, corrected, flagged, null]
+    review_due_at:
+      oneOf:
+        - $ref: '#/Timestamp'
+        - type: 'null'
+    window_closes_at:
+      description: WhatsApp customer service window end, when relevant.
+      oneOf:
+        - $ref: '#/Timestamp'
+        - type: 'null'
+    created_at:
+      $ref: '#/Timestamp'
+AiReplyPage:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/AiReply'
+    next_cursor:
+      type: [string, 'null']
+AiDraftSend:
+  type: object
+  required: [client_id]
+  properties:
+    body:
+      type: string
+      description: Edited text; omit to send the draft unchanged.
+    client_id:
+      $ref: '#/Uuid'
+AiReview:
+  type: object
+  required: [outcome]
+  properties:
+    outcome:
+      type: string
+      enum: [approved, corrected, flagged]
+    reason:
+      type: string
+      description: Required for flagged (wrong, out_of_date, tone, should_have_handed_off, other).
+    correction:
+      type: object
+      description: Required for corrected; sent as a new public reply.
+      properties:
+        body:
+          type: string
+        client_id:
+          $ref: '#/Uuid'
+AiMessageAnalysis:
+  type: object
+  description: Staff-only analysis of an inbound message (D-149).
+  properties:
+    message_id:
+      $ref: '#/Uuid'
+    intent:
+      type: string
+    topic:
+      type: [string, 'null']
+    case_type_id:
+      oneOf:
+        - $ref: '#/Uuid'
+        - type: 'null'
+    urgency:
+      type: string
+      enum: [low, normal, high, urgent]
+      x-extensible-enum: true
+    sentiment:
+      type: string
+      enum: [calm, frustrated, angry]
+      x-extensible-enum: true
+    related_case_ids:
+      type: array
+      items:
+        $ref: '#/Uuid'
+    missing_details:
+      type: array
+      items:
+        type: string
+    needs_person:
+      type: boolean
+    needs_person_reason:
+      type: [string, 'null']
+    suggested_queue_id:
+      oneOf:
+        - $ref: '#/Uuid'
+        - type: 'null'
+AiMessageAnalysisList:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/AiMessageAnalysis'
+AiAgentTryRequest:
+  type: object
+  required: [question]
+  properties:
+    question:
+      type: string
+      maxLength: 2000
+    channel:
+      type: string
+      enum: [native, widget, whatsapp]
+    version:
+      type: string
+      enum: [draft, live]
+      default: draft
+AiAgentTryResult:
+  type: object
+  properties:
+    decision:
+      type: string
+      enum: [send, draft, ask, transfer, handoff]
+      x-extensible-enum: true
+    answer:
+      type: [string, 'null']
+    sources:
+      type: array
+      items:
+        $ref: '#/AiClaimSource'
+    confidence:
+      type: number
+    transfer_to_agent_id:
+      oneOf:
+        - $ref: '#/Uuid'
+        - type: 'null'
+    handoff_reason:
+      type: [string, 'null']
+    steps:
+      type: array
+      items:
+        $ref: '#/AiAgentStep'
+KbArticle:
+  type: object
+  properties:
+    id:
+      $ref: '#/Uuid'
+    title:
+      type: string
+    audience:
+      type: string
+      enum: [public, internal, bpo]
+    ai_answer_mode:
+      type: string
+      enum: [draft_only, may_answer]
+    status:
+      type: string
+      enum: [draft, published, archived]
+    case_type_ids:
+      type: array
+      items:
+        $ref: '#/Uuid'
+    collection_ids:
+      type: array
+      items:
+        $ref: '#/Uuid'
+    current_version:
+      type: [integer, 'null']
+    review_by:
+      type: [string, 'null']
+      format: date
+    body:
+      type: string
+    updated_at:
+      $ref: '#/Timestamp'
+KbArticlePage:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/KbArticle'
+    next_cursor:
+      type: [string, 'null']
+KbArticleUpsert:
+  type: object
+  required: [title, audience, body, client_id]
+  properties:
+    title:
+      type: string
+      maxLength: 200
+    audience:
+      type: string
+      enum: [public, internal, bpo]
+    ai_answer_mode:
+      type: string
+      enum: [draft_only, may_answer]
+      description: may_answer needs ai.manage at aal2 and audience public.
+    collection_ids:
+      type: array
+      minItems: 1
+      items:
+        $ref: '#/Uuid'
+      description: At least one; a public collection accepts public articles only (D-154).
+    case_type_ids:
+      type: array
+      items:
+        $ref: '#/Uuid'
+    review_by:
+      type: [string, 'null']
+      format: date
+    body:
+      type: string
+      maxLength: 50000
+    client_id:
+      $ref: '#/Uuid'
+KbSourceCreate:
+  type: object
+  required: [kind]
+  properties:
+    kind:
+      type: string
+      enum: [url, file]
+    url:
+      type: string
+      format: uri
+      description: Must be on a verified domain of the organisation.
+    upload_id:
+      $ref: '#/Uuid'
+    collection_id:
+      $ref: '#/Uuid'
+KbSource:
+  type: object
+  properties:
+    id:
+      $ref: '#/Uuid'
+    kind:
+      type: string
+      enum: [url, file]
+    status:
+      type: string
+      enum: [pending, extracted, failed]
+    draft_article_ids:
+      type: array
+      items:
+        $ref: '#/Uuid'
+    last_checked_at:
+      oneOf:
+        - $ref: '#/Timestamp'
+        - type: 'null'
+BillingSummary:
+  type: object
+  properties:
+    plan_key:
+      type: string
+    status:
+      type: string
+      x-extensible-enum: true
+      enum: [trialing, active, past_due, restricted, cancelled]
+    trial_ends_at:
+      type: [string, 'null']
+      format: date-time
+    current_period_end:
+      type: [string, 'null']
+      format: date-time
+    currency:
+      type: string
+    seats:
+      type: object
+      properties:
+        full_in_use:
+          type: integer
+        full_included:
+          type: integer
+        full_paid_extra:
+          type: integer
+        collaborators_in_use:
+          type: integer
+        collaborators_free:
+          type: integer
+    usage:
+      type: array
+      items:
+        type: object
+        properties:
+          meter:
+            type: string
+          used:
+            type: number
+          included:
+            type: number
+    projected_charge:
+      $ref: '#/Money'
+CheckoutRequest:
+  type: object
+  required: [plan_key, currency, interval]
+  properties:
+    plan_key:
+      type: string
+    currency:
+      type: string
+      pattern: '^[A-Z]{3}$'
+    interval:
+      type: string
+      enum: [month, year]
+RedirectUrl:
+  type: object
+  required: [url]
+  properties:
+    url:
+      type: string
+      format: uri
+WidgetConfig:
+  type: object
+  properties:
+    company:
+      $ref: '#/CompanyCard'
+    greeting:
+      type: string
+    open_now:
+      type: [boolean, 'null']
+    turnstile_site_key:
+      type: string
+WidgetSessionCreate:
+  type: object
+  required: [widget_key, client_id]
+  properties:
+    widget_key:
+      type: string
+    client_id:
+      $ref: '#/Uuid'
+    display_name:
+      type: string
+      maxLength: 60
+    email:
+      type: string
+      format: email
+WidgetSession:
+  type: object
+  properties:
+    conversation_id:
+      $ref: '#/Uuid'
+PlatformOrganisation:
+  type: object
+  properties:
+    id:
+      $ref: '#/Uuid'
+    display_name:
+      type: string
+    kind:
+      type: string
+    status:
+      type: string
+    claim_status:
+      type: string
+    plan_key:
+      type: [string, 'null']
+    market:
+      type: string
+    verification_status:
+      type: string
+PlatformOrganisationPage:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/PlatformOrganisation'
+    next_cursor:
+      type: [string, 'null']
+OrgCreate:
+  type: object
+  required: [display_name, country_code, owner_email]
+  properties:
+    display_name:
+      type: string
+    country_code:
+      type: string
+      pattern: '^[A-Z]{2}$'
+    timezone:
+      type: string
+    owner_email:
+      type: string
+      format: email
+    plan_key:
+      type: string
+SupportAccessRequest:
+  type: object
+  required: [org_id, object_kind, reason, duration_minutes]
+  properties:
+    org_id:
+      $ref: '#/Uuid'
+    object_kind:
+      type: string
+      enum: [org, case, conversation]
+    object_id:
+      $ref: '#/Uuid'
+    reason:
+      type: string
+    ticket_ref:
+      type: string
+    duration_minutes:
+      type: integer
+      maximum: 240
+SupportAccessGrant:
+  type: object
+  properties:
+    id:
+      $ref: '#/Uuid'
+    status:
+      type: string
+      enum: [pending, active, expired, revoked]
+    expires_at:
+      $ref: '#/Timestamp'
+FlagUpdate:
+  type: object
+  required: [default_on, reason]
+  properties:
+    default_on:
+      type: boolean
+    rules:
+      type: array
+      items:
+        type: object
+    reason:
+      type: string
+AiAgentJob:
+  type: object
+  description: The agent's job in plain words; 2,000 characters in all (D-153).
+  properties:
+    helps_with:
+      type: string
+    tone:
+      type: string
+      enum: [friendly, brief, formal]
+    tone_note:
+      type: string
+    never:
+      type: array
+      items:
+        type: string
+    handoff_when:
+      type: array
+      items:
+        type: string
+AiAgentVersionInput:
+  type: object
+  required: [client_id]
+  properties:
+    name:
+      type: string
+      maxLength: 60
+      description: Job words; first names are refused (D-153).
+    job:
+      $ref: '#/AiAgentJob'
+    collection_ids:
+      type: array
+      items:
+        $ref: '#/Uuid'
+      description: Customer-facing agents may use public collections only (D-154).
+    standard_sources:
+      type: array
+      items:
+        type: string
+        enum: [profile, hours, branches, contact_history, case_status]
+    tools:
+      type: array
+      items:
+        type: string
+        enum: [search_knowledge, get_contact_history, get_case_status, get_business_hours, find_branch, get_conversation, find_similar_cases, get_knowledge_gaps, get_qa_checklist]
+        x-extensible-enum: true
+    mode:
+      type: string
+      enum: [approve_first, answer_then_review]
+    mode_overrides:
+      type: array
+      items:
+        type: object
+        properties:
+          channel:
+            type: [string, 'null']
+          case_type_id:
+            oneOf:
+              - $ref: '#/Uuid'
+              - type: 'null'
+          mode:
+            type: string
+            enum: [approve_first, answer_then_review]
+    confidence_threshold:
+      type: number
+      minimum: 0.6
+      maximum: 0.95
+    extra_always_person_topics:
+      type: array
+      items:
+        type: string
+    reviewer_membership_ids:
+      type: array
+      items:
+        $ref: '#/Uuid'
+    handoff_queue_id:
+      oneOf:
+        - $ref: '#/Uuid'
+        - type: 'null'
+    can_pass_to:
+      type: array
+      items:
+        $ref: '#/Uuid'
+    monthly_credit_cap_micro_usd:
+      type: [integer, 'null']
+    client_id:
+      $ref: '#/Uuid'
+AiAgentVersion:
+  allOf:
+    - $ref: '#/AiAgentVersionInput'
+    - type: object
+      properties:
+        id:
+          $ref: '#/Uuid'
+        version:
+          type: integer
+        status:
+          type: string
+          enum: [draft, published, superseded]
+        published_at:
+          oneOf:
+            - $ref: '#/Timestamp'
+            - type: 'null'
+        last_test_run:
+          oneOf:
+            - $ref: '#/AiAgentTestRun'
+            - type: 'null'
+AiAgentCreate:
+  type: object
+  required: [role, name, client_id]
+  properties:
+    role:
+      type: string
+      enum: [front_desk, specialist, after_hours, copilot, case_assistant, knowledge_curator, qa_reviewer]
+      x-extensible-enum: true
+    name:
+      type: string
+      maxLength: 60
+    description:
+      type: string
+      maxLength: 2000
+      description: Optional plain-words description; Veryheard AI proposes the first draft from it (D-106 pattern).
+    client_id:
+      $ref: '#/Uuid'
+AiAgent:
+  type: object
+  properties:
+    id:
+      $ref: '#/Uuid'
+    name:
+      type: string
+    role:
+      type: string
+      enum: [front_desk, specialist, after_hours, copilot, case_assistant, knowledge_curator, qa_reviewer]
+      x-extensible-enum: true
+    audience:
+      type: string
+      enum: [customer, team]
+    status:
+      type: string
+      enum: [draft, live, paused, auto_paused, archived]
+      x-extensible-enum: true
+    paused_reason:
+      type: [string, 'null']
+    live_version:
+      oneOf:
+        - $ref: '#/AiAgentVersion'
+        - type: 'null'
+    draft_version:
+      oneOf:
+        - $ref: '#/AiAgentVersion'
+        - type: 'null'
+    assignments:
+      $ref: '#/AiAgentAssignments'
+    last_7_days:
+      type: object
+      properties:
+        conversations:
+          type: integer
+        sent_on_its_own:
+          type: integer
+        drafts_sent:
+          type: integer
+        handoffs:
+          type: integer
+        corrected_or_flagged_pct:
+          type: number
+        credits_micro_usd:
+          type: integer
+AiAgentPage:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/AiAgent'
+    live_count:
+      type: integer
+    live_limit:
+      type: integer
+    next_cursor:
+      type: [string, 'null']
+AiAgentAssignments:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        type: object
+        required: [target, channels, hours]
+        properties:
+          target:
+            type: string
+            enum: [entrance, queue]
+          queue_id:
+            oneOf:
+              - $ref: '#/Uuid'
+              - type: 'null'
+          channels:
+            type: array
+            items:
+              type: string
+              enum: [native, widget, whatsapp, email]
+          hours:
+            type: string
+            enum: [any, outside_business_hours, queue_offline]
+AiAgentStatusChange:
+  type: object
+  required: [status]
+  properties:
+    status:
+      type: string
+      enum: [live, paused, archived]
+    reason:
+      type: string
+      maxLength: 500
+AiAgentTest:
+  type: object
+  required: [question, expect]
+  properties:
+    id:
+      $ref: '#/Uuid'
+    question:
+      type: string
+      maxLength: 2000
+    channel:
+      type: string
+      enum: [native, widget, whatsapp]
+    expect:
+      type: string
+      enum: [answers, asks, passes_to, hands_off]
+    must_mention:
+      type: array
+      items:
+        type: string
+    must_not_mention:
+      type: array
+      items:
+        type: string
+    passes_to_agent_id:
+      oneOf:
+        - $ref: '#/Uuid'
+        - type: 'null'
+    suggested:
+      type: boolean
+      readOnly: true
+      description: Suggested by Veryheard AI and not kept yet.
+AiAgentTestPage:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/AiAgentTest'
+AiAgentTestRun:
+  type: object
+  properties:
+    id:
+      $ref: '#/Uuid'
+    agent_version:
+      type: integer
+    passed:
+      type: integer
+    failed:
+      type: integer
+    can_publish:
+      type: boolean
+    results:
+      type: array
+      items:
+        type: object
+        properties:
+          test_id:
+            $ref: '#/Uuid'
+          passed:
+            type: boolean
+          decision:
+            type: string
+          answer_excerpt:
+            type: [string, 'null']
+          reason:
+            type: [string, 'null']
+    finished_at:
+      $ref: '#/Timestamp'
+AiAgentStep:
+  type: object
+  properties:
+    step_no:
+      type: integer
+    kind:
+      type: string
+      enum: [search, tool, check, decision]
+    summary:
+      type: string
+      description: For a search, the query; for a tool, its name; for a check, its result and reason.
+    sources:
+      type: array
+      items:
+        $ref: '#/AiClaimSource'
+AiAgentTrace:
+  type: object
+  properties:
+    ai_agent_id:
+      $ref: '#/Uuid'
+    agent_name:
+      type: string
+    agent_version:
+      type: integer
+    analysis:
+      type: object
+      additionalProperties: true
+    steps:
+      type: array
+      items:
+        $ref: '#/AiAgentStep'
+    decision:
+      type: string
+    decision_reason:
+      type: string
+KbCollection:
+  type: object
+  properties:
+    id:
+      $ref: '#/Uuid'
+    name:
+      type: string
+    description:
+      type: string
+    audience:
+      type: string
+      enum: [public, internal]
+    article_count:
+      type: integer
+    used_by_agent_ids:
+      type: array
+      items:
+        $ref: '#/Uuid'
+KbCollectionPage:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/KbCollection'
+KbCollectionUpsert:
+  type: object
+  required: [name, audience, client_id]
+  properties:
+    id:
+      $ref: '#/Uuid'
+    name:
+      type: string
+      maxLength: 80
+    description:
+      type: string
+      maxLength: 500
+    audience:
+      type: string
+      enum: [public, internal]
+    client_id:
+      $ref: '#/Uuid'
+AiSuggestion:
+  type: object
+  description: A Case assistant or Knowledge curator suggestion (D-160). Staff only; applied only through the normal commands.
+  properties:
+    id:
+      $ref: '#/Uuid'
+    ai_agent_id:
+      $ref: '#/Uuid'
+    kind:
+      type: string
+      enum: [case_fields, duplicate, related_case, task_briefing, article_draft, article_stale]
+      x-extensible-enum: true
+    target_kind:
+      type: string
+      enum: [conversation, case, task, kb_article]
+    target_id:
+      $ref: '#/Uuid'
+    payload:
+      type: object
+      additionalProperties: true
+    sources:
+      type: array
+      items:
+        $ref: '#/AiClaimSource'
+    status:
+      type: string
+      enum: [proposed, applied, dismissed, expired]
+    created_at:
+      $ref: '#/Timestamp'
+AiSuggestionPage:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/AiSuggestion'
+    next_cursor:
+      type: [string, 'null']
+QaChecklist:
+  type: object
+  required: [name, criteria]
+  properties:
+    id:
+      $ref: '#/Uuid'
+    name:
+      type: string
+      maxLength: 120
+    criteria:
+      type: array
+      items:
+        type: object
+        required: [text]
+        properties:
+          id:
+            type: string
+          text:
+            type: string
+            maxLength: 300
+          weight:
+            type: number
+    queue_ids:
+      type: array
+      items:
+        $ref: '#/Uuid'
+    case_type_ids:
+      type: array
+      items:
+        $ref: '#/Uuid'
+    sample_pct:
+      type: integer
+      minimum: 1
+      maximum: 100
+    min_per_week:
+      type: integer
+    is_active:
+      type: boolean
+QaChecklistPage:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/QaChecklist'
+QaReview:
+  type: object
+  description: One conversation reviewed by the QA reviewer (D-160). Never names or ranks a staff member.
+  properties:
+    id:
+      $ref: '#/Uuid'
+    conversation_id:
+      $ref: '#/Uuid'
+    checklist_id:
+      $ref: '#/Uuid'
+    answered_by_ai:
+      type: boolean
+    scores:
+      type: array
+      items:
+        type: object
+        properties:
+          criterion_id:
+            type: string
+          score:
+            type: string
+            enum: [met, partly, not_met, not_applicable]
+          evidence_message_ids:
+            type: array
+            items:
+              $ref: '#/Uuid'
+    status:
+      type: string
+      enum: [proposed, confirmed, disputed]
+    created_at:
+      $ref: '#/Timestamp'
+QaReviewPage:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/QaReview'
+    summary:
+      type: object
+      description: Share meeting each criterion, grouped only by queue, channel, case type or AI agent.
+      additionalProperties: true
+    next_cursor:
+      type: [string, 'null']
+QaReviewDecision:
+  type: object
+  required: [status]
+  properties:
+    status:
+      type: string
+      enum: [confirmed, disputed]
+    note:
+      type: string
+      maxLength: 1000
+AiSuggestionDecision:
+  type: object
+  required: [decision]
+  properties:
+    decision:
+      type: string
+      enum: [apply, dismiss]
+    values:
+      type: object
+      additionalProperties: true
+      description: Edited values to apply instead of the suggested ones.
+# ---- M1: identity, sign-up, invitations, two-step sign-in, recovery (D-164–D-175) ----
+MembershipScope:
+  type: object
+  required: [kind, id]
+  properties:
+    kind:
+      type: string
+      x-extensible-enum: true
+      enum: [branch, team, queue]
+    id:
+      $ref: '#/Uuid'
+TwoStepState:
+  type: object
+  required: [required, enrolled, satisfied, must_set_up_method]
+  properties:
+    required:
+      type: boolean
+      description: A membership role, an organisation policy or a platform role requires two-step sign-in (D-164).
+    required_by:
+      type: array
+      items:
+        type: object
+        required: [reason]
+        properties:
+          org_id:
+            type: [string, 'null']
+            format: uuid
+          org_name:
+            type: [string, 'null']
+          reason:
+            type: string
+            x-extensible-enum: true
+            enum: [role, org_policy, platform]
+    enrolled:
+      type: boolean
+      description: The person has at least one passkey or authenticator app (the methods that count, D-164).
+    satisfied:
+      type: boolean
+      description: This session passes `private.aal2()` (Supabase `aal2`, or an email-code step-up where allowed).
+    must_set_up_method:
+      type: boolean
+      description: True when two-step is required and not enrolled, or after a backup code or email recovery; the client opens A54 / C74a–b and every other call that needs `aal2` answers `MFA_REQUIRED`.
+    method_last_used:
+      type: [string, 'null']
+      x-extensible-enum: true
+      enum: [passkey, totp, email_code, backup_code, null]
+SecurityFactor:
+  type: object
+  required: [id, kind, name, created_at]
+  properties:
+    id:
+      $ref: '#/Uuid'
+    kind:
+      type: string
+      x-extensible-enum: true
+      enum: [passkey, totp]
+    name:
+      type: string
+      maxLength: 60
+    created_at:
+      $ref: '#/Timestamp'
+    last_used_at:
+      type: [string, 'null']
+      format: date-time
+SecurityOverview:
+  type: object
+  required: [sign_in_methods, factors, backup_codes_left, email_codes, two_step]
+  description: A55 and C74 (D-166). Never contains a secret, a code or a hash.
+  properties:
+    sign_in_methods:
+      type: object
+      properties:
+        email:
+          type: [string, 'null']
+          format: email
+        password_set:
+          type: boolean
+        password_changed_at:
+          type: [string, 'null']
+          format: date-time
+        google:
+          type: boolean
+        apple:
+          type: boolean
+    factors:
+      type: array
+      items:
+        $ref: '#/SecurityFactor'
+    backup_codes_left:
+      type: integer
+      minimum: 0
+      maximum: 10
+    email_codes:
+      type: object
+      required: [allowed]
+      properties:
+        allowed:
+          type: boolean
+          description: True only for staff who signed in with a password, in an organisation that allows email codes, and whose roles do not require two-step (D-164).
+    two_step:
+      $ref: '#/TwoStepState'
+    recovery:
+      type: object
+      properties:
+        pending:
+          oneOf:
+            - $ref: '#/RecoveryRequest'
+            - type: 'null'
+        locked_until:
+          type: [string, 'null']
+          format: date-time
+BackupCodeSet:
+  type: object
+  required: [codes, created_at]
+  description: Shown once. The API keeps only argon2id hashes, so this response is never stored for idempotent replay.
+  properties:
+    codes:
+      type: array
+      minItems: 10
+      maxItems: 10
+      items:
+        type: string
+        pattern: '^[a-z0-9]{5}-[a-z0-9]{5}$'
+    created_at:
+      $ref: '#/Timestamp'
+CodeBody:
+  type: object
+  required: [code]
+  properties:
+    code:
+      type: string
+      minLength: 6
+      maxLength: 11
+      description: A 6-digit email code, or a backup code (`xxxxx-xxxxx`, case and hyphen ignored).
+StepUpResult:
+  type: object
+  required: [purpose, expires_at, must_set_up_method]
+  properties:
+    purpose:
+      type: string
+      x-extensible-enum: true
+      enum: [step_up, recovery_setup]
+      description: '`step_up` counts as `aal2` for this session. `recovery_setup` lets the session only add a new passkey or authenticator app (and see its backup codes); it never satisfies `aal2` (D-164).'
+    expires_at:
+      $ref: '#/Timestamp'
+    must_set_up_method:
+      type: boolean
+    backup_codes_left:
+      type: integer
+      minimum: 0
+EmailStepUpChallenge:
+  type: object
+  required: [challenge_id, sent_to, expires_at]
+  properties:
+    challenge_id:
+      $ref: '#/Uuid'
+    sent_to:
+      type: string
+      description: Masked email, for example `g•••@fernway.test`.
+    expires_at:
+      $ref: '#/Timestamp'
+EmailStepUpVerify:
+  type: object
+  required: [challenge_id, code]
+  properties:
+    challenge_id:
+      $ref: '#/Uuid'
+    code:
+      type: string
+      pattern: '^[0-9]{6}$'
+PasswordChange:
+  type: object
+  required: [password]
+  properties:
+    password:
+      type: string
+      writeOnly: true
+      minLength: 12
+      maxLength: 72
+      description: 'At least 12 characters (D-165 DEFAULT); at most 72 (the Auth hash limit). Refused reasons in `fields.password`: `PASSWORD_TOO_SHORT`, `PASSWORD_TOO_LONG`, `PASSWORD_LEAKED`.'
+AuthSession:
+  type: object
+  required: [id, current, created_at]
+  properties:
+    id:
+      $ref: '#/Uuid'
+    current:
+      type: boolean
+    device_label:
+      type: [string, 'null']
+      description: Browser or app and platform from the user agent, for example `Safari on iPhone`.
+    ip_prefix:
+      type: [string, 'null']
+      description: First three IPv4 octets or the IPv6 /48 only.
+    created_at:
+      $ref: '#/Timestamp'
+    last_active_at:
+      type: [string, 'null']
+      format: date-time
+AuthSessionList:
+  type: object
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/AuthSession'
+SecurityEvent:
+  type: object
+  required: [id, kind, at]
+  properties:
+    id:
+      $ref: '#/Uuid'
+    kind:
+      type: string
+      x-extensible-enum: true
+      enum: [sign_in, sign_in_failed, new_device, method_added, method_removed, backup_codes_generated,
+        backup_code_used, two_step_reset, password_changed, password_reset_requested, recovery_requested,
+        recovery_completed, recovery_cancelled, not_me_reported, sessions_revoked]
+    at:
+      $ref: '#/Timestamp'
+    device_label:
+      type: [string, 'null']
+    ip_prefix:
+      type: [string, 'null']
+    country:
+      type: [string, 'null']
+      pattern: '^[A-Z]{2}$'
+    current_session:
+      type: boolean
+SecurityEventPage:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/SecurityEvent'
+    next_cursor:
+      type: [string, 'null']
+RecoveryRequest:
+  type: object
+  required: [id, kind, status, requested_at]
+  properties:
+    id:
+      $ref: '#/Uuid'
+    kind:
+      type: string
+      x-extensible-enum: true
+      enum: [email, sole_owner_email]
+    status:
+      type: string
+      x-extensible-enum: true
+      enum: [code_sent, waiting, completed, cancelled]
+      description: '`waiting` = a sole owner''s 24-hour wait (D-173); any two-step sign-in or *Cancel* ends it.'
+    sent_to:
+      type: [string, 'null']
+      description: Masked email the code went to.
+    requested_at:
+      $ref: '#/Timestamp'
+    eligible_at:
+      type: [string, 'null']
+      format: date-time
+    completed_at:
+      type: [string, 'null']
+      format: date-time
+RecoveryVerify:
+  type: object
+  required: [recovery_request_id, code]
+  properties:
+    recovery_request_id:
+      $ref: '#/Uuid'
+    code:
+      type: string
+      pattern: '^[0-9]{6}$'
+NotMeReport:
+  type: object
+  properties:
+    recovery_request_id:
+      type: [string, 'null']
+      format: uuid
+    security_event_id:
+      type: [string, 'null']
+      format: uuid
+TokenBody:
+  type: object
+  required: [token]
+  properties:
+    token:
+      type: string
+      minLength: 32
+      maxLength: 128
+      description: The opaque token from an emailed link. Never logged; compared by its SHA-256 hash.
+SecurityPolicy:
+  type: object
+  required: [two_step_required_for, allowed_methods, passkeys_required_for_admins, session_idle_hours, fixed]
+  description: A15 *Team & security* (D-164, D-166).
+  properties:
+    two_step_required_for:
+      type: string
+      x-extensible-enum: true
+      enum: [required_roles, everyone, roles]
+    role_keys:
+      type: array
+      description: Extra roles that must use two-step when `two_step_required_for = roles`.
+      items:
+        type: string
+    allowed_methods:
+      type: array
+      items:
+        type: string
+        x-extensible-enum: true
+        enum: [passkey, totp, email_code]
+    passkeys_required_for_admins:
+      type: boolean
+    session_idle_hours:
+      type: integer
+      minimum: 1
+      maximum: 24
+    fixed:
+      type: object
+      description: The minimum no organisation can lower.
+      properties:
+        required_roles:
+          type: array
+          items:
+            type: string
+          examples: [[owner, admin, finance]]
+        always_allowed_methods:
+          type: array
+          items:
+            type: string
+          examples: [[passkey, totp]]
+    updated_at:
+      type: [string, 'null']
+      format: date-time
+SecurityPolicyUpdate:
+  type: object
+  required: [two_step_required_for, allowed_methods, passkeys_required_for_admins, session_idle_hours]
+  properties:
+    two_step_required_for:
+      type: string
+      enum: [required_roles, everyone, roles]
+    role_keys:
+      type: array
+      items:
+        type: string
+    allowed_methods:
+      type: array
+      minItems: 2
+      items:
+        type: string
+        enum: [passkey, totp, email_code]
+      description: 'Must contain `passkey` and `totp` (otherwise `fields.allowed_methods` = `METHOD_REQUIRED`).'
+    passkeys_required_for_admins:
+      type: boolean
+    session_idle_hours:
+      type: integer
+      minimum: 1
+      maximum: 24
+SecurityPolicyPreview:
+  type: object
+  required: [members_needing_setup]
+  properties:
+    members_needing_setup:
+      type: integer
+      minimum: 0
+      description: Active members who would have to set up two-step at their next sign-in.
+MemberUpdate:
+  type: object
+  minProperties: 1
+  properties:
+    role_key:
+      type: string
+      description: Giving or taking the owner role is an ownership change; only an owner may do it.
+    title:
+      type: [string, 'null']
+      maxLength: 80
+    scopes:
+      type: array
+      maxItems: 50
+      items:
+        $ref: '#/MembershipScope'
+InvitationPage:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/Invitation'
+    next_cursor:
+      type: [string, 'null']
+InvitationPreview:
+  type: object
+  required: [status, org_name, role_name, email_hint, expires_at]
+  description: A58 before sign-in. Holds no member list, no customer data and not the full email.
+  properties:
+    status:
+      type: string
+      x-extensible-enum: true
+      enum: [pending, expired, accepted, revoked]
+    org_name:
+      type: string
+    inviter_name:
+      type: [string, 'null']
+    role_name:
+      type: string
+    email_hint:
+      type: string
+      description: Masked invited email, for example `g•••@fernway.test`.
+    has_account:
+      type: boolean
+      description: Whether a Veryheard account with the invited email exists; A58 offers *Sign in with a passkey* only then (D-175).
+    two_step_required:
+      type: boolean
+    expires_at:
+      $ref: '#/Timestamp'
+InvitationAcceptResult:
+  type: object
+  required: [membership, two_step_setup_required]
+  properties:
+    membership:
+      $ref: '#/Membership'
+    two_step_setup_required:
+      type: boolean
+      description: The role requires two-step and the person has no method yet; the client opens A54 before the workspace.
+Address:
+  type: object
+  required: [line1, city, country_code]
+  properties:
+    line1:
+      type: string
+      maxLength: 200
+    line2:
+      type: [string, 'null']
+      maxLength: 200
+    city:
+      type: string
+      maxLength: 100
+    region:
+      type: [string, 'null']
+      maxLength: 100
+    postal_code:
+      type: [string, 'null']
+      maxLength: 20
+    country_code:
+      type: string
+      pattern: '^[A-Z]{2}$'
+    place_id:
+      type: [string, 'null']
+      description: Google `place_id` when chosen from autocomplete (M2.2); null when typed (D-119).
+Industry:
+  type: object
+  required: [key, name]
+  properties:
+    key:
+      type: string
+      pattern: '^[a-z0-9_]{2,40}$'
+    name:
+      type: string
+IndustryList:
+  type: object
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/Industry'
+OrgSignUp:
+  type: object
+  required: [business_name, country_code, address, business_phone, industry_key, role_title, timezone]
+  description: 'A24 (D-170, D-174). Reasons in `fields`: `business_name` → `NAME_RESERVED`, `NAME_IMITATES_VERIFIED`, `NAME_TOO_SHORT`; `country_code` → `MARKET_NOT_OPEN`; `address` → `ADDRESS_COUNTRY_MISMATCH`; `business_phone` → `PHONE_INVALID`; `industry_key` → `UNKNOWN_INDUSTRY`; `website` → `URL_INVALID`; `timezone` → `TIMEZONE_INVALID`.'
+  properties:
+    business_name:
+      type: string
+      minLength: 2
+      maxLength: 80
+    country_code:
+      type: string
+      pattern: '^[A-Z]{2}$'
+    address:
+      $ref: '#/Address'
+    business_phone:
+      type: string
+      pattern: '^\+[1-9][0-9]{6,14}$'
+      description: E.164 (D-026); shown on the profile only if the company chooses (D-174).
+    industry_key:
+      type: string
+    role_title:
+      type: string
+      minLength: 1
+      maxLength: 80
+      description: The person's role at the business; becomes the owner membership's title.
+    website:
+      type: [string, 'null']
+      format: uri
+      maxLength: 200
+    timezone:
+      type: string
+      description: IANA time zone, prefilled from the browser and the address (D-025).
+      examples: [America/Chicago]
+OrgSignUpResult:
+  type: object
+  required: [org_id, org_slug, org_name, status, membership, next_step]
+  properties:
+    org_id:
+      $ref: '#/Uuid'
+    org_slug:
+      type: string
+    org_name:
+      type: string
+    status:
+      type: string
+      x-extensible-enum: true
+      enum: [onboarding]
+    membership:
+      $ref: '#/Membership'
+    next_step:
+      type: string
+      x-extensible-enum: true
+      enum: [two_step_setup, setup]
+      description: '`two_step_setup` → A54, then A00; `setup` → A00 (the owner already has a passkey or authenticator app).'
+PlatformStaffAdd:
+  type: object
+  required: [email, roles]
+  properties:
+    email:
+      type: string
+      format: email
+    roles:
+      type: array
+      minItems: 1
+      items:
+        type: string
+        x-extensible-enum: true
+        enum: [platform_support, trust_reviewer, platform_finance, security_privacy, product_ops]
+      description: '`root` cannot be granted through the API in M1 (granting `root` needs a second root, M13).'
+PlatformStaff:
+  type: object
+  required: [user_id, roles, is_active]
+  properties:
+    user_id:
+      $ref: '#/Uuid'
+    display_name:
+      type: [string, 'null']
+    email:
+      type: [string, 'null']
+    roles:
+      type: array
+      items:
+        type: string
+    is_active:
+      type: boolean
+    two_step_enrolled:
+      type: boolean
+    added_at:
+      $ref: '#/Timestamp'
+ResetReason:
+  type: object
+  required: [reason]
+  properties:
+    reason:
+      type: string
+      minLength: 3
+      maxLength: 500
+      description: Kept in the organisation's audit log.

@@ -1,0 +1,16 @@
+{
+  // Markdown lint for the documentation (ci.yml → docs job).
+  "config": {
+    "default": true,
+    "MD013": false,          // long lines: tables and prose wrap differently
+    "MD024": { "siblings_only": true },
+    "MD029": false,          // ordered list numbering continues after code blocks
+    "MD033": false,          // placeholders like <company> read as inline HTML
+    "MD034": false,
+    "MD036": false,
+    "MD040": false,          // directory trees use plain fences
+    "MD041": true,
+    "MD060": false           // table column alignment style
+  },
+  "ignores": ["node_modules/**", "**/node_modules/**"]
+}

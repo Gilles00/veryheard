@@ -1,0 +1,57 @@
+version: 1
+status: pilot_contract
+schemas:
+  search_companies_input:
+    type: object
+    additionalProperties: false
+    required: [query]
+    properties:
+      query: {type: string, minLength: 1, maxLength: 200}
+      limit: {type: integer, minimum: 1, maximum: 10, default: 5}
+  search_knowledge_input:
+    type: object
+    additionalProperties: false
+    required: [query]
+    properties:
+      query: {type: string, minLength: 1, maxLength: 300}
+  company_agent_output:
+    type: object
+    additionalProperties: false
+    required: [answer, claims, confidence, topic, decision, missing_details]
+    properties:
+      answer: {type: string, maxLength: 4000}
+      claims:
+        type: array
+        maxItems: 20
+        items:
+          type: object
+          additionalProperties: false
+          required: [source_kind, source_id]
+          properties:
+            source_kind: {type: string, minLength: 1, maxLength: 40}
+            source_id: {type: string, minLength: 1, maxLength: 128}
+      confidence: {type: number, minimum: 0, maximum: 1}
+      topic: {type: string, maxLength: 80}
+      decision: {enum: [send, draft, ask, transfer, handoff]}
+      transfer_to: {type: string, format: uuid}
+      handoff_reason: {type: string, maxLength: 120}
+      missing_details:
+        type: array
+        maxItems: 8
+        items: {type: string, maxLength: 200}
+  answer_check_output:
+    type: object
+    additionalProperties: false
+    required: [supported, unsupported_sentence_indexes, invented_commitment, acceptable_tone]
+    properties:
+      supported: {type: boolean}
+      unsupported_sentence_indexes:
+        type: array
+        uniqueItems: true
+        items: {type: integer, minimum: 0}
+      invented_commitment: {type: boolean}
+      acceptable_tone: {type: boolean}
+runtime_rules:
+  - Actor, organisation, layer and collection IDs are resolved by Django, never accepted from model arguments.
+  - Django verifies every source against this turn and the current caller scope before a send.
+  - A transfer must have a valid allowed target; invalid or missing information degrades to draft or handoff.

@@ -1,0 +1,126 @@
+health:
+  get:
+    operationId: getHealth
+    tags: [public]
+    summary: Liveness and dependency check for uptime monitors.
+    security: []
+    x-milestone: M0
+    responses:
+      '200':
+        description: Healthy.
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                db:
+                  type: string
+                queues:
+                  type: string
+                jwks:
+                  type: string
+                version:
+                  type: string
+      '503':
+        $ref: ../components/errors.yaml#/ServiceUnavailable
+app_config:
+  get:
+    operationId: getAppConfig
+    tags: [public]
+    summary: Minimum app versions, maintenance message and public flags (works signed out).
+    security: []
+    x-milestone: M1
+    x-throttle: public_ip
+    responses:
+      '200':
+        description: Config.
+        headers:
+          ETag:
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/AppConfig
+      '429':
+        $ref: ../components/errors.yaml#/TooManyRequests
+public_company:
+  get:
+    operationId: getPublicCompany
+    tags: [public]
+    summary: Public company page data and share previews for `veryheard.com/c/<handle>` (signed out).
+    security: []
+    x-milestone: M2
+    x-command: app.get_business_by_handle
+    x-throttle: public_ip
+    parameters:
+      - $ref: ../components/parameters.yaml#/Handle
+    responses:
+      '200':
+        description: Public profile; unclaimed companies only when listed (D-078).
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/CompanyPublic
+      '404':
+        $ref: ../components/errors.yaml#/NotFound
+      '429':
+        $ref: ../components/errors.yaml#/TooManyRequests
+industries:
+  get:
+    operationId: listIndustries
+    tags: [public]
+    summary: Industries for A24 (seeded lookup, moved from M2.1 to M1.10 because company sign-up asks for it, D-174).
+    security: []
+    x-milestone: M1
+    x-throttle: public_ip
+    responses:
+      '200':
+        description: Industries in display order.
+        headers:
+          ETag:
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/IndustryList
+      '429':
+        $ref: ../components/errors.yaml#/TooManyRequests
+security_not_me:
+  post:
+    operationId: reportNotMeFromEmail
+    tags: [public]
+    summary: '"This wasn''t me" from a security notice email, for someone who may not be signed in (D-173).'
+    security: []
+    x-milestone: M1
+    x-command: app.report_not_me_by_token
+    x-throttle: public_ip
+    x-turnstile: required
+    description: |
+      M1.9. The token is the one in that notice email (`private.security_notice_tokens`, single use, 7 days).
+      Effects as `POST /v1/me/recovery/not-me` for the account the notice was about: cancel any open recovery, lock
+      recovery for 24 hours, sign out every session of that account (D-181 DEFAULT), `security_events`
+      (`not_me_reported`), `org_audit_log` for staff and a `security.notice` to the account. An owner or admin who got
+      a notice about a member can use their own link the same way. Unknown token → `404`; used or expired → `410`.
+    parameters:
+      - $ref: ../components/parameters.yaml#/TurnstileToken
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/TokenBody
+    responses:
+      '204':
+        description: Recorded; the account's sessions are signed out and recovery is locked for 24 hours.
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '404':
+        $ref: ../components/errors.yaml#/NotFound
+      '410':
+        $ref: ../components/errors.yaml#/Gone
+      '429':
+        $ref: ../components/errors.yaml#/TooManyRequests

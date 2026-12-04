@@ -1,0 +1,160 @@
+sessions:
+  get:
+    operationId: listAiSessions
+    tags: [ai]
+    summary: Past AI chats (history button on Home).
+    security:
+      - bearerOrAnonymous: []
+    x-milestone: M8
+    parameters:
+      - $ref: ../components/parameters.yaml#/Cursor
+      - $ref: ../components/parameters.yaml#/Limit
+    responses:
+      '200':
+        description: Sessions.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/AiSessionPage
+  post:
+    operationId: createAiSession
+    tags: [ai]
+    summary: Start a Veryheard AI session; anonymous users need a Turnstile token (D-087).
+    security:
+      - bearerOrAnonymous: []
+    x-milestone: M8
+    x-throttle: ai_sessions
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/AiSessionCreate
+    responses:
+      '201':
+        description: Session.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/AiSession
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '429':
+        $ref: ../components/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../components/errors.yaml#/ServiceUnavailable
+turns:
+  post:
+    operationId: postAiTurn
+    tags: [ai]
+    summary: Send a customer turn and stream the reply as Server-Sent Events.
+    description: |
+      Events: `status` {text}, `delta` {text}, `card` {message}, `done` {message_ids, draft},
+      `error` {code, kind: interrupted|unavailable}. If streaming is not available, the same events are sent on the
+      private Realtime topic `ai_session:<id>` and this call returns `done` as JSON.
+    security:
+      - bearerOrAnonymous: []
+    x-milestone: M8
+    x-throttle: ai_messages
+    parameters:
+      - $ref: ../components/parameters.yaml#/SessionId
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/AiTurnCreate
+    responses:
+      '200':
+        description: Event stream.
+        content:
+          text/event-stream:
+            schema:
+              type: string
+      '404':
+        $ref: ../components/errors.yaml#/NotFound
+      '429':
+        $ref: ../components/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../components/errors.yaml#/ServiceUnavailable
+draft:
+  get:
+    operationId: getAiDraft
+    tags: [ai]
+    security:
+      - bearerOrAnonymous: []
+    x-milestone: M8
+    parameters:
+      - $ref: ../components/parameters.yaml#/DraftId
+    responses:
+      '200':
+        description: Draft.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/AiDraft
+      '404':
+        $ref: ../components/errors.yaml#/NotFound
+  patch:
+    operationId: editAiDraft
+    tags: [ai]
+    summary: The customer's edits on the case draft (Edit).
+    security:
+      - bearerOrAnonymous: []
+    x-milestone: M8
+    parameters:
+      - $ref: ../components/parameters.yaml#/DraftId
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/AiDraftPatch
+    responses:
+      '200':
+        description: Updated draft.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/AiDraft
+      '409':
+        $ref: ../components/errors.yaml#/Conflict
+submit:
+  post:
+    operationId: submitIntake
+    tags: [ai]
+    summary: Send case — handover to a company on Veryheard or a pending_company case (D-069, D-072).
+    x-milestone: M8
+    x-command: app.submit_intake
+    x-throttle: intakes
+    parameters:
+      - $ref: ../components/parameters.yaml#/DraftId
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/SubmitIntake
+    responses:
+      '200':
+        description: Replay.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/SubmitIntakeResult
+      '201':
+        description: Submitted.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/SubmitIntakeResult
+      '401':
+        $ref: ../components/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '409':
+        $ref: ../components/errors.yaml#/Conflict
+      '422':
+        $ref: ../components/errors.yaml#/Unprocessable
+      '429':
+        $ref: ../components/errors.yaml#/TooManyRequests

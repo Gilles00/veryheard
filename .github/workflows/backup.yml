@@ -1,0 +1,71 @@
+# Nightly encrypted off-platform backup of production to Cloudflare R2 (docs/delivery/runbooks/backups-and-restore.md).
+# Skips with a notice until the `backup` environment secrets exist.
+name: backup
+
+on:
+  schedule:
+    - cron: '15 3 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+env:
+  SUPABASE_CLI_VERSION: '3.4.0'
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: backup
+    permissions:
+      contents: read
+    env:
+      PROD_DB_URL: ${{ secrets.PROD_DB_URL }}                 # direct connection string for a read-only backup role
+      AGE_RECIPIENT: ${{ secrets.BACKUP_AGE_RECIPIENT }}      # public key; the private key is kept offline
+      R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      R2_BUCKET: ${{ vars.R2_BUCKET }}
+      STORAGE_S3_ENDPOINT: ${{ secrets.SUPABASE_STORAGE_S3_ENDPOINT }}
+      STORAGE_S3_KEY_ID: ${{ secrets.SUPABASE_STORAGE_S3_KEY_ID }}
+      STORAGE_S3_SECRET: ${{ secrets.SUPABASE_STORAGE_S3_SECRET }}
+    steps:
+      - id: check
+        run: |
+          if [ -z "$PROD_DB_URL" ] || [ -z "$AGE_RECIPIENT" ] || [ -z "$AWS_ACCESS_KEY_ID" ]; then
+            echo "::notice::Backup secrets are not set; skipping."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.check.outputs.ready == 'true'
+        uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+      - if: steps.check.outputs.ready == 'true'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq age
+      - name: Dump the database (roles, schema, data)
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          mkdir -p out
+          supabase db dump --db-url "$PROD_DB_URL" --role-only -f out/roles.sql
+          supabase db dump --db-url "$PROD_DB_URL" -f out/schema.sql
+          supabase db dump --db-url "$PROD_DB_URL" --data-only --use-copy -f out/data.sql
+      - name: Copy storage objects
+        if: steps.check.outputs.ready == 'true' && env.STORAGE_S3_ENDPOINT != ''
+        run: |
+          for bucket in attachments verification-evidence public-assets; do
+            AWS_ACCESS_KEY_ID="$STORAGE_S3_KEY_ID" AWS_SECRET_ACCESS_KEY="$STORAGE_S3_SECRET" \
+              aws s3 sync "s3://$bucket" "out/storage/$bucket" --endpoint-url "$STORAGE_S3_ENDPOINT" --only-show-errors
+          done
+      - name: Encrypt and upload to R2
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          stamp="$(date -u +%Y-%m-%dT%H%MZ)"
+          tar -C out -cf - . | gzip -9 | age -r "$AGE_RECIPIENT" > "backup-$stamp.tar.gz.age"
+          aws s3 cp "backup-$stamp.tar.gz.age" "s3://$R2_BUCKET/daily/backup-$stamp.tar.gz.age" --endpoint-url "$R2_ENDPOINT" --only-show-errors
+          rm -rf out "backup-$stamp.tar.gz.age"

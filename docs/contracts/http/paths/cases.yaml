@@ -1,0 +1,248 @@
+cases:
+  get:
+    operationId: listMyCases
+    tags: [cases]
+    summary: Customer cases list (C16 Cases; Open, Action needed, Resolved, Closed).
+    x-milestone: M4
+    parameters:
+      - name: filter
+        in: query
+        schema:
+          type: string
+          enum: [open, action_needed, resolved, closed]
+      - $ref: ../components/parameters.yaml#/Cursor
+      - $ref: ../components/parameters.yaml#/Limit
+    responses:
+      '200':
+        description: Page of cases.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/CaseSummaryPage
+  post:
+    operationId: reportIssue
+    tags: [cases]
+    summary: Customer creates a case from a company chat (report_issue).
+    x-milestone: M4
+    x-command: app.report_issue
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/CaseCreate
+    responses:
+      '200':
+        description: Replay.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/Case
+      '201':
+        description: Created.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/Case
+      '404':
+        $ref: ../components/errors.yaml#/NotFound
+      '422':
+        $ref: ../components/errors.yaml#/Unprocessable
+case:
+  get:
+    operationId: getMyCase
+    tags: [cases]
+    x-milestone: M4
+    parameters:
+      - $ref: ../components/parameters.yaml#/CaseId
+    responses:
+      '200':
+        description: Case (customer view).
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/Case
+      '404':
+        $ref: ../components/errors.yaml#/NotFound
+timeline:
+  get:
+    operationId: getCaseTimeline
+    tags: [cases]
+    summary: Public timeline (case_public_timeline view; L0 only).
+    x-milestone: M4
+    parameters:
+      - $ref: ../components/parameters.yaml#/CaseId
+      - $ref: ../components/parameters.yaml#/Cursor
+      - $ref: ../components/parameters.yaml#/Limit
+    responses:
+      '200':
+        description: Timeline page.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/TimelinePage
+      '404':
+        $ref: ../components/errors.yaml#/NotFound
+info_answer:
+  post:
+    operationId: answerInfoRequest
+    tags: [cases]
+    x-milestone: M4
+    x-command: app.submit_case_info
+    parameters:
+      - $ref: ../components/parameters.yaml#/CaseId
+      - $ref: ../components/parameters.yaml#/RequestId
+      - $ref: ../components/parameters.yaml#/IdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/InfoAnswer
+    responses:
+      '200':
+        description: Answered; the case returns to in progress when the company's setting allows (DEFAULT on).
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/Case
+      '409':
+        $ref: ../components/errors.yaml#/Conflict
+resolution_response:
+  post:
+    operationId: respondToResolution
+    tags: [cases]
+    x-milestone: M4
+    x-command: app.respond_to_resolution
+    parameters:
+      - $ref: ../components/parameters.yaml#/CaseId
+      - $ref: ../components/parameters.yaml#/IdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/ResolutionResponse
+    responses:
+      '200':
+        description: Closed (confirmed) or reopened (disputed).
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/Case
+      '409':
+        $ref: ../components/errors.yaml#/Conflict
+reopen:
+  post:
+    operationId: reopenCase
+    tags: [cases]
+    x-milestone: M4
+    x-command: app.reopen_case
+    parameters:
+      - $ref: ../components/parameters.yaml#/CaseId
+      - $ref: ../components/parameters.yaml#/IdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/ReasonBody
+    responses:
+      '200':
+        description: Reopened.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/Case
+      '409':
+        $ref: ../components/errors.yaml#/Conflict
+withdraw:
+  post:
+    operationId: withdrawCase
+    tags: [cases]
+    x-milestone: M4
+    x-command: app.withdraw_case
+    parameters:
+      - $ref: ../components/parameters.yaml#/CaseId
+      - $ref: ../components/parameters.yaml#/IdempotencyKey
+    requestBody:
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/ReasonBody
+    responses:
+      '200':
+        description: Closed as withdrawn.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/Case
+      '409':
+        $ref: ../components/errors.yaml#/Conflict
+rating:
+  post:
+    operationId: rateCase
+    tags: [cases]
+    x-milestone: M4
+    x-command: app.rate_case
+    parameters:
+      - $ref: ../components/parameters.yaml#/CaseId
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/RatingCreate
+    responses:
+      '201':
+        description: Saved (once per resolution cycle).
+      '409':
+        $ref: ../components/errors.yaml#/Conflict
+reminders:
+  post:
+    operationId: sendCaseReminder
+    tags: [cases]
+    summary: Nudge the company when a customer-visible target passed (D-088).
+    x-milestone: M8
+    x-command: app.send_case_reminder
+    parameters:
+      - $ref: ../components/parameters.yaml#/CaseId
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/ClientIdBody
+    responses:
+      '201':
+        description: Reminder sent.
+      '409':
+        $ref: ../components/errors.yaml#/Conflict
+      '429':
+        $ref: ../components/errors.yaml#/TooManyRequests
+companion:
+  post:
+    operationId: askCaseCompanion
+    tags: [cases, ai]
+    summary: Ask about this case (C47); answers only from the public timeline (D-085).
+    x-milestone: M8
+    x-throttle: ai_messages
+    parameters:
+      - $ref: ../components/parameters.yaml#/CaseId
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/CompanionQuestion
+    responses:
+      '200':
+        description: Answer.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/CompanionAnswer
+      '404':
+        $ref: ../components/errors.yaml#/NotFound
+      '503':
+        $ref: ../components/errors.yaml#/ServiceUnavailable

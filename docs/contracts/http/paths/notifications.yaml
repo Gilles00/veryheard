@@ -1,0 +1,30 @@
+notifications:
+  get:
+    operationId: listNotifications
+    tags: [notifications]
+    x-milestone: M6
+    parameters:
+      - $ref: ../components/parameters.yaml#/Cursor
+      - $ref: ../components/parameters.yaml#/Limit
+    responses:
+      '200':
+        description: Page of notifications.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/NotificationPage
+read:
+  post:
+    operationId: markNotificationsRead
+    tags: [notifications]
+    x-milestone: M6
+    x-command: app.mark_notifications_read
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/IdsBody
+    responses:
+      '204':
+        description: Marked.

@@ -1,0 +1,113 @@
+# Stack and versions
+
+Policy: D-124 (latest stable, lockfiles, 7-day cooldown, SHA-pinned actions). Baseline: D-126.
+The table records the **latest stable release seen on 2026-11-25** (npm, PyPI, pub.dev, GitHub tags). Install
+with the lockfile and the cooldown; the installed version (recorded in the lockfile) is the one whose
+documentation you read. M0 writes the exact installed versions into the last column; every milestone start
+re-checks and bumps (`docs/delivery/runbooks/dependency-updates.md`).
+
+## Runtimes and tools
+| Tool | Latest seen | Use | Installed (M0) |
+|---|---|---|---|
+| Node.js | 26 LTS (26.13.x) | Web apps, tooling (`.nvmrc` = `26`) | |
+| pnpm | 12.23 | JS package manager (`packageManager` field) | |
+| Turborepo | 2.11 | JS task runner | |
+| Python | 3.14 (3.14.10) | Django API; Vercel supports 3.12–3.14 | |
+| uv | 0.13 | Python packages, lockfile, venvs | |
+| Flutter / Dart | 3.50.1 / 3.14.0 | Mobile | |
+| Deno | 2.9 | Supabase edge functions | |
+| Supabase CLI | 3.4 (npm `supabase`) | Migrations, local stack, tests, functions | |
+| Postgres | 17 (Supabase) | Database | |
+| pgvector | 0.8.x (Supabase default) | Vectors (`halfvec`, HNSW) | |
+| Vercel CLI | 66.x | Deploys from CI | |
+| gitleaks | 8.30 | Secret scanning | |
+
+## Python (apps/api)
+| Package | Latest seen | Notes |
+|---|---|---|
+| Django | 6.1.3 | Move to 6.2 LTS after April 2027 (D-126) |
+| djangorestframework | 3.18.3 | |
+| drf-spectacular | 0.30.0 | Schema generation for the drift check (D-115) |
+| psycopg (binary, pool) | 3.3.9 | Supavisor transaction mode: prepared statements off |
+| pyjwt + cryptography | 2.15.1 / 50.0.2 | JWKS verification (D-128) |
+| stripe | 17.1.0 | Pin `stripe.api_version` explicitly |
+| anthropic, openai, google-genai, mistralai | 2.14.0, 3.59.0, 3.6.1, 3.9.0 | AI adapters (only those approved, Q-037) |
+| pgvector (python) | 0.5.1 | Vector parameter adapters |
+| httpx | 0.28.1 | Outbound HTTP (through `safe_fetch` for user-supplied URLs) |
+| django-cors-headers | 4.9.0 | CORS allow-list |
+| pydantic | 2.14.4 | Typed settings and AI schemas |
+| structlog | 26.1.0 | JSON logs with scrubbing |
+| sentry-sdk | 3.0.0 | Errors (D-182) |
+| opentelemetry-sdk | 1.45.2 | Traces |
+| pytest, pytest-django, hypothesis, schemathesis | 9.2.0, 4.14.0, 6.170, 4.34 | Tests, property tests, contract fuzzing |
+| ruff, mypy, django-stubs, bandit, pip-audit | 0.17.6, 2.4.1, 6.1.2, 1.9.4, 2.10.1 | Lint, types, security lint, audit |
+
+## JavaScript / TypeScript (apps/customer, workspace, console, packages)
+| Package | Latest seen | Notes |
+|---|---|---|
+| next | 16.4.6 | Includes the November 2026 security release; stay on the latest 16.x patch |
+| react / react-dom | 19.3.1 | |
+| typescript | 7.0.2 | `strict: true` |
+| @supabase/supabase-js, @supabase/ssr | 2.119.2, 0.12.7 | Auth, Realtime, Storage only (D-111) |
+| @hey-api/openapi-ts | 0.99.0 | Generates `packages/api-client` (D-115) |
+| @tanstack/react-query | 5.108.4 | Client data fetching and cache |
+| zod | 4.6.7 | Form and env validation |
+| next-intl | 4.16.1 | Message catalogues (D-031) |
+| tailwindcss | 4.3.5 | Tokens only (D-046) |
+| lucide-react | 1.79.0 | Icons (D-045) |
+| @stripe/stripe-js | 10.4.0 | Billing pages only |
+| @vis.gl/react-google-maps | 1.10.2 | Maps on web |
+| @marsidev/react-turnstile | 1.6.3 | Turnstile widget |
+| @sentry/nextjs | 11.17.0 | Errors |
+| vitest, @playwright/test | 5.1.1, 1.65.1 | Unit; browser tests in the installed Chrome and, on GitHub, WebKit for Safari (D-142, D-143) |
+| safaridriver; `node:test` | Ships with macOS; Node 26 | Real Safari journeys on the Mac, no npm packages (D-144) |
+| eslint, prettier, knip | 10.15.0, 3.10.1, 6.48.0 | Lint, format, dead code |
+| @redocly/cli | 2.83.0 | OpenAPI lint and bundle |
+
+## Dart / Flutter (apps/mobile)
+| Package | Latest seen | Notes |
+|---|---|---|
+| supabase_flutter | 2.18.3 | Auth, Realtime, Storage only |
+| dio | 5.11.1 | HTTP client used by the generated API client |
+| flutter_riverpod | 3.5.0 | State management |
+| go_router | 18.1.4 | Routing and deep links |
+| freezed, json_serializable | 4.0.3, 6.15.2 | Models |
+| drift | 2.35.4 | Offline outbox and encrypted work cache |
+| flutter_secure_storage | 11.2.0 | Tokens |
+| sign_in_with_apple, google_sign_in | 8.2.0, 7.2.0 | Native sign-in |
+| firebase_core, firebase_messaging | 5.2.0, 17.1.0 | Push |
+| google_maps_flutter | 2.19.0 | Maps |
+| mobile_scanner, image_picker | 7.5.0, 1.2.4 | Scan, photos |
+| app_links | 7.2.2 | Universal / App Links |
+| cloudflare_turnstile | 3.8.1 | Turnstile in the app |
+| sentry_flutter | 10.6.0 | Errors |
+| intl | 0.20.3 | Formats, ARB catalogues |
+| lucide_icons_flutter | 4.0.3 | Icons (record the choice, D-045) |
+| very_good_analysis | 11.0.0 | Lints |
+
+## GitHub Actions (pinned by SHA in `.github/workflows/`)
+actions/checkout v7.0.1 · actions/setup-node v7.1.0 · actions/setup-python v7.1.0 · pnpm/action-setup v6.1.1
+· astral-sh/setup-uv v10.4.0 · subosito/flutter-action v2.23.0 · supabase/setup-cli v3.2.0 ·
+denoland/setup-deno v2.0.5 · github/codeql-action v4.39.5 · actions/dependency-review-action v5.0.1 ·
+google/osv-scanner-action v2.7.1 · gitleaks/gitleaks-action v3.0.0 · step-security/harden-runner v2.23.0 ·
+zizmorcore/zizmor-action v0.9.2 · oasdiff/oasdiff-action v0.2.1 · dorny/paths-filter v4.0.3 ·
+amannn/action-semantic-pull-request v6.1.4 · actions/upload-artifact v7.0.2 · actions/github-script v9.0.0 ·
+DavidAnson/markdownlint-cli2-action v25.1.0 · lycheeverse/lychee-action v2.9.0.
+
+## Supply-chain settings (created in M0)
+```yaml
+# pnpm-workspace.yaml — intent; check the setting names in the installed pnpm's docs (they changed in 10 → 11)
+minimumReleaseAge: 10080        # 7 days (D-124)
+minimumReleaseAgeExclude: []    # security exceptions only, each with an advisory link in the PR
+allowBuilds: {}                 # install scripts blocked unless a package is listed here with a reason
+blockExoticSubdeps: true        # no git/tarball transitive dependencies
+```
+```toml
+# apps/api/pyproject.toml
+[tool.uv]
+exclude-newer = "7 days"
+# exclude-newer-package = { "<pkg>" = "<RFC 3339 time>" }  # security exception, with advisory in the PR
+```
+Dependabot: `cooldown` of 7 days for minor/patch and 14 days for majors; security updates are not delayed
+(`.github/dependabot.yml`). Flutter: `pubspec.lock` committed; `flutter pub outdated` reviewed at each
+milestone start; no `dependency_overrides` without a decision.

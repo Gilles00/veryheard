@@ -1,0 +1,38 @@
+version: 1
+status: candidate_only
+runtime_enabled: false
+approval_question: Q-037
+activation_requires:
+  - stable_model_id_or_snapshot
+  - adapter_version
+  - approved_data_region_and_D134_review
+  - verified_latency_spend_and_capability_limits
+  - passing_quality_and_safety_evals_for_exact_route
+company_key_allowlist: [anthropic, openai, google_gemini]
+platform_candidates:
+  intake_chat: [anthropic, openai]
+  setup_assist: [anthropic, openai]
+  case_companion: [anthropic, openai]
+  company_agent: [anthropic, openai]
+  answer_check: [openai, anthropic]
+  message_analysis: [openai, anthropic]
+  staff_assist: [anthropic, openai]
+  knowledge_curate: [anthropic, openai]
+  qa_review: [openai, anthropic]
+  summarise: [openai, anthropic]
+  photo_read: [google_gemini, openai]
+  speech_to_text: [openai, google_cloud_speech]
+  moderation_text: [openai, mistral_candidate_only]
+  moderation_image: [openai]
+  embedding_benchmark: [openai, google_gemini]
+  web_lookup: []
+  voice_agent: []
+  translate: []
+constraints:
+  answer_check: exclude_writer_provider_or_draft_for_person
+  moderation_image: not_ready_until_second_route_qualifies
+  speech_to_text: google_cloud_speech_is_platform_only
+  embedding: one_model_per_index_version_fallback_to_keyword_search
+  web_lookup: shortlist_required_before_enabling
+  voice_agent: off_until_provider_and_market_clearance
+  translate: deferred_to_M19

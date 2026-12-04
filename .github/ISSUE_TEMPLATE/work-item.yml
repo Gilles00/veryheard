@@ -1,0 +1,25 @@
+name: Work item
+description: A buildable task from the roadmap (one PR).
+title: "M<N>.<n> — "
+labels: [work-item]
+body:
+  - type: input
+    id: item
+    attributes:
+      label: Work item file
+      description: Path under docs/delivery/work-items/
+      placeholder: docs/delivery/work-items/m3/M3.3-customer-commands.md
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options: [db, cmd, api, web, mobile, ai, infra, docs]
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Anything not already in the work item file. Never paste secrets or personal data.

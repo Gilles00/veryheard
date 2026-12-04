@@ -1,0 +1,598 @@
+me:
+  get:
+    operationId: getMe
+    tags: [me]
+    summary: Profile, memberships with permissions and scopes, platform roles, app config.
+    security:
+      - bearerOrAnonymous: []
+    x-milestone: M1
+    x-command: app.auth_context
+    description: |
+      Called after every sign-in and on app start. Creates nothing except: the caller's `profiles` row if the
+      sign-up trigger did not (M1.1), and, at `aal2`, it cancels the caller's waiting recovery request (D-173).
+      Memberships list `active` and `suspended` ones (a suspended membership gives no access; it explains A50's
+      "Your access to this workspace was removed"). `two_step` is added in M1.4. Not cached (`no-store`).
+    responses:
+      '200':
+        description: Current identity.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/Me
+      '401':
+        $ref: ../components/errors.yaml#/Unauthorized
+  patch:
+    operationId: updateMe
+    tags: [me]
+    summary: Profile setup and edits (C04, C71).
+    x-milestone: M1
+    x-command: app.update_my_profile
+    x-throttle: profile_writes
+    description: |
+      C04 (first sign-up: `display_name` and `age_confirmed`, D-174) and C71. `age_confirmed` can only become true
+      and stores `profiles.age_confirmed_at` (no date of birth, Q-029). `fields` reasons: `display_name` →
+      `REQUIRED`, `TOO_LONG`; `age_confirmed` → `CANNOT_UNSET`; `language` → `UNSUPPORTED`; `avatar_attachment_id` →
+      `NOT_AVAILABLE` until uploads exist (M3). Anonymous users get
+      `AUTH_REQUIRED`; a deactivated profile gets `ACCOUNT_INACTIVE`.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/ProfileUpdate
+    responses:
+      '200':
+        description: Updated profile.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/Profile
+      '401':
+        $ref: ../components/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '422':
+        $ref: ../components/errors.yaml#/Unprocessable
+      '429':
+        $ref: ../components/errors.yaml#/TooManyRequests
+needs_you:
+  get:
+    operationId: getNeedsYou
+    tags: [me]
+    summary: Live cards for Home (D-091), most urgent first, at most 5.
+    security:
+      - bearerOrAnonymous: []
+    x-milestone: M8
+    responses:
+      '200':
+        description: Cards.
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                items:
+                  type: array
+                  maxItems: 5
+                  items:
+                    $ref: ../components/schemas.yaml#/NeedsYouCard
+      '401':
+        $ref: ../components/errors.yaml#/Unauthorized
+devices:
+  post:
+    operationId: registerDevice
+    tags: [me]
+    summary: Register a push token or Web Push subscription.
+    x-milestone: M6
+    x-command: app.register_device
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/DeviceCreate
+    responses:
+      '200':
+        description: Registered (idempotent on token).
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/Device
+      '401':
+        $ref: ../components/errors.yaml#/Unauthorized
+device:
+  delete:
+    operationId: unregisterDevice
+    tags: [me]
+    x-milestone: M6
+    x-command: app.unregister_device
+    parameters:
+      - $ref: ../components/parameters.yaml#/DeviceId
+    responses:
+      '204':
+        description: Removed.
+      '404':
+        $ref: ../components/errors.yaml#/NotFound
+notification_preferences:
+  get:
+    operationId: getNotificationPreferences
+    tags: [me]
+    x-milestone: M6
+    responses:
+      '200':
+        description: Preferences.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/NotificationPreferences
+  put:
+    operationId: setNotificationPreferences
+    tags: [me]
+    x-milestone: M6
+    x-command: app.set_notification_preferences
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/NotificationPreferences
+    responses:
+      '200':
+        description: Saved.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/NotificationPreferences
+      '422':
+        $ref: ../components/errors.yaml#/Unprocessable
+data_export:
+  post:
+    operationId: requestDataExport
+    tags: [me]
+    summary: Download my data (C73); built by the exports job within 24 hours.
+    x-milestone: M14
+    x-command: app.request_my_data_export
+    x-throttle: privacy_requests
+    parameters:
+      - $ref: ../components/parameters.yaml#/IdempotencyKey
+    responses:
+      '202':
+        description: Accepted.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/PrivacyRequest
+      '429':
+        $ref: ../components/errors.yaml#/TooManyRequests
+deletion:
+  post:
+    operationId: requestAccountDeletion
+    tags: [me]
+    summary: Delete my account after a 30-day grace period (C77).
+    x-milestone: M14
+    x-command: app.request_account_deletion
+    parameters:
+      - $ref: ../components/parameters.yaml#/IdempotencyKey
+    requestBody:
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/ReasonBody
+    responses:
+      '202':
+        description: Scheduled.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/PrivacyRequest
+  delete:
+    operationId: cancelAccountDeletion
+    tags: [me]
+    x-milestone: M14
+    x-command: app.cancel_account_deletion
+    responses:
+      '204':
+        description: Cancelled.
+      '409':
+        $ref: ../components/errors.yaml#/Conflict
+security:
+  get:
+    operationId: getMySecurity
+    tags: [me]
+    summary: Sign-in methods, passkeys, authenticator apps, backup codes left, two-step state and recovery state (A55, C74).
+    x-milestone: M1
+    x-command: app.my_security_overview
+    description: |
+      M1.4 returns authenticator apps, backup codes, password and two-step state; M1.9 adds passkeys, email codes and
+      recovery. Reads `auth.mfa_factors` and `auth.identities` through the `security definer` function; returns no
+      secret, code, hash or factor secret.
+    responses:
+      '200':
+        description: Security overview.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/SecurityOverview
+      '401':
+        $ref: ../components/errors.yaml#/Unauthorized
+backup_codes:
+  post:
+    operationId: createBackupCodes
+    tags: [me]
+    summary: Create 10 backup codes, replacing any earlier set (A54 step 2, A55, C74c).
+    x-milestone: M1
+    x-command: app.create_backup_codes
+    x-throttle: backup_code_sets
+    x-idempotency: none (the codes exist only in this response; a retry creates a new set and the old one stops working)
+    description: |
+      Needs `aal2` (`MFA_REQUIRED` otherwise), except a `recovery_setup` session that has just added its new method.
+      Django generates the codes, stores argon2id hashes through the command, returns the plain codes once, never
+      logs them and never stores this response (no idempotent replay). Writes `security_events`
+      (`backup_codes_generated`), `org_audit_log` for staff, and a `security.notice` event (email).
+    responses:
+      '201':
+        description: The new set, shown once.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/BackupCodeSet
+      '401':
+        $ref: ../components/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '409':
+        $ref: ../components/errors.yaml#/Conflict
+      '429':
+        $ref: ../components/errors.yaml#/TooManyRequests
+backup_code_verify:
+  post:
+    operationId: verifyBackupCode
+    tags: [me]
+    summary: Use a backup code for this session (A53, C09 *Use a backup code*).
+    x-milestone: M1
+    x-command: app.consume_backup_code
+    x-throttle: two_step_codes
+    description: |
+      Django reads the caller's unused hashes (`app.my_backup_code_hashes()`), verifies argon2id, then
+      `app.consume_backup_code(p_code_id)` marks it used in the same transaction (a second use fails) and writes a
+      `private.session_step_ups` row for this session. Purpose: `recovery_setup` when two-step is required for the
+      person (D-164: a backup code never satisfies a required role, it only lets them add a new method), otherwise
+      `step_up`. Writes `security_events` (`backup_code_used`), `org_audit_log` for staff, and a `security.notice`
+      event. Wrong code → `422 CODE_INVALID`; 5 wrong codes in 15 minutes → `429` for 15 minutes.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/CodeBody
+    responses:
+      '200':
+        description: Accepted for this session.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/StepUpResult
+      '401':
+        $ref: ../components/errors.yaml#/Unauthorized
+      '422':
+        $ref: ../components/errors.yaml#/Unprocessable
+      '429':
+        $ref: ../components/errors.yaml#/TooManyRequests
+email_step_up:
+  post:
+    operationId: sendEmailStepUpCode
+    tags: [me]
+    summary: Send a 6-digit two-step code to the sign-in email (A53, where the organisation allows email codes).
+    x-milestone: M1
+    x-command: app.begin_email_step_up
+    x-throttle: email_step_up
+    description: |
+      M1.9. Allowed only when `GET /v1/me/security` says `email_codes.allowed` (staff who signed in with a password,
+      an organisation that allows email codes, and no role that requires two-step); otherwise `403 FORBIDDEN`.
+      Django generates the code, the command stores its HMAC (`private.mfa_email_challenges`, 10 minutes) and
+      replaces any open challenge; Django sends the email after the commit. Provider failure → `503
+      UPSTREAM_UNAVAILABLE` (the unused challenge expires). Sent through Brevo (D-183).
+    responses:
+      '201':
+        description: Sent.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/EmailStepUpChallenge
+      '401':
+        $ref: ../components/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '429':
+        $ref: ../components/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../components/errors.yaml#/ServiceUnavailable
+email_step_up_verify:
+  post:
+    operationId: verifyEmailStepUpCode
+    tags: [me]
+    summary: Check the email code and mark this session as having passed two-step.
+    x-milestone: M1
+    x-command: app.verify_email_step_up
+    x-throttle: two_step_codes
+    description: |
+      M1.9. The challenge must belong to this user and this session, be unexpired, unconsumed and have fewer than 5
+      attempts. Success writes a `private.session_step_ups` row (`email_code`, purpose `step_up`) and
+      `security_events`. Wrong code → `422 CODE_INVALID` (attempts + 1); expired or used → `410 LINK_EXPIRED`.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/EmailStepUpVerify
+    responses:
+      '200':
+        description: Passed.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/StepUpResult
+      '401':
+        $ref: ../components/errors.yaml#/Unauthorized
+      '410':
+        $ref: ../components/errors.yaml#/Gone
+      '422':
+        $ref: ../components/errors.yaml#/Unprocessable
+      '429':
+        $ref: ../components/errors.yaml#/TooManyRequests
+factor:
+  delete:
+    operationId: removeMyTwoStepMethod
+    tags: [me]
+    summary: Remove one of my passkeys or authenticator apps (A55, C74).
+    x-milestone: M1
+    x-command: app.remove_my_two_step_method
+    x-throttle: security_changes
+    parameters:
+      - $ref: ../components/parameters.yaml#/FactorId
+    description: |
+      Needs `aal2`. The command checks the factor belongs to the caller and refuses removing the last passkey or
+      authenticator app while two-step is required for them (`409 LAST_REQUIRED_METHOD`), then records
+      `security_events` (`method_removed`), `org_audit_log` for staff and a `security.notice` event. Django then
+      removes the factor through the Auth admin API before the transaction commits (D-181 DEFAULT); if that call
+      fails the transaction rolls back and the API answers `503 UPSTREAM_UNAVAILABLE`.
+    responses:
+      '204':
+        description: Removed.
+      '401':
+        $ref: ../components/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '404':
+        $ref: ../components/errors.yaml#/NotFound
+      '409':
+        $ref: ../components/errors.yaml#/Conflict
+      '503':
+        $ref: ../components/errors.yaml#/ServiceUnavailable
+password:
+  put:
+    operationId: setMyPassword
+    tags: [me]
+    summary: Set a new password after *Forgot password?* (A52, S00b) or change it (A55). Staff only.
+    x-milestone: M1
+    x-command: app.change_my_password
+    x-throttle: security_changes
+    description: |
+      D-165. Allowed when (1) the session came from a reset link (`amr` contains `recovery`, less than 15 minutes old)
+      and, if the person has a passkey or authenticator app, `private.aal2()` is true (the two-step check comes
+      before the new password); or (2) the session passes `aal2`; or (3) the person has no two-step method and
+      signed in with their password less than 10 minutes ago (A55 asks them to enter it again). Otherwise `403
+      MFA_REQUIRED` (two-step needed) or `403 FORBIDDEN` (sign in again). Customers (no membership, no platform role)
+      get `403 FORBIDDEN` (D-094: customers have no password). Django checks length and the leaked-password list
+      (`fields.password`: `PASSWORD_TOO_SHORT`, `PASSWORD_TOO_LONG`, `PASSWORD_LEAKED`), the command records
+      `security_events` (`password_changed`), `org_audit_log` per organisation and a `security.notice` event, then
+      Django sets the password and signs out every other session through the Auth admin API before commit
+      (D-181 DEFAULT).
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/PasswordChange
+    responses:
+      '204':
+        description: Changed; every other session is signed out.
+      '401':
+        $ref: ../components/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '422':
+        $ref: ../components/errors.yaml#/Unprocessable
+      '429':
+        $ref: ../components/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../components/errors.yaml#/ServiceUnavailable
+sessions:
+  get:
+    operationId: listMySessions
+    tags: [me]
+    summary: Signed-in devices (A55 *Devices*, C74).
+    x-milestone: M1
+    x-command: app.my_auth_sessions
+    responses:
+      '200':
+        description: Sessions, current first.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/AuthSessionList
+      '401':
+        $ref: ../components/errors.yaml#/Unauthorized
+session:
+  delete:
+    operationId: signOutMySession
+    tags: [me]
+    summary: Sign out one other device.
+    x-milestone: M1
+    x-command: app.revoke_my_session
+    x-throttle: security_changes
+    parameters:
+      - $ref: ../components/parameters.yaml#/AuthSessionId
+    description: |
+      M1.9. The session must belong to the caller and not be the current one (use the client's sign-out for that,
+      `409 INVALID_STATE`). Revocation method per the M1.4 Auth check (deleting the `auth.sessions` row from a
+      `security definer` function, or the Auth admin API, D-181 DEFAULT). Writes `security_events`
+      (`sessions_revoked`).
+    responses:
+      '204':
+        description: Signed out.
+      '401':
+        $ref: ../components/errors.yaml#/Unauthorized
+      '404':
+        $ref: ../components/errors.yaml#/NotFound
+      '409':
+        $ref: ../components/errors.yaml#/Conflict
+sessions_sign_out_others:
+  post:
+    operationId: signOutMyOtherSessions
+    tags: [me]
+    summary: Sign out every other device (A55, C74 *Sign out other devices*).
+    x-milestone: M1
+    x-command: app.revoke_my_other_sessions
+    x-throttle: security_changes
+    responses:
+      '204':
+        description: Every other session ended.
+      '401':
+        $ref: ../components/errors.yaml#/Unauthorized
+security_events:
+  get:
+    operationId: listMySecurityEvents
+    tags: [me]
+    summary: Login activity, newest first (A55, C74; the last 30 by default, kept 1 year).
+    x-milestone: M1
+    parameters:
+      - $ref: ../components/parameters.yaml#/Cursor
+      - $ref: ../components/parameters.yaml#/Limit
+    responses:
+      '200':
+        description: Events. Only the caller's own.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/SecurityEventPage
+      '401':
+        $ref: ../components/errors.yaml#/Unauthorized
+recovery:
+  post:
+    operationId: startRecovery
+    tags: [me]
+    summary: 'Lost every two-step method: send a 6-digit code to the verified sign-in email (A56, C06; D-173).'
+    x-milestone: M1
+    x-command: app.begin_recovery
+    x-throttle: recovery
+    x-turnstile: required
+    parameters:
+      - $ref: ../components/parameters.yaml#/TurnstileToken
+    description: |
+      M1.9. Signed in at `aal1` with at least one two-step method. Refused while recovery is locked after *This
+      wasn't me* (`409 RECOVERY_LOCKED`; `GET /v1/me/security` gives `recovery.locked_until`). Kind
+      `sole_owner_email` when the person is the only active owner of an organisation with no active admin, else
+      `email`. Writes `private.account_recovery_requests`, `security_events` (`recovery_requested`) and a
+      `security.notice` event (the account's email and, for staff, every owner and admin of their organisations,
+      each with its own *This wasn't me* link). Django sends the code after commit through
+      Brevo (D-183).
+    responses:
+      '201':
+        description: Code sent.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/RecoveryRequest
+      '401':
+        $ref: ../components/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '409':
+        $ref: ../components/errors.yaml#/Conflict
+      '429':
+        $ref: ../components/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../components/errors.yaml#/ServiceUnavailable
+recovery_verify:
+  post:
+    operationId: verifyRecovery
+    tags: [me]
+    summary: Check the recovery code; recover at once, or start a sole owner's 24-hour wait.
+    x-milestone: M1
+    x-command: app.verify_recovery
+    x-throttle: two_step_codes
+    description: |
+      M1.9. Same session that started the request; 5 tries; 10 minutes. Kind `email`: completes at once: every
+      passkey and authenticator factor and every backup code of the person is removed (Auth admin API before
+      commit, D-181 DEFAULT), this session gets a `recovery_setup` step-up, other sessions are signed out, and
+      `security_events` (`recovery_completed`) and a `security.notice` are written; the person must add a new method
+      before anything else (`must_set_up_method` in `GET /v1/me`). Kind `sole_owner_email`: status `waiting`,
+      `eligible_at` = now + 24 hours; `private.complete_eligible_recoveries(p_now)` completes it then.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/RecoveryVerify
+    responses:
+      '200':
+        description: Completed or waiting.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/RecoveryRequest
+      '401':
+        $ref: ../components/errors.yaml#/Unauthorized
+      '404':
+        $ref: ../components/errors.yaml#/NotFound
+      '409':
+        $ref: ../components/errors.yaml#/Conflict
+      '410':
+        $ref: ../components/errors.yaml#/Gone
+      '422':
+        $ref: ../components/errors.yaml#/Unprocessable
+      '429':
+        $ref: ../components/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../components/errors.yaml#/ServiceUnavailable
+recovery_request:
+  delete:
+    operationId: cancelRecovery
+    tags: [me]
+    summary: Cancel my waiting recovery request (A56, any signed-in session).
+    x-milestone: M1
+    x-command: app.cancel_recovery
+    parameters:
+      - $ref: ../components/parameters.yaml#/RecoveryRequestId
+    responses:
+      '204':
+        description: Cancelled; writes a `recovery_cancelled` security event.
+      '401':
+        $ref: ../components/errors.yaml#/Unauthorized
+      '404':
+        $ref: ../components/errors.yaml#/NotFound
+      '409':
+        $ref: ../components/errors.yaml#/Conflict
+recovery_not_me:
+  post:
+    operationId: reportNotMe
+    tags: [me]
+    summary: '"This wasn''t me" from Login activity while signed in (A55, C74).'
+    x-milestone: M1
+    x-command: app.report_not_me
+    x-throttle: security_changes
+    description: |
+      M1.9. Cancels any open recovery request, locks recovery for 24 hours, signs out every other session (D-181
+      DEFAULT) and writes `security_events` (`not_me_reported`), `org_audit_log` for staff and a `security.notice`.
+      The email link version for people who are not signed in is `POST /v1/public/security/not-me`.
+    requestBody:
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/NotMeReport
+    responses:
+      '204':
+        description: Recorded.
+      '401':
+        $ref: ../components/errors.yaml#/Unauthorized

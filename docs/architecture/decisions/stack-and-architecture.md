@@ -1,0 +1,145 @@
+# Decisions: stack and architecture
+
+## Stack (user direction, 2026-11-25)
+Gordon chose Django REST framework on Vercel for the API, Supabase for database, auth, realtime, storage,
+edge functions and pgvector, Vercel for deployment, Flutter for iOS and Android, Stripe, Google Maps and
+Cloudflare, and several AI providers with failover. The rows below turn that direction into rules.
+Rows marked **DEFAULT** are proposals in force until Gordon confirms them.
+
+| ID | Decision | Why |
+|---|---|---|
+| D-110 | **Django REST framework is the business API**, deployed as Vercel Functions (Python runtime, WSGI first; ASGI only where streaming needs it, M0.4 spike). Supersedes D-010. Supabase stays the database (Postgres 17, RLS, `pg_cron`, Queues, Vault, pgvector), the identity provider (Auth), realtime (private Broadcast channels) and file storage. Next.js stays for the three web apps (D-012) | User decision. Python gives first-class SDKs for every AI provider, Stripe and Google Maps; DRF gives a versioned, documented REST contract that web and Flutter share; Supabase keeps database-level enforcement |
+| D-111 | **One public API.** Web, Flutter and the widget read and write business data only through `https://api.veryheard.com/v1`. They talk to Supabase directly only for: Auth (sign-in, MFA, session refresh), Realtime (join private channels authorised by RLS on `realtime.messages`) and Storage transfers through signed URLs that the API issues. The Supabase Data API exposes **no** business schema (`app`, `private`); `public` stays empty. Amends D-011 and D-054 | One place for authentication checks, throttling, idempotency, auditing and versioning; a smaller attack surface; the Flutter app gets a typed client instead of hand-written table queries |
+| D-112 | **Supabase SQL migrations own the whole database** (`supabase/migrations`, Supabase CLI). Django models over business tables are `managed = False`; Django migrations are disabled for business apps (`MIGRATION_MODULES`), and Django uses no database-backed `auth`, `admin`, `sessions` or `contenttypes` tables. Anything Django itself must store goes in a table created by an SQL migration. A CI check compares Django models with the live schema | Two migration systems on one database drift and fight; RLS, functions, triggers, cron jobs and policies are SQL anyway |
+| D-113 | **Commands and request identity.** Every business write is a SQL command function in schema `app` (`security definer`, `set search_path = ''`, one transaction, writes `domain_events`; D-011's rules stand). Django connects through Supavisor (transaction mode) as login role `veryheard_api`, which owns nothing and has no privileges of its own. Each API request runs in one transaction that starts with `set local role authenticated` and `set_config('request.jwt.claims', <verified claims>, true)`, so `auth.uid()`, RLS and the command functions' own checks apply exactly as for a direct client. Reads use Django unmanaged models or SQL views under the same role. System work (webhook processing, jobs) uses role `service_worker` only inside functions decorated `@system_task`, and every such write is audited with actor `system` | RLS stays the single enforcement layer, so a bug in a Django view cannot widen access; system access is explicit and greppable |
+| D-114 | **Monorepo** (amends D-012): `apps/api` (Django), `apps/customer`, `apps/workspace`, `apps/console` (Next.js), `apps/mobile` (Flutter), `packages/ui`, `packages/core`, `packages/api-client` (generated TypeScript), `apps/mobile/packages/api_client` (generated Dart), `supabase/`, `scripts/`, `docs/`. pnpm workspaces + Turborepo for JS; uv for Python; Flutter's own tooling. Flutter in this repository is **DEFAULT** (Q-036); **confirmed by D-141** | Contracts, codegen, CI and agents see the whole system in one place; parity is checked in one PR |
+| D-115 | **Contract-first HTTP API.** `docs/contracts/http/openapi.yaml` (OpenAPI 3.1, split into `paths/` and `components/`) is the source of truth. Django implements it; CI generates the schema from code (`drf-spectacular`) and fails on any difference; `oasdiff` fails on breaking changes against `develop`; TypeScript and Dart clients are generated from the contract, never edited. URL versioning `/v1`; additive changes only within a version. Errors use `application/problem+json` (RFC 9457) with a stable `code`; creates take an `Idempotency-Key` header (or `client_id` body field, D-020); lists use cursor pagination | Mobile apps stay installed for months (D-060); generated clients remove a whole class of web/Flutter drift |
+| D-116 | **Jobs and events** (amends D-021). SQL-only timers stay in Postgres: `pg_cron` runs `private.run_escalations`, auto-close, timer recompute, retention and rollups. Commands write `domain_events`; a trigger copies each into Supabase Queues (pgmq). Consumers are **Django job endpoints** (`POST /internal/jobs/<queue>`) called every minute by `pg_cron` + `pg_net` with an HMAC-signed, timestamped request (Vercel Cron calls the same endpoints every 5 minutes as a safety net). Each consumer reads a batch, is idempotent per message, retries with back-off and dead-letters after N tries. **Edge functions (Deno) are limited to**: Supabase Auth hooks (send-email), inbound webhook ingestion (`webhook-ingest`: verify signature, insert into `private.provider_inbox`, enqueue, 200 within 1 s) and storage triggers | Keeps provider integrations in one language (Python) and one set of secrets, while ingestion stays next to the database and keeps working if the API is down |
+| D-119 | **Google Maps Platform**: Places API (New) for address autocomplete, business lookup assistance and place details; Geocoding; Maps JavaScript API, `google_maps_flutter` and Static Maps for display. Calls that need a server key go through Django. Keys per platform with restrictions (Android package + SHA-1, iOS bundle, web referrers, server key API-restricted), quotas and budget alerts. Caching follows Google's terms: store `place_id` (and coordinates for at most 30 days); a phone or website from Places is shown live with attribution and becomes a stored contact point only after independent confirmation (customer, claim or verification). The device's location is sent only with a search and never stored (D-095). Rules: `docs/features/maps-and-location/README.md` | User decision; Places is the most reliable business data source in most markets; terms and privacy must be designed in |
+| D-120 | **Cloudflare**: registrar and DNS for `veryheard.com` with DNSSEC and CAA; records for Vercel hosts are **DNS-only** (Vercel advises against a proxy in front of it; Vercel Firewall protects those hosts); **Turnstile** is the bot check everywhere (Supabase Auth CAPTCHA, anonymous sessions D-087, widget guests, claim pages, public forms, verified again server-side by Django); **Cloudflare Access** (Zero Trust) in front of `console.veryheard.com`, proxied by exception **DEFAULT**; **R2** for encrypted off-platform backups (database dumps and storage objects, object lock); **Email Routing** for role addresses (`security@`, `privacy@`, `support@`); SPF, DKIM, DMARC (`p=reject` after monitoring) and MTA-STS | User decision; each Cloudflare product is used where it does not fight Vercel's own edge protection |
+| D-125 | **Regions**: one region at launch. Supabase projects are in `eu-west-3` (D-059, D-061); the Django API and Next.js server functions run in Vercel region `cdg1` (Paris) next to the database. `organisations.data_region` exists from M1 (value `eu`) so per-region hosting can be added later (Q-034) | Latency between API and database dominates; EU hosting suits the GDPR for a global launch |
+| D-126 | **Baseline versions** (checked 2026-11-25): Python 3.14, Django 6.1 (move to 6.2 LTS after its April 2027 release), DRF 3.18, Node.js 26 LTS, pnpm 12, Next.js 16, React 19, TypeScript 7, Flutter 3.50 / Dart 3.14, Postgres 17, uv. Exact pins and the update policy: `docs/architecture/stack-and-versions.md` | Start on supported, current releases with long support windows |
+| D-133 | **Embeddings and pgvector**: one active embedding model per index version; the dimension is fixed per version (`halfvec`, HNSW, cosine). Changing model = new version, dual-write, backfill, cut over, drop old. Queries never compare vectors from different models; when the embedding provider is down, writes queue and searches fall back to Postgres full-text. Vector rows carry `org_id` and `layer` and are protected by RLS like their sources (D-122) | Embeddings from different models are not comparable, so cross-provider failover cannot work at query time |
+| D-141 | **The Flutter app lives in this repository** (user, 2026-11-25; answers Q-036): `apps/mobile` in the monorepo (D-114). The agents build it and the Flutter developer reviews mobile PRs (the default, unchanged) | The generated Dart client, design tokens and contract checks change in the same PR as the API |
+| D-182 | **Error monitoring: Sentry with its US data storage location** (user, 2026-12-05; answers Q-039). One Sentry organisation created with the United States data storage location (Sentry stores it in Iowa, USA, and cannot move an organisation to another region later), one project per app: the Django API, the three web apps and the edge functions (the Flutter app joins in M25.1). DSNs use the US ingest host (`o<id>.ingest.us.sentry.io`). The rest of the Q-039 default stays: `send_default_pii` off and the before-send scrubbers (AGENTS.md rule 9), session replay off **DEFAULT**, source maps and symbols uploaded from CI only. Sentry is a US sub-processor: scrubbed error data leaves the EU region of D-125, so the sub-processor list, the DPA and the records of processing name it with its transfer mechanism (Q-016) | User decision. Error events carry no personal data by design, and every business record stays in the EU region (D-125) |
+| D-183 | **Email: Brevo sends, Cloudflare Email Routing receives** (user, 2026-12-05; answers Q-040; extends D-120). **Brevo** (Brevo France SAS; data hosted in the EU) sends every email Veryheard sends: Supabase Auth emails (sign-in codes, email confirmation, password-reset and magic links) through the Send Email Hook → `auth-send-email` → Brevo's transactional API, and Django's emails (invitations, two-step and recovery codes, security notices, notifications from M6, outreach emails to businesses where D-127 allows them) through `integrations/email` → the same API. Each cloud environment (dev, staging, production) has its own API key; local runs and CI use the Supabase stack's mail catcher. Sending domain `mail.veryheard.com`, authenticated in Brevo (its verification and DKIM records in Cloudflare DNS; DMARC as in D-120); transactional sending only, no marketing lists; our emails carry no tracking pixels or rewritten links, and Brevo's own open and click tracking is turned off as far as Brevo allows (the runbook records what it allows). Bounces, blocks and spam complaints come back on a Brevo transactional webhook to `webhook-ingest/email`. **Brevo signs no webhooks**, so that route accepts a request only with the bearer token configured on the webhook (a function secret, compared in constant time) and, where the function can see the caller's address, from Brevo's published IP ranges; events are idempotent by message id and event. This replaces the signature check for this one provider (AGENTS.md › Security and privacy). **Cloudflare Email Routing** receives mail for the role addresses of `veryheard.com` (`security@`, `privacy@`, `support@`; D-120) and forwards it; replies to Veryheard's emails go to `support@` **DEFAULT**. The inbound email channel for companies (M18) is not decided by this. Email on staging and production starts once Gordon has created the Brevo account and authenticated the domain (P0.5) | User decision. Brevo keeps its data in the EU, next to Veryheard's own hosting (D-125); Cloudflare already runs the domain and the role addresses (D-120) |
+
+## Foundation decisions
+| ID | Decision | Why |
+|---|---|---|
+| D-010 | **Superseded by D-110 (2026-11-25).** **Keep TypeScript, Next.js and Supabase** (Postgres, Auth, Storage, Realtime, Edge Functions, Queues, `pg_cron`, Vault) instead of the blueprint's Django + DRF + Redis/Celery. Revisit only if background work outgrows Queues and edge functions; then add a worker service, not a rewrite | Environments, CI, the guard script and the Claude Code workflow already exist; the Flutter developer uses `supabase_flutter`; RLS plus RPCs give the database-level enforcement the blueprint asks for (§8.2, §10.2); one language for one builder. The blueprint itself says its architecture is a recommendation (§10.1) |
+| D-011 | **Amended by D-111, D-112, D-113:** rules stay in SQL command functions, now in schema `app`, reached only through the Django API. Modular monolith in Postgres. Business rules live in `security definer` RPCs, one transaction each. Schema `public` holds only what clients may use (tables with RLS, views, RPCs); schema `private` holds helpers, job bookkeeping and webhook inboxes and is **not exposed** through the Data API | One place for rules; smaller attack surface |
+| D-012 | **Amended by D-114.** pnpm monorepo: `apps/customer`, `apps/workspace` (company and BPO), `apps/console` (platform), `packages/ui`, `packages/core`, `supabase/`. Each app is its own Vercel project and domain | Consumers never download workspace code; the console can be locked down on its own domain; separate PWA manifests |
+| D-013 | Tenancy: every tenant-owned row has `org_id not null`; child tables reference parents with **composite foreign keys** `(org_id, id)` so a row can never point into another tenant; RLS on every table through the helpers in `docs/contracts/data/README.md`; a cross-tenant pgTAP test for every new table | Blueprint §10.2; the main risk of a multi-tenant product |
+| D-015 | Cases have a **fixed set of system states** (`docs/features/cases/README.md` §2). Companies define **workflow stages** that map onto those states. A published workflow version is immutable; each case records its version | Blueprint §5.3 A05, §9.1; SLA and the customer's progress bar need stable states, companies need their own steps |
+| D-016 | One accountable owner per case; any number of task assignees and contributors | Blueprint principle 2 |
+| D-017 | SLA: three clocks (first response, next update, resolution) counted in the business calendar of the case's SLA policy. Reassignment never resets a clock. Only `waiting_customer` may pause, and only when the policy allows it | Blueprint §9.4 |
+| D-018 | Customers see an ETA only when it is deterministic: the SLA policy marks the resolution target as a customer promise, or an agent sets it with a reason. No statistical ETA until there is calibrated history | Blueprint principle 7, §9.4 |
+| D-019 | The escalation engine: `pg_cron` every minute calls `private.run_escalations(p_now)`, idempotent, working minutes from business calendars, levels with targets, history never reset | Timers run next to the data and are tested in SQL; blueprint §9.3 |
+| D-021 | **Amended by D-116:** queue consumers are Django job endpoints. Outbox pattern: RPCs write `domain_events` in the same transaction; notifications, outbound channel sends and webhooks consume them through Supabase Queues. Inbound webhooks land in `private.channel_inbox` with a unique provider event id before processing | Blueprint §10.1 async row, §10.2 rule 24 |
+| D-024 | Money: `amount_minor bigint` plus `currency char(3)` (ISO 4217). UGX has no minor unit, USD has 2 | Multi-currency plans and markets |
+| D-025 | Time: `timestamptz` in UTC. Workspace screens show the organisation's timezone; the customer app shows the device's timezone; SLA maths uses the calendar's timezone | Customers and companies can be in different zones |
+| D-026 | Phones stored E.164 (amended by D-095: customers' phones are not collected; this applies to businesses, company contacts and staff); displayed in national format for the user's or organisation's country (libphonenumber on web and Flutter) | More than one market |
+| D-031 | English first. Every UI string sits in message catalogues from day one (web: a message-catalogue library chosen in M0; Flutter: ARB + `gen-l10n`). Languages: Q-009 | Cheap now, expensive later |
+| D-059 | Vercel Functions run in the matching region (D-125). Supabase projects are created in `eu-west-3` (D-061). Whether it suits real customer data is Q-017 | EU hosting suits the GDPR; one region keeps latency predictable |
+| D-060 | The backend stays compatible with the **two latest released mobile app versions**. `app_config` holds the minimum supported version per platform; older apps show the force-update screen (C08) | Store releases are slow and users update late |
+| D-061 | **Fresh start** (user, 2026-11-25). Veryheard has its own GitHub repository, `Gilles00/veryheard`, created empty, and its own new Supabase projects `veryheard-dev`, `veryheard-staging` and `veryheard-prod` in `eu-west-3` (D-125, D-139). The documentation is the repository's first commit and migrations start from an empty history. No code, schema, data, users or settings come from any other project, and no other project is changed | A clean start: one name, one history, nothing to remove first |
+
+## M0 spike results (outputs of M0)
+These four checks prove the stack choices of D-110, D-113 and D-125 on the real services. They are **outputs of M0,
+not prerequisites**: nothing waits for them to start. The PR named in *Recorded by* runs the test and fills in
+*Result*, *What works* and *Fallback taken*. When a primary path fails, that same PR applies the fallback below,
+marks it here and says so in its description; Gordon approves it by merging. Only a fallback that changes D-110,
+D-113 or D-125 also gets a new decision row. Each fallback is **DEFAULT** until Gordon confirms it.
+
+Status on 2026-12-05: **none run yet**. There is no `veryheard-dev` Supabase project and no `apps/api` yet (D-061:
+nothing from another project is used).
+
+Spike endpoints (`/v1/_spike/*`) live only on a spike branch deployed to a Vercel preview; they are never merged, so
+the drift check and the contract stay clean.
+
+### (a) Role grants on Supabase
+- **Question**: can the migration, running as `postgres` on Supabase, make `veryheard_api` a member of
+  `authenticated`, `anon` and `service_worker`, so the API owns nothing and acts only after `set local role`?
+- **Test** (M0.2 migration and `supabase/tests/000_roles.test.sql`; M0.4 repeats 2–3 through the API):
+  1. `grant authenticated, anon, service_worker to veryheard_api with inherit false, set true` succeeds on the local
+     stack and on `veryheard-dev`.
+  2. As `veryheard_api` without `set role`: `select` and `insert` on any table in `app`, `private` and `audit` are
+     refused; `pg_has_role('veryheard_api', 'authenticated', 'USAGE')` is false and `… 'MEMBER'` is true.
+  3. `set local role authenticated` and `set local role anon` succeed; `set local role service_role` and
+     `set local role postgres` are refused.
+  4. Record `select version()` and, from `pg_auth_members`, the grantor and the `admin_option`, `inherit_option` and
+     `set_option` values of the three grants.
+- **Pass bar**: 1–3 hold on local and dev.
+- **Fallback (DEFAULT)**: our own NOLOGIN roles stand in for Supabase's. The migration creates `veryheard_user` and
+  `veryheard_anon`, runs `grant veryheard_user to authenticated` and `grant veryheard_anon to anon` (this needs admin
+  rights only on the roles the migration created), and `grant veryheard_user, veryheard_anon, service_worker to
+  veryheard_api with inherit false, set true`. Django runs `set local role veryheard_user` (or `veryheard_anon`);
+  table grants and RLS policies name `veryheard_user` / `veryheard_anon`, so Supabase's own roles (used by Realtime
+  authorisation) keep the same access as members. `auth.uid()` and `auth.jwt()` read `request.jwt.claims` and work
+  unchanged; `tests.as_user` switches to the new role. Prove it with the same tests 2–3 plus a Realtime join test.
+  If this fails too, stop and ask Gordon: connecting the API as `postgres` or `service_role` is never acceptable.
+- **Recorded by**: M0.2 (the grants), M0.4 (through the API).
+- **Result**: *Not run.*
+- **What works**: —
+- **Fallback taken**: —
+
+### (b) Tenant identity through the pooled database connection
+- **Question**: through Supavisor in transaction mode and Django's psycopg pool, does each request see exactly its
+  own caller's role and claims, with nothing left on the server connection for the next request?
+- **Test** (`apps/api/tests/spikes/test_pooled_identity.py` against `veryheard-dev`, spike endpoint
+  `/v1/_spike/whoami`):
+  1. Settings: the transaction pooler (port 6543), psycopg 3 with Django's connection pool, prepared statements off
+     (`prepare_threshold = None`), `TIME_ZONE = "UTC"` with `USE_TZ = True` and a UTC server time zone so Django
+     sends no session `SET`; a test fails the build if any `SET` without `LOCAL` appears in `apps/api`.
+  2. 2,000 requests from two users, interleaved at concurrency 20 over a pool of 2 connections: each request returns
+     `auth.uid()`, `current_user` and `current_setting('request.jwt.claims', true)` read inside its transaction.
+     Every answer matches its own token.
+  3. Between requests, a probe on the same pooled connection sees `current_user = 'veryheard_api'` and empty claims.
+  4. A request that fails halfway (an SQL error, then a Python exception) leaves the connection as in 3 and returns
+     problem+json.
+  5. Two users, two rows: each reads only their own (RLS through the pool).
+  6. `set local statement_timeout = '5s'` holds: `pg_sleep(6)` is cancelled at 5 s.
+- **Pass bar**: zero mismatches in 2; 3–6 hold.
+- **Fallback (DEFAULT)**: Supavisor session mode (port 5432) with at most 2 connections per function instance, still
+  one transaction per request with `set local`; check the compute's connection limit against Vercel's maximum
+  instances and record both numbers. Session-level `SET ROLE` or claims are never used.
+- **Recorded by**: M0.4.
+- **Result**: *Not run.*
+- **What works**: —
+- **Fallback taken**: —
+
+### (c) Streaming on Vercel, or its fallback
+- **Question**: can Django on Vercel (Python runtime, `cdg1`) stream Server-Sent Events to browsers without
+  buffering, for AI turns (`POST /v1/ai/sessions/{id}/turns`)?
+- **Test** (spike endpoint `/v1/_spike/stream`): one `delta` event every 200 ms for 60 s, then `done`. Try WSGI with
+  `StreamingHttpResponse` first, then ASGI (D-110). Run 20 times from a client in Europe and 20 from the US East
+  coast; measure time to first byte, the largest gap between received events, whether the stream completes inside
+  the route's `maxDuration`, and whether closing the client stops the server generator within 2 s (server log).
+- **Pass bar**: first byte < 1 s (p95, Europe); no gap between events > 1 s (no buffering); every run completes.
+- **Fallback (DEFAULT)**: `docs/architecture/ai-platform.md` §4: the turn request runs without streaming and the same
+  events (`status`, `delta`, `card`, `done`, `error`) go out on the private Realtime topic `ai_session:<id>` while it
+  runs; clients accept either.
+- **Recorded by**: M0.4.
+- **Result**: *Not run.*
+- **What works**: —
+- **Fallback taken**: —
+
+### (d) Cold start and p95 latency
+- **Question**: does the API in `cdg1` meet `docs/architecture/observability.md` §2 (reads p95 < 300 ms at the API),
+  and how long is a cold start?
+- **Test** (`apps/api/tests/spikes/latency.js`, k6, against the preview): `GET /v1/health` (database ping) and the
+  spike endpoint `/v1/_spike/whoami` with a test token (a read through the role switch). Cold start: the first
+  request after 30 minutes idle, 10 samples, time to first byte at the API and from a client in Europe. Warm: p50,
+  p95 and p99 at 5 and at 20 requests per second for 5 minutes each. Also record the function's memory setting,
+  Fluid compute on or off, bundle size and the ten slowest imports (`python -X importtime`). Writes are measured in
+  M1 with `PATCH /v1/me` (no write endpoint exists in M0).
+- **Pass bar**: warm reads p95 < 300 ms at the API. Cold start has no fixed bar; above 3 s, the result lists the
+  import fixes.
+- **Fallback (DEFAULT)**: import heavy SDKs (AI providers, Stripe, Google) lazily and open no connection at import;
+  keep Fluid compute on. If p95 still misses the SLO, the result records the gap and a work item; changing the
+  region or the runtime is a new decision with Gordon (D-125).
+- **Recorded by**: M0.4; writes repeated in M1.3.
+- **Result**: *Not run.*
+- **What works**: —
+- **Fallback taken**: —

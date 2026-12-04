@@ -1,0 +1,63 @@
+# Secrets and local config (never commit; D-130)
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+*.pem
+*.p8
+*.jks
+*.keystore
+google-services.json
+GoogleService-Info.plist
+CLAUDE.local.md
+.claude/settings.local.json
+.claude/worktrees/
+
+# OS and editors
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+.turbo/
+.vercel/
+coverage/
+playwright-report/
+test-results/
+tests/safari/.artifacts/
+*.tsbuildinfo
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+htmlcov/
+
+# Flutter / Dart
+apps/mobile/.dart_tool/
+apps/mobile/build/
+apps/mobile/.flutter-plugins
+apps/mobile/.flutter-plugins-dependencies
+apps/mobile/ios/Pods/
+apps/mobile/android/.gradle/
+apps/mobile/android/local.properties
+
+# Supabase
+supabase/.branches/
+supabase/.temp/
+
+# Design exports kept locally only
+figma/
+
+# Build artefacts
+build/
+dist/

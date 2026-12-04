@@ -1,0 +1,63 @@
+summary:
+  get:
+    operationId: getBillingSummary
+    tags: [billing]
+    summary: Plan, status, seats, usage and projected charge (A14).
+    x-milestone: M12
+    x-permission: billing.view
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+    responses:
+      '200':
+        description: Summary.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/BillingSummary
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+checkout:
+  post:
+    operationId: createCheckoutSession
+    tags: [billing]
+    summary: Stripe Checkout for a plan (D-118). Web workspace only (D-132).
+    x-milestone: M12
+    x-permission: billing.portal (aal2)
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+      - $ref: ../components/parameters.yaml#/IdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/CheckoutRequest
+    responses:
+      '201':
+        description: Redirect to Stripe.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/RedirectUrl
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '503':
+        $ref: ../components/errors.yaml#/ServiceUnavailable
+portal:
+  post:
+    operationId: createPortalSession
+    tags: [billing]
+    summary: Stripe Customer Portal session.
+    x-milestone: M12
+    x-permission: billing.portal (aal2)
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+    responses:
+      '201':
+        description: Redirect to Stripe.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/RedirectUrl
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
