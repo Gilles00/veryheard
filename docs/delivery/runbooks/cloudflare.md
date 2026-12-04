@@ -34,3 +34,6 @@ for monthlies), lifecycle rules, an access key scoped to that bucket only (GitHu
 
 `security@`, `privacy@`, `support@` → the right inboxes; catch-all off. Email Routing only receives; everything
 Veryheard sends goes through Brevo from `mail.veryheard.com`, with replies to `support@` **DEFAULT**.
+Before any staging or production email, run the sender-domain check in
+`docs/delivery/work-items/m1/M1.3c-me-endpoints-auth-setup.md` (Brevo authentication, DNS from two resolvers, DKIM and
+DMARC pass at Gmail and Outlook, webhook token) and record here what Brevo allows for open and click tracking.

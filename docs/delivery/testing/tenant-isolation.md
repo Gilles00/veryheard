@@ -26,7 +26,7 @@ no grant and one with an active grant on one case of A; an anonymous user. Helpe
 | Platform support with a grant selects the granted case | rows, and a `support_access_reads` row is written |
 | `veryheard_api` without `set role` | permission denied |
 | `app.search_kb_for_agent` called with an agent version of org A while acting for org B, or with a customer-facing version | only org A's allowed public collections; never internal collections, unpublished or expired articles (D-154) |
-| Any role reads `private.mfa_backup_codes`, `mfa_email_challenges`, `session_step_ups`, `account_recovery_requests` | permission denied (only command functions touch them) |
+| Any role reads `private.mfa_backup_codes`, `mfa_email_challenges`, `session_step_ups`, `account_recovery_requests`, `auth_admin_intents`, `session_revocations` | permission denied (only command functions touch them) |
 | A step-up row for session S1 used by session S2 of the same user | `private.aal2()` false |
 | User reads another user's `security_events` | 0 rows |
 

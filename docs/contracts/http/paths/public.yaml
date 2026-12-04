@@ -102,7 +102,7 @@ security_not_me:
     description: |
       M1.9. The token is the one in that notice email (`private.security_notice_tokens`, single use, 7 days).
       Effects as `POST /v1/me/recovery/not-me` for the account the notice was about: cancel any open recovery, lock
-      recovery for 24 hours, sign out every session of that account (D-181 DEFAULT), `security_events`
+      recovery for 24 hours, sign out every session of that account (a session revocation at once, then Auth, D-185), `security_events`
       (`not_me_reported`), `org_audit_log` for staff and a `security.notice` to the account. An owner or admin who got
       a notice about a member can use their own link the same way. Unknown token → `404`; used or expired → `410`.
     parameters:

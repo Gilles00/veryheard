@@ -457,8 +457,8 @@ member_two_step_reset:
     x-throttle: team_changes
     description: |
       M1.9. Refused on yourself and, unless the caller is an owner, on an owner (`403 FORBIDDEN`). Removes the
-      member's passkeys and authenticator factors (Auth admin API before commit, D-181 DEFAULT), their backup codes
-      and step-ups; writes `security_events` (`two_step_reset`), `org_audit_log` with the reason, and a
+      member's passkeys and authenticator factors (Auth admin API, journalled under D-185), their backup codes
+      and step-ups; a reset already pending for the member → `409 CONFLICT`; writes `security_events` (`two_step_reset`), `org_audit_log` with the reason, and a
       `security.notice` (the member is emailed and must set up two-step at the next sign-in).
     parameters:
       - $ref: ../components/parameters.yaml#/OrgId
@@ -478,6 +478,8 @@ member_two_step_reset:
         $ref: ../components/errors.yaml#/Forbidden
       '404':
         $ref: ../components/errors.yaml#/NotFound
+      '409':
+        $ref: ../components/errors.yaml#/Conflict
       '503':
         $ref: ../components/errors.yaml#/ServiceUnavailable
 invitations:

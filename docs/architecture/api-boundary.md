@@ -8,7 +8,7 @@ Three ways code reaches data (D-111, D-113). Anything not listed here is not all
 |---|---|---|---|---|---|---|
 | Customer web, Flutter, widget | ✅ bearer token | ❌ | ❌ | ✅ | ✅ join private topics | ✅ upload/download only through signed URLs from the API |
 | Workspace and console web | ✅ | ❌ | ❌ | ✅ | ✅ | ✅ signed URLs |
-| Django request handlers | — | — | ✅ as `authenticated` (caller's claims) or `anon` | JWKS; the admin API only through `core/auth_admin.py` for the D-181 security operations, after their command | `realtime.send` happens in SQL triggers | ✅ signs URLs with the service key (scoped helper) |
+| Django request handlers | — | — | ✅ as `authenticated` (caller's claims) or `anon` | JWKS; the admin API only through `core/auth_admin.py` for the D-181 security operations, after their command has journalled an intent (D-185) | `realtime.send` happens in SQL triggers | ✅ signs URLs with the service key (scoped helper) |
 | Django job consumers (`@system_task`) | — | ✅ receives | ✅ `private.*` system functions as `service_worker` | Admin API for account deletion and `jobs.security` (D-181) | — | ✅ delete / scan objects |
 | `pg_cron` | — | ✅ via `pg_net` (signed) | ✅ `private.*` | — | — | — |
 | Edge functions | — | — | ✅ `private.ingest_provider_event` only | Auth hook payloads | — | — |

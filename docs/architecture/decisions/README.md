@@ -9,7 +9,7 @@ Open questions (`Q-xxx`) are in `open-questions.md`; nothing that depends on a *
 |---|---|
 | `product-and-scope.md` | Category, launch markets, scope, company sign-up (D-170), plans, trial, payments model |
 | `stack-and-architecture.md` | Stack, Django/Supabase boundary, tenancy, schemas, jobs, contracts, regions, versions; error monitoring (D-182) and email (D-183); *M0 spike results* (filled by M0.2 and M0.4) |
-| `security-and-privacy.md` | Identities, sign-up and sign-in by audience (D-171), two-step sign-in, passkeys and recovery (D-164–D-166, D-172, D-173), the Auth admin API for security operations (D-181 DEFAULT), tokens, minimum data, secrets, web security, rate limits, security operations (D-167) |
+| `security-and-privacy.md` | Identities, sign-up and sign-in by audience (D-171), two-step sign-in, passkeys and recovery (D-164–D-166, D-172, D-173), the Auth admin API for security operations and its journal and reconciliation (D-181, D-185 DEFAULT), tokens, minimum data, secrets, web security, rate limits, security operations (D-167) |
 | `chat-and-data-layers.md` | Conversations, layers, idempotency, realtime, chat feature set |
 | `ai.md` | Veryheard AI, AI-first features, gateway, providers, vectors, evals, setup assist, the company AI agent, AI agents (D-153–D-160), companies' own AI provider keys (D-179, D-180), pilot route and embedding fallback policy (D-184) |
 | `trust-claims-and-outreach.md` | Unclaimed companies, claims, verification, calls and texts to businesses |
@@ -32,7 +32,7 @@ Open questions (`Q-xxx`) are in `open-questions.md`; nothing that depends on a *
 
 ## Next free IDs
 
-`D-185`, `Q-056`.
+`D-186`, `Q-056`.
 
 ## Decisions changed by the stack choice (2026-11-25)
 

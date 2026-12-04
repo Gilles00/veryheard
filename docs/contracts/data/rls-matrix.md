@@ -29,7 +29,7 @@ Customers never read L1/L2 tables (D-014, D-122).
 | `ai_runs`, `notice_opt_outs` | platform roles (`product_ops`, `trust_reviewer`) | functions and jobs |
 | `company_contact_points` | the customer who added the row; members after the claim | `submit_intake`, `add_company_contact`, `org_*` RPCs |
 | `claim_notices`, `outreach_calls`, `org_claims`, `pending_contact_shares` | claimant (own claim, safe fields); members after the claim; trust reviewers | claim RPCs, jobs, `platform_decide_claim` |
-| `domain_events`, `private.*` (including `session_step_ups`, `mfa_email_challenges`, `mfa_backup_codes`, `account_recovery_requests`, `security_events`, `security_notice_tokens`, `org_signup_answers`) | none; people read their own security data only through `my_security_overview`, `my_auth_sessions` and the security-events read function | RPCs and jobs |
+| `domain_events`, `private.*` (including `session_step_ups`, `mfa_email_challenges`, `mfa_backup_codes`, `account_recovery_requests`, `security_events`, `security_notice_tokens`, `org_signup_answers`, `auth_admin_intents`, `session_revocations`) | none; people read their own security data only through `my_security_overview`, `my_auth_sessions` and the security-events read function | RPCs and jobs |
 
 ## Further tables
 

@@ -55,7 +55,7 @@ Written by RPCs in the same transaction (D-021). Each has `type`, `version`, `or
 | `membership.invited` | invitation | `invitation_id`, `role_key`, `resend` (no email address) |
 | `membership.changed` | membership | `membership_id`, `user_id`, `change` (`joined`, `role_changed`, `suspended`, `reactivated`, `removed`, `invitation_revoked`), `role_key?`, `previous_role_key?` |
 | `security.notice` | profile | `user_id`, `kind` (a `security_event_kind`), `notify_org_admins` (bool), `org_ids[]`, `recovery_request_id?`, `security_event_id?` |
-| `security.recovery_completed` | profile | `user_id`, `recovery_request_id` (written by `private.complete_eligible_recoveries`; the `security` consumer deletes the factors by admin call, D-181) |
+| `security.recovery_completed` | profile | `user_id`, `recovery_request_id` (written by `private.complete_eligible_recoveries`; the `security` consumer deletes the factors by admin call through an Auth intent, D-181, D-185) |
 | `flag.changed` | flag | `flag_key`, `default_on` |
 
 `security.notice` carries no code, token or email: the `notify` consumer looks the address up, creates one

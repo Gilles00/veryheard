@@ -49,6 +49,7 @@ of cap; Stripe webhook failures; Supabase advisor new security warning; certific
 | 403 or 404 on ids from one user | > 50 in 5 minutes | Possible id guessing (IDOR probe): block the token, read the routes |
 | 429 rate-limit responses | > 5 % of requests on a route for 10 minutes | Abuse or a client bug |
 | Audit chain check fails or differs from the R2 anchor | Every time | Sev 1 |
+| An Auth intent is `stuck` (Auth and database disagree, D-185) | Every time | Sev 2: compare Auth with the intent, finish or fail it by hand, record the cause |
 | Supabase advisor new security warning; gitleaks or CodeQL alert on `develop` | Every time | `sec:` PR the same day |
 | Answer-check failures (AI) | > 5 % of autonomous sends in an hour | Consider the company or route kill switch |
 | AI agent auto-paused; prompt-injection pattern flagged by message analysis | Every time (company admins; daily digest to Gordon) | Review the answers involved |

@@ -353,9 +353,10 @@ factor:
     description: |
       Needs `aal2`. The command checks the factor belongs to the caller and refuses removing the last passkey or
       authenticator app while two-step is required for them (`409 LAST_REQUIRED_METHOD`), then records
-      `security_events` (`method_removed`), `org_audit_log` for staff and a `security.notice` event. Django then
-      removes the factor through the Auth admin API before the transaction commits (D-181 DEFAULT); if that call
-      fails the transaction rolls back and the API answers `503 UPSTREAM_UNAVAILABLE`.
+      `security_events` (`method_removed`), `org_audit_log` for staff and a `security.notice` event once Auth has removed
+      the factor (D-181, D-185: intent, Auth call, completion). A removal already pending → `409 CONFLICT`. An Auth
+      timeout or failure → `503 UPSTREAM_UNAVAILABLE` with the intent left for `jobs.security` to finish or fail; re-read
+      `GET /v1/me/security`.
     responses:
       '204':
         description: Removed.
@@ -385,9 +386,10 @@ password:
       MFA_REQUIRED` (two-step needed) or `403 FORBIDDEN` (sign in again). Customers (no membership, no platform role)
       get `403 FORBIDDEN` (D-094: customers have no password). Django checks length and the leaked-password list
       (`fields.password`: `PASSWORD_TOO_SHORT`, `PASSWORD_TOO_LONG`, `PASSWORD_LEAKED`), the command records
-      `security_events` (`password_changed`), `org_audit_log` per organisation and a `security.notice` event, then
-      Django sets the password and signs out every other session through the Auth admin API before commit
-      (D-181 DEFAULT).
+      `security_events` (`password_changed`), `org_audit_log` per organisation and a `security.notice` event once Auth has
+      set the password (D-181, D-185). The intent commits a session revocation keeping only this session, so every
+      other session is refused from then on. A change already pending → `409 CONFLICT`; an Auth timeout → `503
+      UPSTREAM_UNAVAILABLE` and `jobs.security` decides from the stored-hash fingerprint whether the change happened.
     requestBody:
       required: true
       content:
@@ -401,6 +403,8 @@ password:
         $ref: ../components/errors.yaml#/Unauthorized
       '403':
         $ref: ../components/errors.yaml#/Forbidden
+      '409':
+        $ref: ../components/errors.yaml#/Conflict
       '422':
         $ref: ../components/errors.yaml#/Unprocessable
       '429':
@@ -435,8 +439,8 @@ session:
       - $ref: ../components/parameters.yaml#/AuthSessionId
     description: |
       M1.9. The session must belong to the caller and not be the current one (use the client's sign-out for that,
-      `409 INVALID_STATE`). Revocation method per the M1.4 Auth check (deleting the `auth.sessions` row from a
-      `security definer` function, or the Auth admin API, D-181 DEFAULT). Writes `security_events`
+      `409 INVALID_STATE`). A `private.session_revocations` row ends the session for the API at once; Auth's own copy is
+      removed by deleting the `auth.sessions` row from SQL or by the Auth admin API, per the M1.4a check (D-181, D-185). Writes `security_events`
       (`sessions_revoked`).
     responses:
       '204':
@@ -524,8 +528,8 @@ recovery_verify:
     x-throttle: two_step_codes
     description: |
       M1.9. Same session that started the request; 5 tries; 10 minutes. Kind `email`: completes at once: every
-      passkey and authenticator factor and every backup code of the person is removed (Auth admin API before
-      commit, D-181 DEFAULT), this session gets a `recovery_setup` step-up, other sessions are signed out, and
+      passkey and authenticator factor and every backup code of the person is removed (factors by the Auth admin API
+      under D-185; other sessions revoked in the database at once), this session gets a `recovery_setup` step-up, and
       `security_events` (`recovery_completed`) and a `security.notice` are written; the person must add a new method
       before anything else (`must_set_up_method` in `GET /v1/me`). Kind `sole_owner_email`: status `waiting`,
       `eligible_at` = now + 24 hours; `private.complete_eligible_recoveries(p_now)` completes it then.
@@ -583,8 +587,8 @@ recovery_not_me:
     x-command: app.report_not_me
     x-throttle: security_changes
     description: |
-      M1.9. Cancels any open recovery request, locks recovery for 24 hours, signs out every other session (D-181
-      DEFAULT) and writes `security_events` (`not_me_reported`), `org_audit_log` for staff and a `security.notice`.
+      M1.9. Cancels any open recovery request, locks recovery for 24 hours, signs out every other session (a
+      session revocation at once, then Auth, D-185) and writes `security_events` (`not_me_reported`), `org_audit_log` for staff and a `security.notice`.
       The email link version for people who are not signed in is `POST /v1/public/security/not-me`.
     requestBody:
       content:

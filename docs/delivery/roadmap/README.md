@@ -26,6 +26,8 @@ one is `DONE`, unless Gordon says so. Before the first item of a milestone, writ
 ## Phase 1 — First release (M0–M14)
 
 See [V1 implementation handoffs](../v1-handoffs.md) for milestone interfaces, account timing and go-live evidence.
+Each milestone file also has a *Handoff and sign-off* list: its open boxes are closed in the milestone's work-items PR,
+or by Gordon where a box names him, before the first build item starts (a box may name a later point, such as go-live).
 Customers and staff on phones use the web app (PWA) in Phase 1; the Flutter app is M25 in Phase 2 (D-176). Rows that
 once said *web and Flutter* now build the web part only.
 

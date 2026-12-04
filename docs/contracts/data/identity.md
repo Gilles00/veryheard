@@ -64,6 +64,19 @@ Rules: `docs/features/identity-and-membership/README.md`, `docs/architecture/ten
   `used_at?`. Created by the `notify` consumer when it sends a security notice; one token per recipient; used by
   `POST /v1/public/security/not-me`.
 
+## Auth actions journal (D-185; M1.4a)
+
+- `private.auth_admin_intents`: `id` (the operation id), `user_id` (the person whose Auth state changes), `kind`
+  (`delete_factors`, `sign_out_sessions`, `set_password`), `factor_ids uuid[]`, `session_ids uuid[]`, `keep_session_id?`,
+  `password_fingerprint bytea?` (SHA-256 of `auth.users.encrypted_password` when the intent was written; never the
+  password), `command` (the command that wrote it), `actor_user_id`, `effects jsonb` (what completion writes: event kinds,
+  organisation ids, the reset reason; no email, code or token), `status` (`pending`, `done`, `failed`, `stuck`),
+  `attempts`, `last_error_code?` (no personal data), `created_at`, `completed_at?`. Unique pending row per
+  `(user_id, kind)`. Kept 90 days after completion. No client grants.
+- `private.session_revocations`: `id`, `user_id`, `revoked_before timestamptz`, `keep_session_id?`, `reason` (`password_changed`,
+  `not_me`, `recovery_completed`, `user_request`), `intent_id?`, `created_at`. `private.session_active(p_session_id)` is false
+  for a session of that person created before `revoked_before`, except `keep_session_id`. Kept 90 days.
+
 ## Auth checks (M1.4a)
 
 Answers about the installed Supabase Auth that pick a mechanism in M1.4 and M1.9. **Not run yet** (M1.4a fills them in).

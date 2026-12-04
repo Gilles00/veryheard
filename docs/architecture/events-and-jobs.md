@@ -27,7 +27,7 @@ contract in `docs/contracts/events/README.md`.
 | `billing` | Stripe events from `inbox`, seat changes | `jobs.billing` | Syncs subscriptions, seats and usage to Stripe and back |
 | `webhooks_out` | Phase 2 company webhooks | `jobs.webhooks_out` | Signed deliveries with retries |
 | `exports`, `deletions` | data-rights requests | `jobs.exports`, `jobs.deletions` | Build ZIPs in the `exports` bucket; run deletion pipelines with receipts |
-| `security` | `security.recovery_completed` (M1.9) | `jobs.security` | Deletes the person's two-step factors through the Auth admin API after a sole owner's 24-hour recovery completes (D-173, D-181 DEFAULT); idempotent per event |
+| `security` | `security.recovery_completed` (M1.9); `pg_cron` pings for due Auth intents | `jobs.security` | Reconciles pending Auth intents with Auth's actual state (D-185), and deletes the person's two-step factors through the Auth admin API after a sole owner's 24-hour recovery completes (D-173, D-181 DEFAULT); idempotent per event |
 
 Consumer rules:
 
@@ -57,6 +57,7 @@ Consumer rules:
 | Auto-close resolved cases, close reopen windows | `private.auto_close_cases(now())` | every 15 minutes |
 | Grant, support-access and claim expiry (status only; checks use time anyway; invitations store no expired status) | `private.expire_grants(now())` | every minute |
 | Sole owners' recoveries that reached their 24 hours (D-173) | `private.complete_eligible_recoveries(now())` | every minute |
+| Auth intents still pending after 2 minutes (D-185) | `private.due_auth_admin_intents(now())` → `jobs.security` | every minute |
 | Pending-company follow-ups (14 and 60 days) | `private.pending_company_followups(now())` | daily |
 | Retention and deletion sweeps | `private.run_retention(now())` (rows) + `deletions` queue (files, processors) | daily |
 | Company AI agent timers: overdue AI reviews, unclaimed hand-offs (supervisor alert), WhatsApp window closing on a waiting draft (D-147–D-149) | `private.run_ai_agent_timers(now())` | every minute |

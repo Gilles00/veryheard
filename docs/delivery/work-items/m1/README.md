@@ -1,8 +1,8 @@
 # M1 work items
 
-One file per pull request. Every migration and every command function is its own PR (D-052); a read function that serves exactly one command ships in that command's PR and says so. Gordon reviews this folder (`docs(work-items): m1`) before building starts; merging it also confirms D-181 unless he changes it.
+One file per pull request. Every migration and every command function is its own PR (D-052); a read function that serves exactly one command ships in that command's PR and says so. Gordon reviews this folder (`docs(work-items): m1`) before building starts; merging it also confirms D-181 and D-185 unless he changes them.
 
-**Gates**: email goes through Brevo (D-183); staging and production send once Gordon has created the Brevo account and authenticated `mail.veryheard.com` (P0.5), while local and CI use the mail catcher. D-181 DEFAULT (Auth admin API for security operations) must stand before M1.4h and M1.9n. Every screen is in Figma as *draft*: no UI item starts until Gordon marks its frames Ready for dev (D-161).
+**Gates**: email goes through Brevo (D-183); staging and production send once Gordon has created the Brevo account and authenticated `mail.veryheard.com` (P0.5), while local and CI use the mail catcher. D-181 and D-185 DEFAULT (Auth admin API for security operations, and its journal and reconciliation) must stand before M1.4h and M1.9n. Every screen is in Figma as *draft*: no UI item starts until Gordon marks its frames Ready for dev (D-161).
 
 | ID | Item | Kind | Depends on | Status |
 |---|---|---|---|---|
@@ -19,12 +19,13 @@ One file per pull request. Every migration and every command function is its own
 | M1.4b | [Read function `my_security_overview`](M1.4b-my-security-overview.md) | cmd | M1.4a | TODO |
 | M1.4c | [Command `create_backup_codes`](M1.4c-create-backup-codes.md) | cmd | M1.4a | TODO |
 | M1.4d | [Command `consume_backup_code` (with `my_backup_code_hashes`)](M1.4d-consume-backup-code.md) | cmd | M1.4a | TODO |
-| M1.4e | [Command `remove_my_two_step_method`](M1.4e-remove-my-two-step-method.md) | cmd | M1.4a | TODO |
-| M1.4f | [Command `change_my_password`](M1.4f-change-my-password.md) | cmd | M1.4a | TODO |
+| M1.4e | [Command `remove_my_two_step_method`](M1.4e-remove-my-two-step-method.md) | cmd | M1.4a, M1.4k | TODO |
+| M1.4f | [Command `change_my_password`](M1.4f-change-my-password.md) | cmd | M1.4a, M1.4k | TODO |
 | M1.4g | [Command change: `auth_context` adds `two_step`](M1.4g-auth-context-two-step.md) | cmd | M1.4a, M1.3a | TODO |
-| M1.4h | [Two-step, password and session-check plumbing in Django (API)](M1.4h-two-step-api.md) | api, auth | M1.4b, M1.4c, M1.4d, M1.4e, M1.4f, M1.4g | TODO |
+| M1.4h | [Two-step, password and session-check plumbing in Django (API)](M1.4h-two-step-api.md) | api, auth | M1.4b, M1.4c, M1.4d, M1.4e, M1.4f, M1.4g, M1.4k | TODO |
 | M1.4i | [Workspace and console sign-in, forgot password, two-step check, workspace choice (A50–A53, A57, S00–S00b)](M1.4i-staff-sign-in-web.md) | web, infra, auth | M1.4h, M0.11 | TODO |
 | M1.4j | [Two-step setup with an authenticator app and backup codes (A54)](M1.4j-two-step-setup-web.md) | web, auth | M1.4i | TODO |
+| M1.4k | [Command `complete_auth_admin_intent` (with `due_auth_admin_intents`)](M1.4k-complete-auth-admin-intent.md) | cmd | M1.4a | TODO |
 | M1.5a | [Migration: `org_invitations`](M1.5a-invitations-table.md) | db | M1.1b, M1.2b | TODO |
 | M1.5b | [Command `org_invite_member`](M1.5b-org-invite-member.md) | cmd | M1.5a | TODO |
 | M1.5c | [Command `org_resend_invitation`](M1.5c-org-resend-invitation.md) | cmd | M1.5b | TODO |
@@ -48,15 +49,15 @@ One file per pull request. Every migration and every command function is its own
 | M1.9a | [Migration: email challenges, recovery requests, notice tokens, the `security` queue](M1.9a-recovery-tables.md) | db | M1.4a, M1.2b | TODO |
 | M1.9b | [Command `begin_email_step_up`](M1.9b-begin-email-step-up.md) | cmd | M1.9a | TODO |
 | M1.9c | [Command `verify_email_step_up`](M1.9c-verify-email-step-up.md) | cmd | M1.9b | TODO |
-| M1.9d | [Command `revoke_my_session` (with `my_auth_sessions`)](M1.9d-revoke-my-session.md) | cmd | M1.4a | TODO |
-| M1.9e | [Command `revoke_my_other_sessions`](M1.9e-revoke-my-other-sessions.md) | cmd | M1.9d | TODO |
+| M1.9d | [Command `revoke_my_session` (with `my_auth_sessions`)](M1.9d-revoke-my-session.md) | cmd | M1.4a, M1.4k | TODO |
+| M1.9e | [Command `revoke_my_other_sessions`](M1.9e-revoke-my-other-sessions.md) | cmd | M1.9d, M1.4k | TODO |
 | M1.9f | [Command `org_update_security_policy` (with `org_preview_security_policy`)](M1.9f-org-update-security-policy.md) | cmd | M1.4a | TODO |
-| M1.9g | [Command `org_reset_member_two_step`](M1.9g-org-reset-member-two-step.md) | cmd | M1.4a, M1.5a | TODO |
+| M1.9g | [Command `org_reset_member_two_step`](M1.9g-org-reset-member-two-step.md) | cmd | M1.4a, M1.5a, M1.4k | TODO |
 | M1.9h | [Command `begin_recovery`](M1.9h-begin-recovery.md) | cmd | M1.9a | TODO |
-| M1.9i | [Command `verify_recovery`](M1.9i-verify-recovery.md) | cmd | M1.9h | TODO |
+| M1.9i | [Command `verify_recovery`](M1.9i-verify-recovery.md) | cmd | M1.9h, M1.4k | TODO |
 | M1.9j | [Command `cancel_recovery`](M1.9j-cancel-recovery.md) | cmd | M1.9h | TODO |
-| M1.9k | [Command `report_not_me`](M1.9k-report-not-me.md) | cmd | M1.9a | TODO |
-| M1.9l | [Command `report_not_me_by_token`](M1.9l-report-not-me-by-token.md) | cmd | M1.9a | TODO |
+| M1.9k | [Command `report_not_me`](M1.9k-report-not-me.md) | cmd | M1.9a, M1.4k | TODO |
+| M1.9l | [Command `report_not_me_by_token`](M1.9l-report-not-me-by-token.md) | cmd | M1.9a, M1.4k | TODO |
 | M1.9m | [System function `complete_eligible_recoveries`](M1.9m-complete-eligible-recoveries.md) | cmd | M1.9i | TODO |
 | M1.9o | [Command change: `auth_context` records sign-ins](M1.9o-auth-context-sign-ins.md) | cmd | M1.9a, M1.4g | TODO |
 | M1.9n | [Security, sessions and recovery endpoints; security notices; `jobs.security` (API)](M1.9n-security-recovery-api.md) | api, auth | M1.9b–M1.9m, M1.9o, M1.4h | TODO |

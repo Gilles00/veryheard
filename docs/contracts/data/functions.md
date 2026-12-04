@@ -63,8 +63,11 @@ Every command below follows `docs/architecture/api-boundary.md` §4 (`security d
 listed codes as `P0001`, writes `org_audit_log` / `platform_audit_log` through `private.audit_org(...)` /
 `private.audit_platform(...)` and events through `private.emit_event(...)` in the same transaction. Tokens arrive
 as `p_token_hash bytea` (SHA-256 computed by Django) and codes as `p_code_hmac bytea` (HMAC computed by Django), so
-no raw secret reaches SQL or its logs. "Admin call" = the Auth admin API call Django makes after the command and
-before commit (D-181 DEFAULT); if it fails, the transaction rolls back.
+no raw secret reaches SQL or its logs. **Auth actions (D-181, D-185):** a row that ends with "then admin call(s)" is
+two-phase. The command makes its checks, writes `private.auth_admin_intents` (and, for sign-outs,
+`private.session_revocations`) and commits; Django makes the Auth admin call; then
+`app.complete_auth_admin_intent(p_intent_id, p_outcome)` writes the row's other effects exactly once. A second pending
+intent of the same kind for the same person raises `CONFLICT` (a sign-out reuses the pending one).
 
 ### Identity and organisations (M1.1, M1.3, M1.6, M1.10)
 
@@ -105,6 +108,13 @@ before commit (D-181 DEFAULT); if it fails, the transaction rolls back.
 | `org_update_security_policy(p_org_id, p_two_step_required_for, p_role_keys, p_allowed_methods, p_passkeys_required_for_admins, p_session_idle_hours) → jsonb` | `settings.manage` and `aal2` | `NOT_FOUND`, `MFA_REQUIRED`, `VALIDATION_FAILED` (`METHOD_REQUIRED`, `UNKNOWN_ROLE`) | `org_security_policies`; audit with before and after |
 | `org_preview_security_policy(…same…) → jsonb` | `settings.manage` | as above | Read only |
 | `org_reset_member_two_step(p_membership_id, p_reason) → void` | `team.manage` and `aal2` on the row's org | `NOT_FOUND`, `FORBIDDEN` (yourself; an owner by a non-owner), `MFA_REQUIRED` | Deletes the member's backup codes and step-ups; `security_events` `two_step_reset`; audit with reason; event `security.notice`; then admin calls: delete each of the member's factors |
+
+### Auth action completion and reconciliation (M1.4, D-185)
+
+| Command → returns | Who | Checks → codes | Effects |
+|---|---|---|---|
+| `complete_auth_admin_intent(p_intent_id, p_outcome) → void` (`p_outcome` `done` or `failed`) | `authenticated` (the request that wrote the intent) and `service_worker` (`jobs.security`) | `NOT_FOUND` (another person's intent, for `authenticated`); a `done` or `failed` intent is left unchanged and returns without error (idempotent) | `done`: the effects stored on the intent (security events, audit rows, notices, backup codes and step-ups removed), `completed_at`; `failed`: status only, plus `last_error_code` |
+| `private.due_auth_admin_intents(p_now) → setof private.auth_admin_intents` | `service_worker` | — | Read: `pending` intents older than 2 minutes, oldest first; marks `stuck` (and writes a dead letter) those past 8 attempts or one hour |
 
 ### Recovery (M1.9, D-173)
 
