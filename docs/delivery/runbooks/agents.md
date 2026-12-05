@@ -1,56 +1,71 @@
-# Claude Code subagents and guardrails (D-169)
+# Claude Code agents and guardrails (D-169, D-191)
 
-Claude Code builds Veryheard through a main session and a small team of project subagents in `.claude/agents/`.
-Each subagent starts with a fresh context, its own instructions and a limited set of tools; it inherits the project's
-permission rules and the guard hook. The main session keeps the work item, the plan and every question to Gordon.
+The main Claude Code session builds every Veryheard work item itself (D-191). Two project subagents in
+`.claude/agents/` review it; each starts with a fresh context, its own instructions and read-only tools, and inherits
+the project's permission rules and the guard hook. The main session keeps the work item, the plan and every question
+to Gordon. Gordon merges every PR.
 
 ## The team
 
-| Subagent | Does | Can edit | Effort | Model (D-190) |
+| Who | Does | Can edit | Model | Effort |
 |---|---|---|---|---|
-| `planner` | Reads the work item and linked docs; returns steps, files, tests, questions, risks | No | high | Sonnet |
-| `db-builder` | One migration, RLS change or command function, with pgTAP tests and the data contract | Yes | xhigh | Opus |
-| `api-builder` | Django endpoints and jobs from the OpenAPI contract, authz tests, codegen | Yes | high | session's |
-| `web-builder` | Web screens from Figma node IDs with the design system; stops when a screen is not in Figma | Yes | high | session's |
-| `test-writer` | Isolation, layer, authz and two-step tests from the contract, without reading the implementation | Yes (tests) | xhigh | Opus |
-| `reviewer` | Review against `AGENTS.md` › Code Review Rules; P0/P1 only | No | high | session's; Sonnet for docs-only or routine PRs |
-| `security-reviewer` | Deep review for auth, RLS, billing, AI safety, webhooks, uploads, secrets, CI | No | xhigh | Opus |
+| Main session | Plans, writes the security tests from the contract, builds contract → migration → API → UI, runs the checks, opens the PR | Yes | Sonnet; Opus for high-risk work (below) | `high`; `xhigh` on Opus for high-risk work; `medium` for docs and small fixes |
+| `reviewer` | Reviews every code PR against `AGENTS.md` › Code Review Rules; P0/P1 only | No | Sonnet | `high` |
+| `security-reviewer` | Also reviews PRs that touch auth, two-step sign-in, RLS, command functions, billing, AI safety, webhooks, uploads, secrets or CI; checks the security tests cover the contract | No | Opus | `xhigh` |
 
-The Flutter app has its own developer; `web-builder` notes parity changes instead of editing `apps/mobile`.
+Docs-only PRs get no review agent. Codex is not used (D-191; `codex-review.md` applies only if it comes back). The
+Flutter app has its own developer; the main session notes parity changes the mobile app needs instead of editing
+`apps/mobile`.
+
+**High-risk work** means migrations, RLS, command functions, auth, billing, AI safety and security work. For it the
+main session switches to Opus (`/model opus`) at `xhigh`; it also switches to Opus whenever Sonnet fails the same step
+twice, and back to Sonnet when the risky part is done.
+
+Area instructions (what to read first, the steps for that area) live in path-scoped rules in `.claude/rules/`
+(`database.md`, `api.md`, `web.md`, `security.md`). Each loads only when Claude works on files matching its
+`paths:`, so sessions that never touch an area do not pay for its instructions. They point at `AGENTS.md`; they do
+not repeat it.
 
 ## How a work item runs
 
-1. Main session: read the work item; ask `planner` for the plan; post the plan and questions to Gordon; wait for
-   answers to blocking questions (CLAUDE.md step 2).
-2. Build in order **contract → migration → API → UI**, one subagent at a time per area: `db-builder` (own PR),
-   `test-writer` for that PR's isolation tests, then `api-builder`, then `web-builder`.
-3. Main session runs the full checks (`pnpm lint`, `typecheck`, `test`, `db:test`, `api:test`, `contracts:check`).
-4. `reviewer` on the branch; `security-reviewer` too when `planner` flagged a risk. The main session fixes every P0/P1
-   (through the builder subagent), re-runs the reviewer, then opens the PR and posts the final report as a comment
+1. Read `docs/README.md`, the work item and only the documents it links; look decisions up by ID
+   (`grep -n "D-161" docs/architecture/decisions/*.md`). Reply with the plan (steps, files, tests, questions) and wait
+   for answers to blocking questions.
+2. Build on a branch in order **contract → security tests from the contract → migration → API → UI**. The security
+   tests (isolation, layers, authz, two-step) are written from the contract and the rules before the implementation
+   and committed first, so they test what the contract promises rather than what the code does. Every migration, RLS
+   change and command function is its own PR (D-052).
+3. Run the full checks (`pnpm lint`, `typecheck`, `test`, `db:test`, `api:test`, `contracts:check`).
+4. Review per D-191: `reviewer` on every code PR, plus `security-reviewer` where it applies; none for docs-only PRs.
+   Fix every P0/P1, re-check only the fix commits, open the PR and post the final report as a comment
    (`code-review.md`). Stop.
+5. After Gordon's review: read his comments, fix each P0/P1 or reply with evidence, push, re-check the fix commits,
+   stop. `/clear` after the PR merges.
 
-## Keeping subagent cost down (D-190)
+## Keeping cost down (D-190, D-191)
 
-Quality comes from the right reviewer looking at the right diff, not from long open-ended runs.
+Quality comes from the right reviewer looking at the right diff, and the strongest model on the risky steps, not from
+long open-ended runs.
 
-1. **Bounded briefs.** Give a subagent the work item path, the diff range or files, the decisions that apply and a
-   checklist taken from `AGENTS.md` › Code Review Rules; ask reviewers for P0/P1 only. Ask for adversarial probing
-   (trying bypasses, building throwaway repositories) only for auth, RLS, command functions, billing or webhook
-   changes, and say so in the brief.
-2. **One full review, then focused re-checks.** Run `reviewer` (and `security-reviewer` where it applies) once on the
-   finished branch. After fixing its findings, re-check only the fix commits (`git show <fix>`), not the whole branch
-   again.
-3. **Only the reviewers that apply.** `security-reviewer` only for auth, RLS, command functions, billing, AI safety,
-   webhooks, uploads, secrets or CI; never for docs-only PRs. No `planner` for small fixes (CLAUDE.md step 6).
-4. **Model and effort match the task.** The table above sets each subagent's model and effort in its file in
-   `.claude/agents/`. The main session passes `model: sonnet` to `reviewer` for docs-only or routine PRs, and keeps the
-   session's model for anything with code.
-5. **Quiet tool output.** No long log dumps or repeated watch output in the main session; read the failing step, not
-   the whole log. `/clear` after each merged PR.
+1. **Bounded briefs.** Give a reviewer the work item path, the diff range, the decisions that apply and a checklist
+   taken from `AGENTS.md` › Code Review Rules; ask for P0/P1 only. Ask for adversarial probing (trying bypasses,
+   building throwaway repositories) only for auth, RLS, command functions, billing or webhook changes, and say so in
+   the brief.
+2. **One full review, then focused re-checks.** Run the reviewers that apply once on the finished branch. After fixing
+   their findings, re-check only the fix commits (`git show <fix>`), not the whole branch again.
+3. **Only the reviewers that apply.** `reviewer` for every code PR; `security-reviewer` only for the high-risk areas
+   above; no review agent for docs-only PRs.
+4. **Model and effort match the task.** Main session on Sonnet at `high`; Opus at `xhigh` only for high-risk work or
+   after Sonnet fails the same step twice; `medium` for docs and small fixes. Each subagent's model and effort are set
+   in its file in `.claude/agents/`.
+5. **Read only what the task needs.** The read-first table in `CLAUDE.md`, decisions by ID, the screen inventory's
+   index and then only the page file you need (`docs/design/figma-index/screen-inventory.md`).
+6. **Quiet tool output.** No long log dumps or repeated watch output; read the failing step, not the whole log.
+   `/clear` after each merged PR. One work item per session.
 
 ## Parallel work
 
-- Inside one work item, only read-only work runs in parallel (planning, reviews, looking things up).
+- Inside one work item, only read-only work runs in parallel (reviews, looking things up).
 - Separate work items can run at the same time, each in its own git worktree and Claude Code session
   (`git worktree add ../veryheard-m1-5 -b feat/m1-invitations develop`). Pick items that do not touch the same
   migration sequence, contract file or screen. Migrations from parallel branches are renumbered at rebase, never
@@ -58,14 +73,12 @@ Quality comes from the right reviewer looking at the right diff, not from long o
 
 ## Does this change code quality?
 
-- **Helps**: smaller, focused contexts; a reviewer and a test writer who did not write the code; the plan is checked
-  before code exists.
-- **Costs**: more tokens and a little more time per item; a subagent does not see the conversation, so the main
-  session must pass the work item path, the decisions that apply and Gordon's answers in its prompt.
-- **Rules that keep quality up**: one writer per area at a time; every subagent reads `AGENTS.md`; nothing merges
-  without `ci-ok` and a review with no open P0/P1; if a subagent's result looks wrong, the main session re-runs or
-  fixes it rather than passing it on.
-- Small fixes (a typo, one test) do not need subagents; the main session does them directly.
+- **Keeps**: a reviewer that did not write the code on every code PR; a second, deeper security reviewer on the risky
+  ones; security tests written from the contract before the implementation; every guardrail below.
+- **Gives up**: a separate test writer that never saw the implementation. The tests-first order and the
+  `security-reviewer`'s check of the tests against the contract stand in for it.
+- **Rules that keep quality up**: every session follows `AGENTS.md`; nothing merges without `ci-ok` and a review with
+  no open P0/P1; Opus takes over a step Sonnet has failed twice.
 
 ## Guardrails that are enforced, not only written
 
