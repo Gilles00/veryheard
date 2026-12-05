@@ -270,11 +270,18 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      # Browser smoke tests skip until the root script exists (M0.6 adds it with Playwright), as in nightly.yml.
+      - id: smoke
+        run: |
+          if grep -q '"e2e:smoke"' package.json; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; fi
       # Chrome: the one preinstalled on GitHub's Ubuntu runners (D-142).
       # Safari: Playwright's WebKit, downloaded on this runner only, never on a developer's Mac (D-143).
-      - run: google-chrome --version
-      - run: pnpm exec playwright install --with-deps webkit
-      - run: pnpm e2e:smoke
+      - if: steps.smoke.outputs.run == 'true'
+        run: google-chrome --version
+      - if: steps.smoke.outputs.run == 'true'
+        run: pnpm exec playwright install --with-deps webkit
+      - if: steps.smoke.outputs.run == 'true'
+        run: pnpm e2e:smoke
         env:
           E2E_BROWSERS: chrome,webkit
 
