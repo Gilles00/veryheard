@@ -129,9 +129,13 @@ docs/             this kit
 
 ## 6. Commands
 
-Filled in by M0 with the real script names: `pnpm install`, `pnpm dev`, `pnpm lint`, `pnpm typecheck`,
-`pnpm test`, `pnpm e2e`, `pnpm api:dev`, `pnpm api:test`, `pnpm contracts:check`, `pnpm codegen`,
-`pnpm db:link`, `pnpm db:push`, `pnpm db:test`, `pnpm db:types`, `pnpm fn:test`, `pnpm mobile:test`.
+Root scripts (`package.json`; Node 26 from `.nvmrc`, pnpm from `packageManager`):
+
+- Working now (M0.1): `pnpm install`, `pnpm dev`, `pnpm build`, `pnpm lint` (ESLint, Prettier check, knip),
+  `pnpm format`, `pnpm typecheck`, `pnpm test` (Vitest per package, then the lint-boundary test).
+- Placeholders that fail with the work item that brings them: `pnpm db:link`, `pnpm db:push`, `pnpm db:test`,
+  `pnpm db:types` (M0.2); `pnpm api:dev`, `pnpm api:test` (M0.4); `pnpm contracts:check`, `pnpm codegen` (M0.5);
+  `pnpm e2e` (M0.6); `pnpm mobile:test` (M0.7); `pnpm fn:test` (M0.8).
 
 ## Code Review Rules
 

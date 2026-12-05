@@ -1,0 +1,6 @@
+{
+  "caseNumber": [
+    { "prefix": "FWM", "number": 1042, "expected": "FWM-1042" },
+    { "prefix": "AB", "number": 7, "expected": "AB-7" }
+  ]
+}

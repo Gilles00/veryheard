@@ -106,6 +106,15 @@ jobs:
               - 'package.json'
               - 'pnpm-lock.yaml'
               - 'pnpm-workspace.yaml'
+              - '.nvmrc'
+              - 'turbo.json'
+              - 'tsconfig.base.json'
+              - 'eslint.config.mjs'
+              - 'knip.json'
+              - '.prettierrc.json'
+              - '.prettierignore'
+              - 'scripts/**'
+              - '.github/deploy-tools/**' # scripts/deploy-tools-lock.test.mjs checks its lockfile
             mobile:
               - 'apps/mobile/**'
       - id: exists
@@ -270,11 +279,18 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      # Browser smoke tests skip until the root script exists (M0.6 adds it with Playwright), as in nightly.yml.
+      - id: smoke
+        run: |
+          if grep -q '"e2e:smoke"' package.json; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; fi
       # Chrome: the one preinstalled on GitHub's Ubuntu runners (D-142).
       # Safari: Playwright's WebKit, downloaded on this runner only, never on a developer's Mac (D-143).
-      - run: google-chrome --version
-      - run: pnpm exec playwright install --with-deps webkit
-      - run: pnpm e2e:smoke
+      - if: steps.smoke.outputs.run == 'true'
+        run: google-chrome --version
+      - if: steps.smoke.outputs.run == 'true'
+        run: pnpm exec playwright install --with-deps webkit
+      - if: steps.smoke.outputs.run == 'true'
+        run: pnpm e2e:smoke
         env:
           E2E_BROWSERS: chrome,webkit
 
@@ -318,20 +334,38 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }} # required for organisation-owned repositories
+      # Dependency review needs paid GitHub Code Security on a private repository (D-192), so it runs only when the
+      # repository variable DEPENDENCY_REVIEW is `on`. Until then the licence check below uses its allow-list and
+      # osv-scanner covers known vulnerabilities.
       - name: Dependency review (new vulnerable or disallowed-licence dependencies)
-        if: github.event_name == 'pull_request' && needs.changes.outputs.dependencies == 'true'
+        if: github.event_name == 'pull_request' && needs.changes.outputs.dependencies == 'true' && vars.DEPENDENCY_REVIEW == 'on'
         uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
           fail-on-severity: moderate
+          # The single allow-list: scripts/check-licences.mjs reads this line.
           allow-licenses: MIT, BSD-2-Clause, BSD-3-Clause, Apache-2.0, ISC, MPL-2.0, 0BSD, Unlicense, Python-2.0, PSF-2.0, CC0-1.0, BlueOak-1.0.0
+      - if: needs.changes.outputs.dependencies == 'true' && needs.changes.outputs.has_js == 'true'
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - if: needs.changes.outputs.dependencies == 'true' && needs.changes.outputs.has_js == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Licences of JS dependencies (allow-list above)
+        if: needs.changes.outputs.dependencies == 'true' && needs.changes.outputs.has_js == 'true'
+        run: |
+          pnpm fetch
+          pnpm fetch --dir .github/deploy-tools
+          node scripts/check-licences.mjs
+      # The scans below still run when an earlier check fails, so every problem shows in one run.
       - name: Known vulnerabilities in lockfiles
-        if: needs.changes.outputs.has_js == 'true' || needs.changes.outputs.has_api == 'true' || needs.changes.outputs.has_mobile == 'true'
+        if: "!cancelled() && (needs.changes.outputs.has_js == 'true' || needs.changes.outputs.has_api == 'true' || needs.changes.outputs.has_mobile == 'true')"
         uses: google/osv-scanner-action/osv-scanner-action@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
         with:
           scan-args: |-
             --recursive
             ./
       - name: Workflow security (zizmor)
+        if: "!cancelled()"
         uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
         with:
           advanced-security: false

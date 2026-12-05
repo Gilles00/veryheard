@@ -1,0 +1,39 @@
+{
+  "name": "veryheard",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.24.0+sha512.5f90f50a48aa40f01dc43bd3acb528922fd899d3b909015fdb23af73bb31c578f29ceb29be9a4d6f0146adb34206aac332796043cc5024b815ef76288cbac767",
+  "engines": {
+    "node": ">=26 <27"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "eslint . --max-warnings 0 && prettier --check . && knip",
+    "format": "prettier --write .",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test && node --test scripts/*.test.mjs",
+    "e2e": "node scripts/not-yet.mjs e2e M0.6",
+    "api:dev": "node scripts/not-yet.mjs api:dev M0.4",
+    "api:test": "node scripts/not-yet.mjs api:test M0.4",
+    "contracts:check": "node scripts/not-yet.mjs contracts:check M0.5",
+    "codegen": "node scripts/not-yet.mjs codegen M0.5",
+    "db:link": "node scripts/not-yet.mjs db:link M0.2",
+    "db:push": "node scripts/not-yet.mjs db:push M0.2",
+    "db:test": "node scripts/not-yet.mjs db:test M0.2",
+    "db:types": "node scripts/not-yet.mjs db:types M0.2",
+    "fn:test": "node scripts/not-yet.mjs fn:test M0.8",
+    "mobile:test": "node scripts/not-yet.mjs mobile:test M0.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "catalog:",
+    "eslint": "10.16.0",
+    "globals": "17.14.0",
+    "knip": "6.49.0",
+    "prettier": "3.10.1",
+    "turbo": "2.11.13",
+    "typescript": "catalog:",
+    "typescript-eslint": "8.74.0"
+  }
+}

@@ -1,0 +1,9 @@
+# Markdown has its own linter (markdownlint in CI); lockfiles and generated clients are never formatted by hand.
+*.md
+.markdownlint-cli2.jsonc
+pnpm-lock.yaml
+packages/api-client/
+apps/mobile/
+docs/
+.github/
+.claude/

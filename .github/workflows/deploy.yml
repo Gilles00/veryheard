@@ -177,6 +177,16 @@ jobs:
           node-version-file: .nvmrc
       - if: steps.project.outputs.skip == 'false'
         run: pnpm install --frozen-lockfile --dir .github/deploy-tools
+      # Without its locked native binary the CLI downloads one at run time, outside the lockfile and the trust policy,
+      # in the job that holds VERCEL_TOKEN; stop instead (M0.1).
+      - name: The Vercel CLI's native binary comes from the lockfile
+        if: steps.project.outputs.skip == 'false'
+        working-directory: .github/deploy-tools
+        run: |
+          if [ -z "$(find node_modules/.pnpm -path '*/node_modules/@vercel/vc-native-linux-x64/package.json' -print -quit)" ]; then
+            echo "::error::@vercel/vc-native-linux-x64 is not installed from .github/deploy-tools/pnpm-lock.yaml; refusing to deploy."
+            exit 1
+          fi
       - name: Build and deploy with the Vercel CLI
         if: steps.project.outputs.skip == 'false'
         working-directory: apps/${{ matrix.app }}
