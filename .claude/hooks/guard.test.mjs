@@ -31,7 +31,36 @@ test('denies production and deploy commands, also when wrapped', () => {
     'vercel pull --environment=production',
     'vercel env add SECRET production',
     'FOO=1 vercel rollback',
+    './node_modules/.bin/vercel deploy --prod',
+    'node_modules/.bin/vercel deploy --prod',
+    '"$PWD/.github/deploy-tools/node_modules/.bin/vercel" deploy --prod',
+    '.github/deploy-tools/node_modules/.bin/vercel pull --environment=production',
+    'node node_modules/vercel/dist/index.js deploy --prod',
   ]) assert.ok(isDeny(bash(c)), `should deny: ${c}`);
+  for (const c of ['./node_modules/.bin/vercel logs dpl_123', 'grep -n Vercel docs/a.md'])
+    assert.equal(bash(c), null, `should allow: ${c}`);
+});
+
+test('every commit is Gordon’s, with no agent co-author (D-186, D-187)', () => {
+  for (const c of [
+    'git -c user.name=Bot commit -m x',
+    'git -c user.email=bot@example.com commit -m x',
+    'GIT_AUTHOR_EMAIL=a@b.c git commit -m x',
+    'export GIT_COMMITTER_NAME=Bot',
+    'git commit --author="Bot <b@x.dev>" -m x',
+    'git config user.name Bot',
+    'git config --global user.email bot@example.com',
+    'git commit -m "x\n\nCo-Authored-By: Claude <noreply@anthropic.com>"',
+    "git commit -F - <<'EOF'\nfix: x\n\nCo-authored-by: Codex <c@x.dev>\nEOF",
+    'git commit --trailer "Co-authored-by=Bot <b@x.dev>" -m x',
+  ]) assert.ok(isDeny(bash(c)), `should deny: ${c}`);
+  for (const c of [
+    'git config user.name',
+    'git config user.email',
+    'git config user.name "Gordon"',
+    'git config user.email "gmatsiko@byanyuma.com"',
+    'git commit -m "docs(docs): drop the agent co-author line from commits"',
+  ]) assert.equal(bash(c), null, `should allow: ${c}`);
 });
 
 test('denies git and GitHub actions that no approval unlocks', () => {

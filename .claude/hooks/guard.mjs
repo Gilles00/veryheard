@@ -41,6 +41,15 @@ export const DENY_RULES = [
   [/(^|[\s'"=<>:(])(\.\/)?([\w.\/-]*\/)?\.env(\.(?!example\b)[\w.-]+)?(?=$|[\s'";|&)])/, 'reading or writing .env files (secrets, D-130)'],
   [/\b(sed\s+-i|tee|cp|mv|rm)\b[^;&|\n]*(packages\/api-client\/|apps\/mobile\/packages\/api_client\/|database\.types\.)/, 'editing generated files: change the contract and run `pnpm codegen`'],
   [/(\.claude\/settings(\.local)?\.json|\.claude\/hooks\/)[^;&|\n]*$/, null], // checked below: only reading is allowed
+  // Every commit is Gordon's (D-186) and carries no agent co-author trailer (D-187).
+  [/\bgit\b[^;&|\n]*\s-c\s*['"]?user\.(name|email)=/i, 'overriding the commit identity with -c (D-186)'],
+  [/\bGIT_(AUTHOR|COMMITTER)_(NAME|EMAIL)=/, 'overriding the commit identity through GIT_AUTHOR_* or GIT_COMMITTER_* (D-186)'],
+  [/\bgit\s+(commit|rebase|cherry-pick)\b[^;&|\n]*\s--author\b/, 'setting another commit author (D-186)'],
+  [/\bgit\s+config\b[^;&|\n]*\buser\.name\s+(?!['"]?Gordon['"]?(\s|$))\S/, 'the commit identity is Gordon (D-186)'],
+  [/\bgit\s+config\b[^;&|\n]*\buser\.email\s+(?!['"]?gmatsiko@byanyuma\.com['"]?(\s|$))\S/, 'the commit identity is gmatsiko@byanyuma.com (D-186)'],
+  [/\bgit\s+(commit|merge|cherry-pick|rebase)\b[\s\S]*co-authored-by\s*[:=]/i, 'no Co-Authored-By trailer for agents (D-187)'],
+  // The Vercel CLI run through node, e.g. `node node_modules/vercel/dist/index.js deploy` (D-055).
+  [/\bnode\s+(?:\S*\/)?vercel\/\S+/, 'running the Vercel CLI through node: deploys happen only in CI (D-055)'],
 ];
 
 // Commands that show Gordon a prompt every time (D-188).
@@ -148,10 +157,11 @@ export function ghApiDecision(cmd) {
 // Vercel CLI: only read-only subcommands. A bare `vercel` deploys a preview; `vercel pull` downloads secrets.
 const VERCEL_READ = new Set(['ls', 'list', 'logs', 'inspect', 'whoami', 'help', 'link', '--version', '-v', '--help', '-h']);
 export function vercelViolation(cmd) {
-  const re = /(?:^|[\s;&|(`$])(?:npx\s+|pnpm\s+(?:exec\s+|dlx\s+)?)?vercel(?=\s|$|[;&|)])([^;&|\n]*)/g;
+  // Also the CLI called by path: ./node_modules/.bin/vercel, "$PWD/.github/deploy-tools/node_modules/.bin/vercel".
+  const re = /(?:^|[\s;&|(`$'"])(?:npx\s+|pnpm\s+(?:exec\s+|dlx\s+)?)?(?:[\w.~${}\/-]*\/)?vercel(?=\s|$|[;&|)'"])([^;&|\n]*)/g;
   let m;
   while ((m = re.exec(cmd)) !== null) {
-    const args = m[1].trim().split(/\s+/).filter(Boolean);
+    const args = m[1].trim().split(/\s+/).map((a) => a.replace(/^['"]+|['"]+$/g, '')).filter(Boolean);
     const sub = args.find((a) => !a.startsWith('-') || VERCEL_READ.has(a));
     if (!sub || !VERCEL_READ.has(sub)) return `vercel ${sub ?? '(deploy)'}: Vercel deploys, promotions and env changes happen only in CI (D-055)`;
   }

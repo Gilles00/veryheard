@@ -52,8 +52,8 @@ The Flutter app has its own developer; `web-builder` notes parity changes instea
 
 | Layer | What it stops |
 |---|---|
-| `.claude/settings.json` allow / ask / deny rules | Allow: routine git and GitHub work. Ask: the steps in the *Ask Gordon* row below. Deny: deploys, GitHub secrets and tokens, deleting the repository, browser and Xcode downloads, reading `.env*`, editing generated clients and the guardrails |
-| `.claude/hooks/guard.mjs` (`PreToolUse`, also in subagents) | The same commands when wrapped (`bash -c`, `&&`, `$(…)`); parses every `git push` so only `main` and `develop` are gated; `--no-verify`, piping downloads into a shell, destructive deletes, any write to `.claude/settings.json` or `.claude/hooks/`, and every Supabase or Vercel MCP tool that is not a read (SQL must be a `select`) |
+| `.claude/settings.json` allow / ask / deny rules | Allow: routine git and GitHub work. Ask: the steps in the *Ask Gordon* row below. Settings also turn off Claude Code's commit and PR attribution (D-187). Deny: deploys, GitHub secrets and tokens, deleting the repository, browser and Xcode downloads, reading `.env*`, editing generated clients and the guardrails |
+| `.claude/hooks/guard.mjs` (`PreToolUse`, also in subagents) | The same commands when wrapped (`bash -c`, `&&`, `$(…)`); parses every `git push` so only `main` and `develop` are gated; `--no-verify`, piping downloads into a shell, destructive deletes, any write to `.claude/settings.json` or `.claude/hooks/`, a commit identity other than Gordon's (`-c user.*`, `GIT_AUTHOR_*`/`GIT_COMMITTER_*`, `--author`, `git config user.*`; D-186) or an agent `Co-Authored-By` trailer (D-187), the Vercel CLI called by path or through `node`, and every Supabase or Vercel MCP tool that is not a read (SQL must be a `select`) |
 | No credentials on the Mac | Staging and production secrets live only in GitHub Environments and Vercel (D-055, D-130) |
 | Branch protection and environment approvals | Anything that slips past the above still cannot reach `main` or production without Gordon |
 
