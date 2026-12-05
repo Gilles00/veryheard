@@ -1,0 +1,78 @@
+# pnpm workspace and supply-chain settings (D-124). Setting names checked against the pnpm 12 docs
+# (pnpm.io/settings › Dependency resolution and Build settings).
+packages:
+  - apps/*
+  - packages/*
+
+# One version of each shared tool for every workspace package.
+catalog:
+  '@types/node': 26.6.11
+  typescript: 7.0.2
+  vite: 8.4.0
+  vitest: 5.1.2
+
+# Seven days between a release and its install, for every direct and transitive dependency. Strict: no version
+# younger than this is ever picked, and a package the registry cannot date fails instead of skipping the check.
+minimumReleaseAge: 10080
+minimumReleaseAgeStrict: true
+minimumReleaseAgeIgnoreMissingTime: false
+# Security exceptions only: exact versions (`name@1.2.3`), each with the advisory link in the PR; removed at the
+# next milestone upgrade (docs/delivery/runbooks/dependency-updates.md).
+minimumReleaseAgeExclude: []
+
+# Fail when a package's publishing trust drops below that of an earlier release (for example, a version without
+# provenance after trusted-publisher releases).
+trustPolicy: no-downgrade
+
+# Install scripts run only for packages listed here with `true` and a reason; anything unreviewed fails the install.
+strictDepBuilds: true
+allowBuilds: {}
+
+# No git or tarball sources for transitive dependencies.
+blockExoticSubdeps: true
+
+# Fail on a dependency whose `engines.node` rejects the running Node.
+engineStrict: true
+
+# typescript-eslint 8 parses with TypeScript's JavaScript API, which TypeScript 7 (native) no longer ships
+# (typescript-eslint 8.74 accepts typescript <6.1). Its packages get TypeScript 6 as their own dependency in place of
+# the peer (pnpm docs › Overriding peer dependencies), while `tsc` everywhere else is TypeScript 7. Remove both
+# blocks when typescript-eslint supports TypeScript 7.
+packageExtensions:
+  typescript-eslint:
+    dependencies:
+      typescript: npm:typescript@6.0.3
+  '@typescript-eslint/eslint-plugin':
+    dependencies:
+      typescript: npm:typescript@6.0.3
+  '@typescript-eslint/parser':
+    dependencies:
+      typescript: npm:typescript@6.0.3
+  '@typescript-eslint/project-service':
+    dependencies:
+      typescript: npm:typescript@6.0.3
+  '@typescript-eslint/tsconfig-utils':
+    dependencies:
+      typescript: npm:typescript@6.0.3
+  '@typescript-eslint/type-utils':
+    dependencies:
+      typescript: npm:typescript@6.0.3
+  '@typescript-eslint/typescript-estree':
+    dependencies:
+      typescript: npm:typescript@6.0.3
+  '@typescript-eslint/utils':
+    dependencies:
+      typescript: npm:typescript@6.0.3
+  ts-api-utils:
+    dependencies:
+      typescript: npm:typescript@6.0.3
+overrides:
+  'typescript-eslint>typescript:peer': '-'
+  '@typescript-eslint/eslint-plugin>typescript:peer': '-'
+  '@typescript-eslint/parser>typescript:peer': '-'
+  '@typescript-eslint/project-service>typescript:peer': '-'
+  '@typescript-eslint/tsconfig-utils>typescript:peer': '-'
+  '@typescript-eslint/type-utils>typescript:peer': '-'
+  '@typescript-eslint/typescript-estree>typescript:peer': '-'
+  '@typescript-eslint/utils>typescript:peer': '-'
+  'ts-api-utils>typescript:peer': '-'
