@@ -34,7 +34,10 @@ settings only through a prompt Gordon approves (D-188).
 ## Effort
 
 `xhigh` for migrations, RLS, command functions, auth, billing, AI safety and security work; `high` for
-API endpoints and UI.
+API endpoints and UI. Keep subagents cheap without losing quality (D-190, `docs/delivery/runbooks/agents.md` ›
+*Keeping subagent cost down*): bounded briefs with the diff range and a checklist; one full review, then re-check only
+the fix commits; `security-reviewer` only where it applies, never on docs-only PRs; pass `model: sonnet` to `reviewer`
+for docs-only or routine PRs. Each subagent's model and effort are set in `.claude/agents/`.
 
 ## Tools
 

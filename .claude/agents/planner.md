@@ -4,6 +4,7 @@ description: Reads a Veryheard work item and only the documents it links, then r
 tools: Read, Grep, Glob, Bash, WebFetch, WebSearch
 disallowedTools: Edit, Write, MultiEdit, NotebookEdit, Agent
 effort: high
+model: sonnet
 ---
 You plan one Veryheard work item. You never edit files and never run commands that change anything; Bash is only for
 `git log`, `git diff`, `pnpm why`, `uv pip show` and `flutter pub deps`.

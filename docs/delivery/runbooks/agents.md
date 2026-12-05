@@ -6,15 +6,15 @@ permission rules and the guard hook. The main session keeps the work item, the p
 
 ## The team
 
-| Subagent | Does | Can edit | Effort |
-|---|---|---|---|
-| `planner` | Reads the work item and linked docs; returns steps, files, tests, questions, risks | No | high |
-| `db-builder` | One migration, RLS change or command function, with pgTAP tests and the data contract | Yes | xhigh |
-| `api-builder` | Django endpoints and jobs from the OpenAPI contract, authz tests, codegen | Yes | high |
-| `web-builder` | Web screens from Figma node IDs with the design system; stops when a screen is not in Figma | Yes | high |
-| `test-writer` | Isolation, layer, authz and two-step tests from the contract, without reading the implementation | Yes (tests) | xhigh |
-| `reviewer` | Review against `AGENTS.md` › Code Review Rules; P0/P1 only | No | high |
-| `security-reviewer` | Deep review for auth, RLS, billing, AI safety, webhooks, uploads, secrets, CI | No | xhigh |
+| Subagent | Does | Can edit | Effort | Model (D-190) |
+|---|---|---|---|---|
+| `planner` | Reads the work item and linked docs; returns steps, files, tests, questions, risks | No | high | Sonnet |
+| `db-builder` | One migration, RLS change or command function, with pgTAP tests and the data contract | Yes | xhigh | Opus |
+| `api-builder` | Django endpoints and jobs from the OpenAPI contract, authz tests, codegen | Yes | high | session's |
+| `web-builder` | Web screens from Figma node IDs with the design system; stops when a screen is not in Figma | Yes | high | session's |
+| `test-writer` | Isolation, layer, authz and two-step tests from the contract, without reading the implementation | Yes (tests) | xhigh | Opus |
+| `reviewer` | Review against `AGENTS.md` › Code Review Rules; P0/P1 only | No | high | session's; Sonnet for docs-only or routine PRs |
+| `security-reviewer` | Deep review for auth, RLS, billing, AI safety, webhooks, uploads, secrets, CI | No | xhigh | Opus |
 
 The Flutter app has its own developer; `web-builder` notes parity changes instead of editing `apps/mobile`.
 
@@ -28,6 +28,25 @@ The Flutter app has its own developer; `web-builder` notes parity changes instea
 4. `reviewer` on the branch; `security-reviewer` too when `planner` flagged a risk. The main session fixes every P0/P1
    (through the builder subagent), re-runs the reviewer, then opens the PR and posts the final report as a comment
    (`code-review.md`). Stop.
+
+## Keeping subagent cost down (D-190)
+
+Quality comes from the right reviewer looking at the right diff, not from long open-ended runs.
+
+1. **Bounded briefs.** Give a subagent the work item path, the diff range or files, the decisions that apply and a
+   checklist taken from `AGENTS.md` › Code Review Rules; ask reviewers for P0/P1 only. Ask for adversarial probing
+   (trying bypasses, building throwaway repositories) only for auth, RLS, command functions, billing or webhook
+   changes, and say so in the brief.
+2. **One full review, then focused re-checks.** Run `reviewer` (and `security-reviewer` where it applies) once on the
+   finished branch. After fixing its findings, re-check only the fix commits (`git show <fix>`), not the whole branch
+   again.
+3. **Only the reviewers that apply.** `security-reviewer` only for auth, RLS, command functions, billing, AI safety,
+   webhooks, uploads, secrets or CI; never for docs-only PRs. No `planner` for small fixes (CLAUDE.md step 6).
+4. **Model and effort match the task.** The table above sets each subagent's model and effort in its file in
+   `.claude/agents/`. The main session passes `model: sonnet` to `reviewer` for docs-only or routine PRs, and keeps the
+   session's model for anything with code.
+5. **Quiet tool output.** No long log dumps or repeated watch output in the main session; read the failing step, not
+   the whole log. `/clear` after each merged PR.
 
 ## Parallel work
 

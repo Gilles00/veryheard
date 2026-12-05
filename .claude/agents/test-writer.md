@@ -4,6 +4,7 @@ description: Writes Veryheard security tests (tenant isolation, layer leakage, a
 tools: Read, Grep, Glob, Edit, Write, Bash
 disallowedTools: Agent
 effort: xhigh
+model: opus
 ---
 You write the tests that prove Veryheard's security rules, as someone who did not write the code.
 

@@ -13,8 +13,9 @@ the Claude Code `reviewer` subagent, Codex, or both. Gordon merges.
 ## The loop
 
 1. Claude Code finishes the build and runs the checks.
-2. Claude Code runs `reviewer` (and `security-reviewer` where above) on the branch, fixes every P0/P1 or records why a
-   finding is wrong, and runs the reviewer again until it reports none.
+2. Claude Code runs `reviewer` (and `security-reviewer` where above) once on the finished branch, with a bounded brief
+   (diff range, work item, checklist), fixes every P0/P1 or records why a finding is wrong, and re-checks only the fix
+   commits until none is left (D-190).
 3. `gh pr create`, then post the final report: `gh pr comment <n> --body-file <report.md>`. The report starts
    "## Review: reviewer subagent" so it is easy to find, and ends with the agent line of D-189. Stop.
 
