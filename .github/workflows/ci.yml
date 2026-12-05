@@ -106,6 +106,14 @@ jobs:
               - 'package.json'
               - 'pnpm-lock.yaml'
               - 'pnpm-workspace.yaml'
+              - '.nvmrc'
+              - 'turbo.json'
+              - 'tsconfig.base.json'
+              - 'eslint.config.mjs'
+              - 'knip.json'
+              - '.prettierrc.json'
+              - '.prettierignore'
+              - 'scripts/**'
             mobile:
               - 'apps/mobile/**'
       - id: exists
