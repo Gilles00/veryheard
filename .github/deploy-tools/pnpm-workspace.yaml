@@ -1,0 +1,20 @@
+# CI-only tools workspace: the Vercel CLI for deploy.yml (M0.1, D-169). Its own root, outside the repository
+# workspace, so a local `pnpm install` never puts the deploy CLI on a developer's or agent's PATH.
+# Supply-chain settings: the same as the root pnpm-workspace.yaml (D-124).
+minimumReleaseAge: 10080
+minimumReleaseAgeStrict: true
+minimumReleaseAgeIgnoreMissingTime: false
+minimumReleaseAgeExclude: []
+trustPolicy: no-downgrade
+strictDepBuilds: true
+allowBuilds: {}
+blockExoticSubdeps: true
+engineStrict: true
+# Trust exception approved by Gordon (M0.1): every Vercel CLI release since 58.5 (July 2026) comes from Vercel's
+# trusted GitHub Actions publisher but without the provenance attestations of earlier releases, which pnpm reads as
+# a downgrade. Its platform binaries are optional dependencies, which pnpm drops without an error when they fail
+# the check, so the binary for GitHub's Ubuntu x64 runners is listed too. Exact versions only; each bump adds its own
+# entries after checking the publisher.
+trustPolicyExclude:
+  - vercel@68.0.0
+  - '@vercel/vc-native-linux-x64@68.0.0'

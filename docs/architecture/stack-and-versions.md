@@ -20,7 +20,7 @@ re-checks and bumps (`docs/delivery/runbooks/dependency-updates.md`).
 | Supabase CLI | 3.4 (npm `supabase`) | Migrations, local stack, tests, functions | |
 | Postgres | 17 (Supabase) | Database | |
 | pgvector | 0.8.x (Supabase default) | Vectors (`halfvec`, HNSW) | |
-| Vercel CLI | 66.x | Deploys from CI; pinned in the CI-only `.github/deploy-tools/` lockfile, not the root workspace (M0.1) | |
+| Vercel CLI | 66.x (68.x on 2026-12-06) | Deploys from CI; pinned in the CI-only `.github/deploy-tools/` lockfile, not the root workspace (M0.1) | 68.0.0 (trust exception below) |
 | gitleaks | 8.30 | Secret scanning | |
 
 ## Python (apps/api)
@@ -127,6 +127,14 @@ engineStrict: true                        # a dependency whose engines.node reje
 ```
 
 `.github/deploy-tools/pnpm-workspace.yaml` carries the same settings.
+
+### Trust-policy exceptions
+
+Approved by Gordon in M0.1; exact versions only, re-checked and replaced at every bump.
+
+| Workspace | Entries | Why |
+|---|---|---|
+| `.github/deploy-tools/` | `vercel@68.0.0`, `@vercel/vc-native-linux-x64@68.0.0` | Since 58.5 (July 2026) Vercel publishes the CLI from its trusted GitHub Actions publisher without the provenance attestations of earlier releases, which `no-downgrade` refuses. The CLI's platform binaries are optional dependencies that pnpm drops silently when they fail the check, so the binary for GitHub's Ubuntu x64 runners is listed too; without it the lockfile would not pin the binary CI runs. |
 
 ```toml
 # apps/api/pyproject.toml
