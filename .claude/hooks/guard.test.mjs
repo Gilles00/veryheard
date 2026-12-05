@@ -3,6 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { decide } from './guard.mjs';
 
 process.env.CLAUDE_PROJECT_DIR = '/repo';
@@ -11,6 +14,7 @@ let branch = 'feat/m1-sessions';
 const wide = (paths) => paths.some((p) => ['.', ':/', '*', './/', ':(top)'].includes(p) || p.startsWith(':!') || p.startsWith(':^'));
 const opts = {
   currentBranch: () => branch, originSafe: () => true, claudeDirty: () => false, isLocalBranch: () => true,
+  isRev: (n) => !/^(\.|:|\*|docs)/.test(n), revTree: (r) => (r.startsWith('-') || r.includes('..') ? null : 'a'.repeat(40)),
   diffNames: (rev, paths) => (rev && wide(paths) ? ['.claude/hooks/guard.mjs', 'docs/README.md'] : ['docs/README.md']),
 };
 const bash = (command) => decide({ tool_name: 'Bash', tool_input: { command } }, opts);
@@ -503,6 +507,79 @@ test('third security review: restores, abbreviations, --output, tags, env globs,
     'while read -r l; do wc -l .claude/hooks/guard.mjs; done < /tmp/list',
   ]) assert.ok(passes(bash(c)), `should allow: ${c}`);
   assert.ok(isDeny(bash('for f in a b; do cp /tmp/x .claude/hooks/guard.mjs; done')));
+});
+
+test('restores against a real git repository (no stubs)', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'guard-'));
+  const g = (...a) => {
+    const r = spawnSync('git', a, { cwd: dir, encoding: 'utf8', env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' } });
+    assert.equal(r.status, 0, `git ${a.join(' ')}: ${r.stderr}`);
+  };
+  g('init', '-q', '-b', 'feat/x');
+  g('config', 'user.name', 'Test');
+  g('config', 'user.email', 'test@example.com');
+  mkdirSync(path.join(dir, '.claude', 'hooks'), { recursive: true });
+  mkdirSync(path.join(dir, 'docs'));
+  writeFileSync(path.join(dir, '.claude', 'hooks', 'guard.mjs'), 'old guard\n');
+  writeFileSync(path.join(dir, 'docs', 'a.md'), 'a\n');
+  g('add', '.');
+  g('commit', '-q', '-m', 'old');
+  writeFileSync(path.join(dir, '.claude', 'hooks', 'guard.mjs'), 'new guard\n');
+  writeFileSync(path.join(dir, 'docs', 'a.md'), 'b\n');
+  g('commit', '-qam', 'new');
+  const real = (command) => decide({ tool_name: 'Bash', tool_input: { command }, cwd: dir }, { originSafe: () => true });
+  const prev = process.env.CLAUDE_PROJECT_DIR;
+  process.env.CLAUDE_PROJECT_DIR = dir;
+  try {
+    for (const c of [
+      'git checkout HEAD~1 -- .',
+      'git checkout HEAD~1 .',
+      'git checkout HEAD~1 -- .//',
+      'git restore -s HEAD~1 .',
+      'git restore -Ws HEAD~1 .',
+      'git restore -qsHEAD~1 .',
+      'git restore --so=HEAD~1 :/',
+    ]) assert.ok(isDeny(real(c)), `should deny against real git: ${c}`);
+    const pwned = path.join(dir, 'pwned');
+    for (const c of [`git restore --source=--output=${pwned} .`, `git restore -s--output=${pwned} .`]) assert.ok(isDeny(real(c)), `should deny: ${c}`);
+    assert.ok(!existsSync(pwned), 'the guard must not write files through its own git calls');
+    assert.ok(isAsk(real('git restore --source=HEAD~1...HEAD~1 .')) || isDeny(real('git restore --source=HEAD~1...HEAD~1 .')));
+    assert.ok(isAsk(real('git -C docs checkout HEAD~1 -- .')));
+    assert.ok(isAsk(real('cd docs && git checkout HEAD~1 -- .')));
+    for (const c of ['git checkout HEAD~1 -- docs', 'git checkout -b feat/y', 'git checkout feat/x', 'git restore docs/a.md'])
+      assert.ok(passes(real(c)), `should pass against real git: ${c}`);
+    // Uncommitted guardrail edits, seen from the top level whatever the session's directory.
+    writeFileSync(path.join(dir, '.claude', 'hooks', 'guard.mjs'), 'gordon edit\n');
+    for (const c of ['git checkout ./', 'git checkout .//', 'git restore .', 'git stash', 'git stash -m wip', 'git checkout -f', 'git switch -qf feat/x', 'git checkout --fo', 'git reset --ha'])
+      assert.ok(isDeny(real(c)), `should deny with Gordon's edits: ${c}`);
+  } finally {
+    process.env.CLAUDE_PROJECT_DIR = prev;
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('fourth security review: abbreviations, outside paths, globbed folders, redirects', () => {
+  for (const c of [
+    'cat apps/*/.env',
+    'cat ap[p]s/api/.env',
+    'cat */*/.env.local',
+    'cat apps/{api,x}/.env',
+    "git log -1 --format='x' > .git/config",
+    "git log -1 --format='x' >> .git/info/exclude",
+    'echo x > ~/.zshrc',
+    'cat x 1<> .cl*/hooks/guard.mjs',
+    'node --test --test-reporter-destination=.git/hooks/pre-commit x.test.mjs',
+  ]) assert.ok(isDeny(bash(c)), `should deny: ${JSON.stringify(c)}`);
+  for (const c of [
+    "git ls-remote --u='x' .",
+    "git ls-remote --exec='x' .",
+    'git diff /dev/null README.md',
+    'git diff /Users/x/.ssh/id_ed25519 README.md',
+    'node --test --test-reporter-destination=report.tap x.test.mjs',
+    'gh workflow run 123456',
+  ]) assert.ok(isAsk(bash(c)), `should ask: ${JSON.stringify(c)}`);
+  for (const c of ['git diff origin/develop...HEAD', 'git log --oneline > /tmp/log.txt', 'pnpm test 2>/dev/null', 'git diff --stat 2>&1 | tail -3'])
+    assert.ok(passes(bash(c)), `should allow: ${c}`);
 });
 
 test('file tools: generated files, secrets, git internals and guardrails are protected', () => {

@@ -361,7 +361,7 @@ export function simpleCommands(cmd, depth = 0) {
   return out;
 }
 
-const isRedirect = (t) => /^\d*(>>?|<<?|&>|>&|<&)/.test(t);
+const isRedirect = (t) => /^\d*(>>?|<<?|<>|&>|>&|<&)/.test(t);
 
 // ---------------------------------------------------------------------------------------------------------------
 // git
@@ -544,7 +544,7 @@ function computedArg(entry) {
 }
 
 function claudeDirtyAt(cwd) {
-  const r = spawnSync('git', ['status', '--porcelain', '--', '.claude'], { cwd, encoding: 'utf8' });
+  const r = spawnSync('git', ['status', '--porcelain', '--', ':/.claude'], { cwd, encoding: 'utf8' }); // :/ = repository top
   return r.status === 0 && r.stdout.trim() !== '';
 }
 
@@ -555,6 +555,13 @@ const DANGEROUS_OUTPUT = (p) => {
   const n = norm(p);
   return n === '' || n.startsWith('/') || n.startsWith('~') || n.startsWith('$') || /(^|\/)\.\.(\/|$)/.test(n) || /(^|\/)\.git(\/|$)/.test(n)
     || /(^|\/)\.(gitconfig|gitmodules|gitattributes|bashrc|bash_profile|zshrc|zprofile|zshenv|profile|npmrc|netrc)$/.test(n) || TOUCHES_GUARDRAIL(n);
+};
+
+const dd0 = (args) => args.indexOf('--');
+// Redirect targets no command may write: .git/, git and shell configuration files (temporary files stay fine).
+const DANGEROUS_REDIRECT = (p) => {
+  const n = norm(p);
+  return /(^|\/)\.git(\/|$)/.test(n) || /(^|\/)\.(gitconfig|gitmodules|gitattributes|bashrc|bash_profile|zshrc|zprofile|zshenv|profile|npmrc|netrc)$/.test(n) || /(^|\/)\.config\/git\//.test(n);
 };
 
 export function gitDecision(entry, git, ctx) {
@@ -575,8 +582,15 @@ export function gitDecision(entry, git, ctx) {
   if (sub === 'credential' || /^credential-/.test(sub)) return deny('reading git credentials (the GitHub token)');
   if (['commit', 'merge', 'cherry-pick', 'rebase', 'revert', 'am', 'pull'].includes(sub) && rest.some((t) => /^-[a-zA-Z]*n[a-zA-Z]*$/.test(t) && sub === 'commit')) return deny('git commit -n skips hooks');
   if (sub === 'rebase' && rest.some((t) => /^-x/.test(t) || /^-[a-zA-Z]*x/.test(t) || longOpt(t, '--exec', 4))) return ask('git rebase --exec runs a shell command for every commit');
-  if (rest.some((t) => longOpt(t, '--upload-pack', 4) || longOpt(t, '--receive-pack', 5))) return ask('a git option that runs a program on the remote side');
-  if (sub === 'diff' && rest.some((t) => longOpt(t, '--no-index', 6))) return ask('git diff --no-index can read any file on the machine');
+  if (rest.some((t) => longOpt(t, '--upload-pack', 3) || longOpt(t, '--receive-pack', 5) || (sub !== 'push' && longOpt(t, '--exec', 4)))) {
+    return ask('a git option that runs a program on the remote side');
+  }
+  if (sub === 'diff') {
+    if (rest.some((t) => longOpt(t, '--no-index', 6))) return ask('git diff --no-index can read any file on the machine');
+    // git switches to --no-index by itself when a path lies outside the repository.
+    const paths = dd0(rest) >= 0 ? rest.slice(dd0(rest) + 1) : rest.filter((t) => !t.startsWith('-'));
+    if (paths.some((p) => /^[/~$]/.test(p) || /(^|\/)\.\.(\/|$)/.test(p))) return ask('git diff with a path outside the repository can read any file');
+  }
   // --output writes a file: never into .git/, a git or shell configuration file, or outside the repository.
   for (let i = 0; i < rest.length; i++) {
     const t = rest[i];
@@ -606,40 +620,54 @@ export function gitDecision(entry, git, ctx) {
   // `.//` spellings cannot hide them.
   const dd = rest.indexOf('--');
   const positional = rest.filter((t, i) => !t.startsWith('-') && (dd < 0 || i !== dd));
+  const treeWriter = ['checkout', 'restore', 'switch', 'stash', 'reset'].includes(sub)
+    && !(sub === 'stash' && ['list', 'show'].includes(rest[0]));
+  // The checks below read the repository from the session's directory: a line that moves elsewhere gets a prompt.
+  if (treeWriter && (ctx.moves || git.global.some(([o]) => ['-C', '--git-dir', '--work-tree'].includes(o)))) {
+    return ask('a checkout, restore, switch, stash or reset run in another directory');
+  }
+  const forced = (t) => /^-[a-zA-Z]*f/.test(t) || longOpt(t, '--force', 3);
   if (sub === 'checkout' || sub === 'restore') {
     if (rest.some((t) => /\.claude/i.test(t))) return deny('checking out or restoring the guardrail files (D-169)');
     if (rest.some((t) => longOpt(t, '--pathspec-from-file', 11))) return ask('a checkout or restore with pathspecs from a file');
     const before = dd >= 0 ? rest.slice(0, dd) : rest;
     let rev = null;
-    let paths;
+    let paths = [];
     if (sub === 'restore') {
-      for (let i = 0; i < rest.length; i++) {
-        const t = rest[i];
-        if (/^-s./.test(t)) rev = t.slice(2);
-        else if (t === '-s') rev = rest[i + 1] ?? '';
-        else if (longOpt(t, '--source', 4)) rev = t.includes('=') ? t.slice(t.indexOf('=') + 1) : rest[i + 1] ?? '';
+      for (let i = 0; i < before.length; i++) {
+        const t = before[i];
+        const m = /^-[a-zA-Z0-9]*s(.*)$/.exec(t); // -s, -Ws, -qsdevelop: s takes the rest of the word or the next one
+        if (m && !t.startsWith('--')) { rev = m[1] !== '' ? m[1] : before[i + 1] ?? ''; if (m[1] === '') i++; continue; }
+        if (longOpt(t, '--source', 4)) { rev = t.includes('=') ? t.slice(t.indexOf('=') + 1) : before[++i] ?? ''; continue; }
+        if (!t.startsWith('-') && dd < 0) paths.push(t);
       }
-      paths = dd >= 0 ? rest.slice(dd + 1) : positional.filter((p) => p !== rev);
+      if (dd >= 0) paths = rest.slice(dd + 1);
     } else {
+      const creates = before.some((t) => /^-[a-zA-Z]*[bBt]/.test(t) || longOpt(t, '--orphan', 4) || longOpt(t, '--track', 4) || longOpt(t, '--detach', 4));
       const pos = before.filter((t) => !t.startsWith('-'));
-      if (dd >= 0) { rev = pos[0] ?? null; paths = rest.slice(dd + 1); } else { rev = pos.length > 1 ? pos[0] : null; paths = pos.length > 1 ? pos.slice(1) : []; }
-      if (dd < 0 && pos.length === 1 && ['.', ':/', '*'].includes(pos[0])) { rev = null; paths = pos; }
+      if (dd >= 0) { rev = pos[0] ?? null; paths = rest.slice(dd + 1); }
+      else if (!creates && pos.length > 0) {
+        // git's own rule: the first word is a revision when it names one, otherwise every word is a path.
+        if (ctx.isRev(pos[0])) { rev = pos[0]; paths = pos.slice(1); } else paths = pos;
+      }
     }
+    if (rev !== null && (rev === '' || rev.startsWith('-'))) return deny('a checkout or restore with a source that starts with "-"');
     if (paths.length > 0) {
-      const changed = ctx.diffNames(rev, paths);
+      const tree = rev === null ? null : ctx.revTree(rev);
+      if (rev !== null && tree === null) return ask(`a checkout or restore from ${rev}, which the guard could not resolve to one tree`);
+      const changed = ctx.diffNames(tree, paths);
       if (changed === null) return ask('a checkout or restore whose files the guard could not list');
       if (changed.some((f) => TOUCHES_GUARDRAIL(f))) return deny('a checkout or restore that would replace the guardrail files (D-169)');
     }
-    const force = rest.some((t) => t === '-f' || longOpt(t, '--force', 5) || /^-[a-zA-Z]*f/.test(t) && sub === 'checkout');
-    if (force && ctx.claudeDirty()) return deny('a forced checkout would undo Gordon’s uncommitted guardrail edits (D-169)');
+    if (sub === 'checkout' && before.some(forced) && ctx.claudeDirty()) return deny('a forced checkout would undo Gordon’s uncommitted guardrail edits (D-169)');
   }
-  if (sub === 'switch' && rest.some((t) => t === '-f' || longOpt(t, '--force', 5) || longOpt(t, '--discard-changes', 4)) && ctx.claudeDirty()) {
+  if (sub === 'switch' && rest.some((t) => forced(t) || longOpt(t, '--discard-changes', 4)) && ctx.claudeDirty()) {
     return deny('a forced switch would undo Gordon’s uncommitted guardrail edits (D-169)');
   }
   if (sub === 'stash' && !['list', 'show', 'apply', 'pop', 'branch', 'drop', 'clear', 'create', 'store'].includes(rest[0]) && ctx.claudeDirty()) {
     return deny('stashing would undo Gordon’s uncommitted guardrail edits (D-169)');
   }
-  if (sub === 'reset' && rest.some((t) => ['--hard', '--merge', '--keep'].includes(t))) {
+  if (sub === 'reset' && rest.some((t) => longOpt(t, '--hard', 4) || longOpt(t, '--merge', 4) || longOpt(t, '--keep', 4))) {
     if (positional.length > 0) return ask('git reset --hard to another commit (it can bring back older guardrail files)');
     if (ctx.claudeDirty()) return deny('git reset --hard would undo Gordon’s uncommitted guardrail edits (D-169)');
   }
@@ -861,7 +889,11 @@ const TOUCHES_GUARDRAIL = (a) => {
 // A glob whose last segment could expand to a .env file (.en[v], .env.loca?, apps/*/.env*).
 const ENV_NAMES = ['.env', '.env.local', '.env.production', '.env.staging', '.env.development', '.env.test', '.env.production.local'];
 const ENV_GLOB = (a) => {
-  const last = norm(a).split('/').pop();
+  const segs = norm(a).split('/');
+  const last = segs.pop();
+  // apps/*/.env, ap[p]s/api/.env.local, apps/{api,x}/.env: a globbed folder in front of an env file name.
+  if (segs.some((s) => /[*?[{]/.test(s)) && /^\.env(\.(?!example$)[\w.-]+)?$/.test(last)) return true;
+  if (last.startsWith('.') && last.includes('{')) return true; // .{env,x}, .env.{local,x}
   if (!/[*?[]/.test(last) || !last.startsWith('.')) return false; // a leading * or ? never matches a dotfile in sh or zsh
   const body = last.replace(/[.+^${}()|\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.');
   try { const re = new RegExp(`^${body}$`); return ENV_NAMES.some((n) => re.test(n)); } catch { return true; }
@@ -875,7 +907,7 @@ function guardrailWrite(entry) {
   const no = deny('changing agent guardrails (D-169)');
   for (let i = 0; i < entry.args.length; i++) {
     const a = entry.args[i];
-    if (/^\d*(>>?|&>)/.test(a) && (TOUCHES_GUARDRAIL(a) || TOUCHES_GUARDRAIL(entry.args[i + 1] ?? ''))) return no;
+    if (/^\d*(>>?|&>|<>)/.test(a) && (TOUCHES_GUARDRAIL(a) || TOUCHES_GUARDRAIL(entry.args[i + 1] ?? ''))) return no;
     if (WRITES_TO.test(a) && entry.program !== 'grep' && entry.program !== 'rg') return no; // e.g. git log --output=…, node --test --test-reporter-destination=…
   }
   const p = entry.program;
@@ -946,6 +978,7 @@ function bashDecision(cmd, currentBranch, ctx) {
   // The branch a bare push targets is only known when nothing in the line moves to another branch or directory.
   const moves = cmds.some((c) => ['cd', 'pushd', 'popd'].includes(c.program)
     || (c.program === 'git' && ['switch', 'checkout', 'worktree'].includes(parseGit(c.args).sub)));
+  ctx.moves = cmds.some((c) => ['cd', 'pushd', 'popd'].includes(c.program));
   const found = [];
   let free = 0;
   // The Vercel CLI behind a computed path: `node $(which vercel)`, `sh -c "$(which vercel)"`, `$(which vc) --prod`.
@@ -965,7 +998,15 @@ function bashDecision(cmd, currentBranch, ctx) {
         if (!t.startsWith('--test-reporter-destination')) continue;
         const target = t.includes('=') ? t.slice(t.indexOf('=') + 1) : c.args[i + 1] ?? '';
         if (DANGEROUS_OUTPUT(target)) return deny(`a test report written into ${target}`);
+        found.push(ask('a test report written to a file'));
       }
+    }
+    // A shell redirect into .git/ or a git or shell configuration file, whatever the program (`> .git/config`).
+    for (let i = 0; i < c.args.length; i++) {
+      const m = /^\d*(>>?|&>|<>)(.*)$/.exec(c.args[i]);
+      if (!m) continue;
+      const target = m[2] !== '' ? m[2] : c.args[i + 1] ?? '';
+      if (DANGEROUS_REDIRECT(target)) return deny(`a redirect into ${target}: .git/ and configuration files are off limits`);
     }
     let d = null;
     if (c.program === 'git') {
@@ -1011,16 +1052,29 @@ function bashDecision(cmd, currentBranch, ctx) {
 }
 
 // Returns { decision: 'deny' | 'ask' | 'allow', reason } or null (no objection).
-function diffNamesAt(cwd, rev, paths) {
-  const r = spawnSync('git', ['diff', '--name-only', ...(rev ? [rev] : []), '--', ...paths], { cwd, encoding: 'utf8' });
+// `tree` is a hash from revTreeAt (never text from the command); paths follow `--`, so neither can be an option.
+function diffNamesAt(cwd, tree, paths) {
+  if (tree !== null && !/^[0-9a-f]{40,64}$/.test(tree)) return null;
+  const r = spawnSync('git', ['diff', '--name-only', ...(tree ? [tree] : []), '--', ...paths], { cwd, encoding: 'utf8' });
   return r.status === 0 ? r.stdout.split('\n').filter(Boolean) : null;
+}
+// One tree for a revision, or null: `A...B`, ranges and anything starting with "-" do not resolve.
+function revTreeAt(cwd, rev) {
+  if (!rev || rev.startsWith('-')) return null;
+  const r = spawnSync('git', ['rev-parse', '--verify', '--quiet', '--end-of-options', `${rev}^{tree}`], { cwd, encoding: 'utf8' });
+  const out = (r.stdout ?? '').trim();
+  return r.status === 0 && /^[0-9a-f]{40,64}$/.test(out) ? out : null;
+}
+function isRevAt(cwd, name) {
+  if (!name || name.startsWith('-')) return false;
+  return spawnSync('git', ['rev-parse', '--verify', '--quiet', '--end-of-options', `${name}^{commit}`], { cwd, encoding: 'utf8' }).status === 0;
 }
 function isLocalBranchAt(cwd, name) {
   const r = spawnSync('git', ['rev-parse', '--symbolic-full-name', name], { cwd, encoding: 'utf8' });
   return r.status === 0 && r.stdout.trim() === `refs/heads/${name}`;
 }
 
-export function decide(input, { currentBranch, originSafe, claudeDirty, diffNames, isLocalBranch } = {}) {
+export function decide(input, { currentBranch, originSafe, claudeDirty, diffNames, isLocalBranch, isRev, revTree } = {}) {
   const tool = input.tool_name ?? '';
   const ti = input.tool_input ?? {};
   const root = process.env.CLAUDE_PROJECT_DIR ?? input.cwd ?? process.cwd();
@@ -1034,6 +1088,8 @@ export function decide(input, { currentBranch, originSafe, claudeDirty, diffName
       claudeDirty: claudeDirty ?? memo(() => claudeDirtyAt(cwd)),
       diffNames: diffNames ?? ((rev, paths) => diffNamesAt(cwd, rev, paths)),
       isLocalBranch: isLocalBranch ?? ((name) => isLocalBranchAt(cwd, name)),
+      isRev: isRev ?? ((name) => isRevAt(cwd, name)),
+      revTree: revTree ?? ((rev) => revTreeAt(cwd, rev)),
     };
     return bashDecision(cmd, currentBranch ?? gitCurrentBranch(cwd), ctx);
   }
