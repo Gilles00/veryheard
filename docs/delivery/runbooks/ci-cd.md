@@ -8,7 +8,7 @@ comment (D-124); Dependabot updates them. Workflows start with `permissions: {}`
 | Workflow | Trigger | Jobs | Notes |
 |---|---|---|---|
 | `ci.yml` | PR to `develop`/`main`, push to `develop`/`main`, manual | `changes` (path filter) → `docs`, `contracts`, `db`, `functions`, `api`, `web`, `mobile`, `security` → **`ci-ok`** (required check) | Jobs skip cleanly when their area did not change or does not exist yet; `ci-ok` fails if any needed job failed |
-| `codeql.yml` | PR, push to `develop`, weekly | CodeQL for JS/TS, Python, Actions | Results in the Security tab |
+| `codeql.yml` | PR, push to `develop`, weekly | CodeQL for JS/TS, Python, Actions | Results kept as the `codeql-<language>` artifact; the job fails on any result above "note" (code scanning on a private repository needs paid GitHub Code Security; switch `upload` back to `always` once it is enabled) |
 | `pr-hygiene.yml` | PR opened/edited | Semantic PR title, `Refs:`/item id present, template sections filled | Fast; no checkout of PR code with secrets |
 | `deploy.yml` (reusable) | Called by `ci.yml` after `ci-ok` on a push to `develop` (staging) or `main` (production); also manual | `database` (migrations, edge functions, function secrets) → `vercel` (API first, then the three web apps, Vercel CLI prebuilt) → `smoke` (`/v1/health`) → `release-tag` (production) | Environments `staging` / `production` (production needs approval); every job skips with a notice while its secrets are empty. SBOM attachment added in M14 |
 | `nightly.yml` | Schedule (02:30 UTC), manual | E2E journeys on staging (Chrome and Firefox on Linux, WebKit for Safari on a macOS runner; D-142, D-143), live AI evals (spend cap), ZAP baseline, advisors on staging, link check | Opens an issue on failure |

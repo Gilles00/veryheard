@@ -25,7 +25,7 @@ settings only through a prompt Gordon approves (D-188).
    and Gordon's answers: it does not see this conversation. Commit in the format of
    `docs/delivery/runbooks/git-and-prs.md`.
 4. Run `reviewer` (and `security-reviewer` for auth, RLS, billing, AI safety, webhooks, uploads or CI); fix every
-   P0/P1; open the PR; post the report with `gh pr comment`; stop.
+   P0/P1; open the PR; post the report with `gh pr comment`, ending with the agent line of D-189; stop.
 5. After any later review (Codex or Gordon): `gh pr view <n> --comments` and
    `gh api repos/{owner}/{repo}/pulls/<n>/comments`; fix each P0/P1 or reply with evidence; push; re-run the
    reviewer; stop.

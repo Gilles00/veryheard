@@ -16,7 +16,16 @@ the Claude Code `reviewer` subagent, Codex, or both. Gordon merges.
 2. Claude Code runs `reviewer` (and `security-reviewer` where above) on the branch, fixes every P0/P1 or records why a
    finding is wrong, and runs the reviewer again until it reports none.
 3. `gh pr create`, then post the final report: `gh pr comment <n> --body-file <report.md>`. The report starts
-   "## Review: reviewer subagent" so it is easy to find. Stop.
+   "## Review: reviewer subagent" so it is easy to find, and ends with the agent line of D-189. Stop.
+
+Every comment an agent posts on GitHub (review reports, replies to review comments, PR and issue comments) ends with
+one line naming the agent, because it appears under Gordon's account (D-189):
+
+```markdown
+*Co-authored by Claude Code (`reviewer` subagent) · posted from Gordon's GitHub account*
+```
+
+Name the subagent that wrote the text, or "main session". Commits carry no agent line (D-186, D-187).
 4. If Codex is connected, it reviews automatically. In the next session Claude Code reads Codex's findings
    (`gh pr view <n> --comments`, `gh api repos/{owner}/{repo}/pulls/<n>/comments`), fixes or answers each with
    evidence, pushes, and comments `@codex review` to re-run.
