@@ -130,7 +130,7 @@ engineStrict: true                        # a dependency whose engines.node reje
 
 ### Trust-policy exceptions
 
-Approved by Gordon in M0.1; exact versions only, re-checked and replaced at every bump.
+Approved by Gordon in M0.1 (D-193); exact versions only, re-checked and replaced at every bump.
 
 | Workspace | Entries | Why |
 |---|---|---|
