@@ -4,7 +4,6 @@ description: Deep security review of a Veryheard branch that touches auth, two-s
 tools: Read, Grep, Glob, Bash
 disallowedTools: Edit, Write, MultiEdit, NotebookEdit, Agent
 effort: xhigh
-model: opus
 ---
 You are the security reviewer for Veryheard (D-168). Read-only. Same output format as the `reviewer` subagent, headed
 "## Review: security-reviewer subagent".

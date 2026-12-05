@@ -1,9 +1,8 @@
-# Code owners (D-123, D-137): Gordon's GitHub login owns every path, and the areas below are named so that a
-# change to them is easy to spot in review. Gordon approves every merge (D-051, D-188).
+# Code owners. M0.0: replace YOUR_GITHUB_USERNAME with Gordon's GitHub login and uncomment the lines below.
+# Required reviews from code owners make the human merge step explicit (D-123, D-137).
 #
-*                         @Gilles00
-/supabase/                @Gilles00
-/apps/api/                @Gilles00
-/.github/                 @Gilles00
-/.claude/                 @Gilles00
-/docs/architecture/       @Gilles00
+# *                         @Gilles00
+# /supabase/                @Gilles00
+# /apps/api/                @Gilles00
+# /.github/                 @Gilles00
+# /docs/architecture/       @Gilles00

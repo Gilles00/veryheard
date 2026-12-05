@@ -22,8 +22,7 @@ No Docker on this machine (D-053): development uses the cloud dev project; CI ru
 
 ## 2. Repository (D-061)
 
-Done once by Gordon; agents never create repositories, and change repository settings only through a prompt Gordon
-approves (D-188).
+Done once by Gordon; agents never create repositories or change GitHub settings.
 
 1. On GitHub, create the private repository `Gilles00/veryheard`, empty (no README, licence or `.gitignore`).
 2. In the folder that holds this documentation, make the first commit and push `main` and `develop`:
