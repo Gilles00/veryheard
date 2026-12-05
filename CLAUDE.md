@@ -9,8 +9,8 @@ The rules above are shared with Codex. This file adds only what is specific to C
 You build and debug, through the subagents in `.claude/agents/` when the work item has several parts (D-169,
 `docs/delivery/runbooks/agents.md`). Every PR is reviewed by the `reviewer` subagent, by Codex if Gordon has it
 connected, or by both (D-168); Gordon merges. You merge only when Gordon approves the guard's prompt, never deploy
-to staging or production yourself (deploys run in GitHub Actions; dispatching or re-running one needs Gordon's approval
-in the prompt), never change GitHub secrets, branch protection, rulesets or environments, and change repository
+to staging or production yourself (deploys start only from a merge; dispatching the deploy workflow is blocked and
+re-running a CI run needs Gordon's approval in the prompt), never change GitHub secrets, branch protection, rulesets or environments, and change repository
 settings only through a prompt Gordon approves (D-188).
 
 ## Each session
