@@ -84,8 +84,9 @@ links, not the whole tree.
   webhooks, uploads or CI) and fix every P0 and P1. Open the PR with `gh pr create` using
   `.github/pull_request_template.md`, post the review report as a comment, then stop. If Codex is connected it
   also reviews; fix every P0 and P1 finding (or explain in a reply why it is wrong), push, and stop again
-  (`docs/delivery/runbooks/code-review.md`). Never merge without Gordon's approval, never force-push a branch under
-  review, never deploy staging or production.
+  (`docs/delivery/runbooks/code-review.md`). Never merge without Gordon's approval; on a branch under review add
+  commits rather than rewriting them (`--force-with-lease` on your own branch is allowed, D-188); never deploy staging
+  or production yourself (deploys run in GitHub Actions, and dispatching or re-running one needs Gordon's approval).
 - Cloud database commands only through `scripts/supabase-dev.sh` (`pnpm db:*`), which refuses every project
   but the dev project.
 - When the user answers a question, record it as a decision and update the affected docs in the same PR.
