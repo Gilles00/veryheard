@@ -10,9 +10,9 @@ re-checks and bumps (`docs/delivery/runbooks/dependency-updates.md`).
 
 | Tool | Latest seen | Use | Installed (M0) |
 |---|---|---|---|
-| Node.js | 26 LTS (26.13.x) | Web apps, tooling (`.nvmrc` = `26`) | |
-| pnpm | 12.23 | JS package manager (`packageManager` field) | |
-| Turborepo | 2.11 | JS task runner | |
+| Node.js | 26 LTS (26.13.x) | Web apps, tooling (`.nvmrc` = `26`) | 26.13.1 (`engines.node` `>=26 <27`) |
+| pnpm | 12.23 | JS package manager (`packageManager` field, with its sha512) | 12.24.0 |
+| Turborepo | 2.11 | JS task runner | 2.11.13 |
 | Python | 3.14 (3.14.10) | Django API; Vercel supports 3.12–3.14 | |
 | uv | 0.13 | Python packages, lockfile, venvs | |
 | Flutter / Dart | 3.50.1 / 3.14.0 | Mobile | |
@@ -50,7 +50,7 @@ re-checks and bumps (`docs/delivery/runbooks/dependency-updates.md`).
 |---|---|---|
 | next | 16.4.6 | Includes the November 2026 security release; stay on the latest 16.x patch |
 | react / react-dom | 19.3.1 | |
-| typescript | 7.0.2 | `strict: true` |
+| typescript | 7.0.2 | `strict: true`. Installed 7.0.2 (M0.1); typescript-eslint gets 6.0.3 as its own dependency (below) |
 | @supabase/supabase-js, @supabase/ssr | 2.119.2, 0.12.7 | Auth, Realtime, Storage only (D-111) |
 | @hey-api/openapi-ts | 0.99.0 | Generates `packages/api-client` (D-115) |
 | @tanstack/react-query | 5.108.4 | Client data fetching and cache |
@@ -62,9 +62,10 @@ re-checks and bumps (`docs/delivery/runbooks/dependency-updates.md`).
 | @vis.gl/react-google-maps | 1.10.2 | Maps on web |
 | @marsidev/react-turnstile | 1.6.3 | Turnstile widget |
 | @sentry/nextjs | 11.17.0 | Errors |
-| vitest, @playwright/test | 5.1.1, 1.65.1 | Unit; browser tests in the installed Chrome and, on GitHub, WebKit for Safari (D-142, D-143) |
+| vitest (+ vite, its peer), @playwright/test | 5.1.1, 1.65.1 | Unit; browser tests in the installed Chrome and, on GitHub, WebKit for Safari (D-142, D-143) |
 | safaridriver; `node:test` | Ships with macOS; Node 26 | Real Safari journeys on the Mac, no npm packages (D-144) |
 | eslint, prettier, knip | 10.15.0, 3.10.1, 6.48.0 | Lint, format, dead code |
+| @eslint/js, typescript-eslint, globals | 10.0.1, 8.74.0, 17.14.0 | ESLint's recommended rules, TypeScript parsing and typed rules, Node globals (M0.1) |
 | @redocly/cli | 2.83.0 | OpenAPI lint and bundle |
 
 ## Dart / Flutter (apps/mobile)
@@ -99,15 +100,33 @@ zizmorcore/zizmor-action v0.9.2 · oasdiff/oasdiff-action v0.2.1 · dorny/paths-
 amannn/action-semantic-pull-request v6.1.4 · actions/upload-artifact v7.0.2 · actions/github-script v9.0.0 ·
 DavidAnson/markdownlint-cli2-action v25.1.0 · lycheeverse/lychee-action v2.9.0.
 
-## Supply-chain settings (created in M0)
+## Installed in M0.1 (JavaScript tooling)
+
+typescript 7.0.2 · eslint 10.16.0 · @eslint/js 10.0.1 · typescript-eslint 8.74.0 · globals 17.14.0 · prettier 3.10.1 ·
+knip 6.49.0 · vitest 5.1.2 · vite 8.4.0 · @types/node 26.6.11 (shared versions in the `catalog:` of
+`pnpm-workspace.yaml`). Each is the newest stable release at least 7 days old on 2026-12-06.
+
+typescript-eslint 8.74 accepts `typescript <6.1`, and TypeScript 7 (native) no longer ships the JavaScript API it
+parses with. `pnpm-workspace.yaml` therefore gives the typescript-eslint packages TypeScript 6.0.3 as their own
+dependency in place of the peer (`packageExtensions` + `overrides … >typescript:peer: "-"`), and `tsc` everywhere
+else is TypeScript 7. Remove both blocks when typescript-eslint supports TypeScript 7.
+
+## Supply-chain settings (created in M0.1)
 
 ```yaml
-# pnpm-workspace.yaml — intent; check the setting names in the installed pnpm's docs (they changed in 10 → 11)
-minimumReleaseAge: 10080        # 7 days (D-124)
-minimumReleaseAgeExclude: []    # security exceptions only, each with an advisory link in the PR
-allowBuilds: {}                 # install scripts blocked unless a package is listed here with a reason
-blockExoticSubdeps: true        # no git/tarball transitive dependencies
+# pnpm-workspace.yaml — names checked against the pnpm 12 docs (pnpm.io/settings)
+minimumReleaseAge: 10080                  # 7 days (D-124), direct and transitive
+minimumReleaseAgeStrict: true             # never fall back to a younger version
+minimumReleaseAgeIgnoreMissingTime: false # a package the registry cannot date fails instead of skipping the check
+minimumReleaseAgeExclude: []              # security exceptions only, exact versions, each with an advisory link in the PR
+trustPolicy: no-downgrade                 # fail when a release has weaker publishing trust than an earlier one
+strictDepBuilds: true                     # an unreviewed install script fails the install
+allowBuilds: {}                           # install scripts blocked unless a package is listed here with a reason
+blockExoticSubdeps: true                  # no git/tarball transitive dependencies
+engineStrict: true                        # a dependency whose engines.node rejects Node 26 fails
 ```
+
+`.github/deploy-tools/pnpm-workspace.yaml` carries the same settings.
 
 ```toml
 # apps/api/pyproject.toml
