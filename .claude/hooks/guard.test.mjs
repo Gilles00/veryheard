@@ -540,6 +540,14 @@ test('restores against a real git repository (no stubs)', () => {
       'git restore -qsHEAD~1 .',
       'git restore --so=HEAD~1 :/',
     ]) assert.ok(isDeny(real(c)), `should deny against real git: ${c}`);
+    // Tree-ish sources without `--`: a tree hash, a short tree prefix, `<rev>:` and `<rev>^{tree}`.
+    const tree = spawnSync('git', ['rev-parse', 'HEAD~1^{tree}'], { cwd: dir, encoding: 'utf8' }).stdout.trim();
+    for (const c of [`git checkout ${tree} .`, `git checkout ${tree.slice(0, 12)} .`, 'git checkout HEAD~1: .', 'git checkout HEAD~1^{tree} .'])
+      assert.ok(isDeny(real(c)), `should deny against real git: ${c}`);
+    for (const c of ['git checkout HEAD...HEAD~1 .', 'git checkout - .']) assert.ok(isAsk(real(c)), `should ask: ${c}`);
+    // -s takes the rest of the word from the first s: a source named like `docs` or `tests`.
+    g('branch', 'olds', 'HEAD~1');
+    for (const c of ['git restore -solds .', 'git restore -Wsolds .']) assert.ok(isDeny(real(c)), `should deny: ${c}`);
     const pwned = path.join(dir, 'pwned');
     for (const c of [`git restore --source=--output=${pwned} .`, `git restore -s--output=${pwned} .`]) assert.ok(isDeny(real(c)), `should deny: ${c}`);
     assert.ok(!existsSync(pwned), 'the guard must not write files through its own git calls');
@@ -578,7 +586,23 @@ test('fourth security review: abbreviations, outside paths, globbed folders, red
     'node --test --test-reporter-destination=report.tap x.test.mjs',
     'gh workflow run 123456',
   ]) assert.ok(isAsk(bash(c)), `should ask: ${JSON.stringify(c)}`);
-  for (const c of ['git diff origin/develop...HEAD', 'git log --oneline > /tmp/log.txt', 'pnpm test 2>/dev/null', 'git diff --stat 2>&1 | tail -3'])
+  for (const c of [
+    'echo x >| .git/config',
+    'echo x >! .git/config',
+    'echo x >>| .git/config',
+    'echo x 1>| .git/hooks/pre-commit',
+    'echo x >& .git/config',
+    'echo x &>> .git/config',
+    'echo x > ~/.zlogin',
+    'printf x | tee -a .git/config',
+    'cp /tmp/x .git/hooks/pre-commit',
+    'printf x | tee -a ~/.zshrc',
+    'dd if=/tmp/x of=.git/config',
+  ]) assert.ok(isDeny(bash(c)), `should deny: ${JSON.stringify(c)}`);
+  for (const c of ['cd ~ && git diff .ssh/id_ed25519 .ssh/known_hosts', 'git -C / diff etc/hosts etc/shells'])
+    assert.ok(isAsk(bash(c)), `should ask: ${c}`);
+  assert.ok(!isDeny(bash('git restore -qstests -- docs')), 'a source named tests is not "a source starting with -"');
+  for (const c of ['git diff origin/develop...HEAD', 'git log --oneline > /tmp/log.txt', 'pnpm test 2>/dev/null', 'git diff --stat 2>&1 | tail -3', 'cp README.md /tmp/x', 'echo ok | tee /tmp/out.txt'])
     assert.ok(passes(bash(c)), `should allow: ${c}`);
 });
 

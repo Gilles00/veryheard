@@ -220,6 +220,7 @@ export function tokenize(cmd, start = 0) {
       continue;
     }
     if (c === '&' && (cmd[i - 1] === '>' || cmd[i - 1] === '<' || cmd[i + 1] === '>')) { cur += c; has = true; continue; }
+    if (c === '|' && cmd[i - 1] === '>' && cur.endsWith('>')) { cur += c; has = true; continue; } // >| and >>| are redirects
     if (c === '$' || c === '`') markDyn();
     if (c === '{') braceOpen = true;
     if (c === ',' && braceOpen) markDyn(); // brace expansion: {a,b}
@@ -361,7 +362,7 @@ export function simpleCommands(cmd, depth = 0) {
   return out;
 }
 
-const isRedirect = (t) => /^\d*(>>?|<<?|<>|&>|>&|<&)/.test(t);
+const isRedirect = (t) => /^\d*(&>>?|>>?[|!]?|<<?|<>|>&|<&)/.test(t);
 
 // ---------------------------------------------------------------------------------------------------------------
 // git
@@ -554,14 +555,14 @@ const longOpt = (t, full, min) => { if (!t.startsWith('--')) return false; const
 const DANGEROUS_OUTPUT = (p) => {
   const n = norm(p);
   return n === '' || n.startsWith('/') || n.startsWith('~') || n.startsWith('$') || /(^|\/)\.\.(\/|$)/.test(n) || /(^|\/)\.git(\/|$)/.test(n)
-    || /(^|\/)\.(gitconfig|gitmodules|gitattributes|bashrc|bash_profile|zshrc|zprofile|zshenv|profile|npmrc|netrc)$/.test(n) || TOUCHES_GUARDRAIL(n);
+    || /(^|\/)\.(gitconfig|gitmodules|gitattributes|bashrc|bash_profile|bash_login|zshrc|zprofile|zshenv|zlogin|zlogout|profile|npmrc|netrc)$/.test(n) || TOUCHES_GUARDRAIL(n);
 };
 
 const dd0 = (args) => args.indexOf('--');
 // Redirect targets no command may write: .git/, git and shell configuration files (temporary files stay fine).
 const DANGEROUS_REDIRECT = (p) => {
   const n = norm(p);
-  return /(^|\/)\.git(\/|$)/.test(n) || /(^|\/)\.(gitconfig|gitmodules|gitattributes|bashrc|bash_profile|zshrc|zprofile|zshenv|profile|npmrc|netrc)$/.test(n) || /(^|\/)\.config\/git\//.test(n);
+  return /(^|\/)\.git(\/|$)/.test(n) || /(^|\/)\.(gitconfig|gitmodules|gitattributes|bashrc|bash_profile|bash_login|zshrc|zprofile|zshenv|zlogin|zlogout|profile|npmrc|netrc)$/.test(n) || /(^|\/)\.config\/git\//.test(n);
 };
 
 export function gitDecision(entry, git, ctx) {
@@ -590,6 +591,7 @@ export function gitDecision(entry, git, ctx) {
     // git switches to --no-index by itself when a path lies outside the repository.
     const paths = dd0(rest) >= 0 ? rest.slice(dd0(rest) + 1) : rest.filter((t) => !t.startsWith('-'));
     if (paths.some((p) => /^[/~$]/.test(p) || /(^|\/)\.\.(\/|$)/.test(p))) return ask('git diff with a path outside the repository can read any file');
+    if (ctx.moves || git.global.some(([o]) => ['-C', '--git-dir', '--work-tree'].includes(o))) return ask('git diff in another directory can read any file');
   }
   // --output writes a file: never into .git/, a git or shell configuration file, or outside the repository.
   for (let i = 0; i < rest.length; i++) {
@@ -636,7 +638,7 @@ export function gitDecision(entry, git, ctx) {
     if (sub === 'restore') {
       for (let i = 0; i < before.length; i++) {
         const t = before[i];
-        const m = /^-[a-zA-Z0-9]*s(.*)$/.exec(t); // -s, -Ws, -qsdevelop: s takes the rest of the word or the next one
+        const m = /^-[a-zA-Z0-9]*?s(.*)$/.exec(t); // -s, -Ws, -qsdevelop: s takes the rest of the word or the next one
         if (m && !t.startsWith('--')) { rev = m[1] !== '' ? m[1] : before[i + 1] ?? ''; if (m[1] === '') i++; continue; }
         if (longOpt(t, '--source', 4)) { rev = t.includes('=') ? t.slice(t.indexOf('=') + 1) : before[++i] ?? ''; continue; }
         if (!t.startsWith('-') && dd < 0) paths.push(t);
@@ -647,8 +649,9 @@ export function gitDecision(entry, git, ctx) {
       const pos = before.filter((t) => !t.startsWith('-'));
       if (dd >= 0) { rev = pos[0] ?? null; paths = rest.slice(dd + 1); }
       else if (!creates && pos.length > 0) {
-        // git's own rule: the first word is a revision when it names one, otherwise every word is a path.
-        if (ctx.isRev(pos[0])) { rev = pos[0]; paths = pos.slice(1); } else paths = pos;
+        // git's own rule: the first word is a source when it names a commit or a tree, otherwise every word is a path.
+        if (before.includes('-') || pos[0].includes('...')) return ask('a checkout from the previous branch or a merge base, which the guard does not resolve');
+        if (ctx.isRev(pos[0]) || ctx.revTree(pos[0]) !== null) { rev = pos[0]; paths = pos.slice(1); } else paths = pos;
       }
     }
     if (rev !== null && (rev === '' || rev.startsWith('-'))) return deny('a checkout or restore with a source that starts with "-"');
@@ -1003,11 +1006,17 @@ function bashDecision(cmd, currentBranch, ctx) {
     }
     // A shell redirect into .git/ or a git or shell configuration file, whatever the program (`> .git/config`).
     for (let i = 0; i < c.args.length; i++) {
-      const m = /^\d*(>>?|&>|<>)(.*)$/.exec(c.args[i]);
+      const m = /^\d*(&>>?|>&|>>?[|!]?|<>)(.*)$/.exec(c.args[i]);
       if (!m) continue;
       const target = m[2] !== '' ? m[2] : c.args[i + 1] ?? '';
       if (DANGEROUS_REDIRECT(target)) return deny(`a redirect into ${target}: .git/ and configuration files are off limits`);
     }
+    // The same targets written by a program instead of a redirect.
+    const operands = c.args.filter((a) => !a.startsWith('-') && !isRedirect(a));
+    const writes = c.program === 'tee' ? operands
+      : ['cp', 'mv', 'install', 'ln', 'rsync'].includes(c.program) ? operands.slice(-1)
+      : c.program === 'dd' ? c.args.filter((a) => a.startsWith('of=')).map((a) => a.slice(3)) : [];
+    if (writes.some(DANGEROUS_REDIRECT)) return deny(`${c.program} writing into .git/ or a configuration file`);
     let d = null;
     if (c.program === 'git') {
       const git = parseGit(c.args);
@@ -1061,9 +1070,10 @@ function diffNamesAt(cwd, tree, paths) {
 // One tree for a revision, or null: `A...B`, ranges and anything starting with "-" do not resolve.
 function revTreeAt(cwd, rev) {
   if (!rev || rev.startsWith('-')) return null;
-  const r = spawnSync('git', ['rev-parse', '--verify', '--quiet', '--end-of-options', `${rev}^{tree}`], { cwd, encoding: 'utf8' });
-  const out = (r.stdout ?? '').trim();
-  return r.status === 0 && /^[0-9a-f]{40,64}$/.test(out) ? out : null;
+  // Resolve the name first (`HEAD~1:` is a tree, and nothing may follow its colon), then peel that hash to a tree.
+  const hex = (r) => { const out = (r.stdout ?? '').trim(); return r.status === 0 && /^[0-9a-f]{40,64}$/.test(out) ? out : null; };
+  const obj = hex(spawnSync('git', ['rev-parse', '--verify', '--quiet', '--end-of-options', rev], { cwd, encoding: 'utf8' }));
+  return obj && hex(spawnSync('git', ['rev-parse', '--verify', '--quiet', `${obj}^{tree}`], { cwd, encoding: 'utf8' }));
 }
 function isRevAt(cwd, name) {
   if (!name || name.startsWith('-')) return false;
