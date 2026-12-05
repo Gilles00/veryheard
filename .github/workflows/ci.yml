@@ -47,9 +47,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Full history, so that on a push paths-filter finds the previous commit locally: without credentials
+          # (persist-credentials: false) its own `git fetch` fails, and so did every push to develop and main.
+          fetch-depth: 0
       - id: filter
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         with:
+          # A push is compared with the commit before it, not with the default branch. Pull requests use the
+          # GitHub API, and a manual run compares with the default branch, so both leave it empty.
+          base: ${{ github.event_name == 'push' && github.event.before || '' }}
           filters: |
             docs:
               - 'docs/**'
