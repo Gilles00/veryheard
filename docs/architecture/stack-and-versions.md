@@ -134,7 +134,7 @@ Approved by Gordon in M0.1; exact versions only, re-checked and replaced at ever
 
 | Workspace | Entries | Why |
 |---|---|---|
-| `.github/deploy-tools/` | `vercel@68.0.0`, `@vercel/vc-native-linux-x64@68.0.0` | Since 58.5 (July 2026) Vercel publishes the CLI from its trusted GitHub Actions publisher without the provenance attestations of earlier releases, which `no-downgrade` refuses. The CLI's platform binaries are optional dependencies that pnpm drops silently when they fail the check, so the binary for GitHub's Ubuntu x64 runners is listed too; without it the lockfile would not pin the binary CI runs. |
+| `.github/deploy-tools/` | `vercel@68.0.0`, `@vercel/vc-native-linux-x64@68.0.0` | Since 58.5 (July 2026) Vercel publishes the CLI from its trusted GitHub Actions publisher without the provenance attestations of earlier releases, which `no-downgrade` refuses. The CLI's platform binaries are optional dependencies that pnpm drops silently when they fail the check, so the binary for GitHub's Ubuntu x64 runners is listed too; without it the lockfile would not pin the binary CI runs. Each bump checks that the release's npm trusted publisher (`_npmUser.trustedPublisher.oidcConfigId`) is still `b6cdec03-3644-4f34-8a57-ecfc4a38e162`, the value since 58.5.1. `scripts/deploy-tools-lock.test.mjs` fails a PR whose lockfile lacks the binary, and `deploy.yml` refuses to deploy without it. |
 
 ```toml
 # apps/api/pyproject.toml

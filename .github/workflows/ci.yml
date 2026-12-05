@@ -114,6 +114,7 @@ jobs:
               - '.prettierrc.json'
               - '.prettierignore'
               - 'scripts/**'
+              - '.github/deploy-tools/**' # scripts/deploy-tools-lock.test.mjs checks its lockfile
             mobile:
               - 'apps/mobile/**'
       - id: exists
