@@ -54,8 +54,9 @@ jobs:
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         with:
           # A push is compared with the commit before it, not with the default branch. Pull requests use the
-          # GitHub API, and a manual run compares with the default branch, so both leave it empty.
-          base: ${{ github.event_name == 'push' && github.event.before || '' }}
+          # GitHub API, a manual run compares with the default branch, and a push that creates the branch (all-zero
+          # `before`) keeps paths-filter's own handling, so all three leave it empty.
+          base: ${{ github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000' && github.event.before || '' }}
           filters: |
             docs:
               - 'docs/**'
