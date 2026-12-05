@@ -52,11 +52,19 @@ The Flutter app has its own developer; `web-builder` notes parity changes instea
 
 | Layer | What it stops |
 |---|---|
-| `.claude/settings.json` deny rules | Deploys, pushes to `main`/`develop`, force-push, merges, GitHub settings, browser and Xcode downloads, reading `.env*`, editing generated clients and the guardrails |
-| `.claude/hooks/guard.mjs` (`PreToolUse`, also in subagents) | The same commands when wrapped (`bash -c`, `&&`, `$(…)`), `--no-verify`, piping downloads into a shell, destructive deletes, any write to `.claude/settings.json` or `.claude/hooks/`, and every Supabase or Vercel MCP tool that is not a read (SQL must be a `select`) |
+| `.claude/settings.json` allow / ask / deny rules | Allow: routine git and GitHub work. Ask: the steps in the *Ask Gordon* row below. Deny: deploys, GitHub secrets and tokens, deleting the repository, browser and Xcode downloads, reading `.env*`, editing generated clients and the guardrails |
+| `.claude/hooks/guard.mjs` (`PreToolUse`, also in subagents) | The same commands when wrapped (`bash -c`, `&&`, `$(…)`); parses every `git push` so only `main` and `develop` are gated; `--no-verify`, piping downloads into a shell, destructive deletes, any write to `.claude/settings.json` or `.claude/hooks/`, and every Supabase or Vercel MCP tool that is not a read (SQL must be a `select`) |
 | No credentials on the Mac | Staging and production secrets live only in GitHub Environments and Vercel (D-055, D-130) |
 | Branch protection and environment approvals | Anything that slips past the above still cannot reach `main` or production without Gordon |
 
+### Three tiers for git and GitHub (D-188)
+
+| Tier | What | How it behaves |
+|---|---|---|
+| **Free** | Push own branches (also `--force-with-lease`), open/edit/label/close/reopen PRs and issues, reply to review comments, re-run CI, read anything through `gh api`, local branch work (`checkout --orphan`, `switch -C`, `branch -D`, rebase) | Runs with no prompt |
+| **Ask Gordon** | Push or `--force-with-lease` to `main` or `develop`; `gh pr merge`; `gh workflow run/enable/disable`; releases; `gh repo edit/create/fork`; Actions variables; deleting a remote branch, an issue or a PR; force-push without a lease on a feature branch; `--tags`/`--all`; other `gh api` writes | The guard returns `ask` and Claude Code shows Gordon a prompt with the reason. Only the main session runs these; in a subagent the guard turns the ask into a block so it hands the step back |
+| **Never** | Force-push `main`/`develop` without a lease, delete them, `--mirror`; `--no-verify`; history rewriting; GitHub secrets, `gh auth token`, branch protection, rulesets, environments, webhooks, collaborators; repository delete, rename, archive or visibility; deploys; `.env*`; editing the guardrails | Blocked; no prompt can approve it. Gordon does it himself |
+
 Tests for the hook: `node --test .claude/hooks/guard.test.mjs` (CI `docs` job). A blocked call shows the reason to
-the agent, which must ask Gordon instead of finding another way. Only Gordon edits the settings and the hook; agents
+the agent, which must ask Gordon instead of finding another way; a refused prompt counts the same. Only Gordon edits the settings and the hook; agents
 propose the change in their reply.
