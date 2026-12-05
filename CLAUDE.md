@@ -43,7 +43,7 @@ API endpoints and UI.
   and tokens.
 - **Vercel MCP / CLI**: read logs and deployments; never deploy to staging or production.
 - **Git and GitHub** (D-188): push your own branches (`--force-with-lease` on them is fine), open, edit, label and
-  close PRs and issues, reply to review comments and re-run CI without asking. Pushing to `main` or `develop`,
+  close PRs and issues and reply to review comments without asking. Pushing to `main` or `develop`, re-running CI,
   merging, running workflows, releases, repository settings and other GitHub API writes show Gordon a permission
   prompt: say in your reply what you are about to do and why, then run it from the main session (subagents hand
   these steps back). A refused prompt is the answer.
