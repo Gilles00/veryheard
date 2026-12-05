@@ -1,7 +1,7 @@
 # BPO workspace (Phase 3)
 
 Not built before Phase 3 (M20–M23). Figma: page 26 *BPO workspace (Phase 3)*, every screen below plus the company side
-(A10, A15 *BPO delegation*) and the dialogs each action opens (`docs/design/figma-index/screen-inventory.md`). Written now so earlier milestones leave room for it: the
+(A10, A15 *BPO delegation*) and the dialogs each action opens (`docs/design/figma-index/screens/26-bpo-workspace.md`). Written now so earlier milestones leave room for it: the
 `private.grant_allows()` helper exists from M1 (returning false), every command calls `private.can_act()`,
 messages carry `acting_provider_org_id`, and queues are the unit of delegation.
 

@@ -1,7 +1,7 @@
 # Home and Veryheard AI
 
 Rules: `docs/features/veryheard-ai/README.md`, `docs/features/veryheard-ai/safety-rules.md`.
-Figma: page 10 rows 2–5 (`docs/design/figma-index/screen-inventory.md`).
+Figma: page 10 rows 2–5 (`docs/design/figma-index/screens/10-customer-mobile.md`).
 
 ## Home
 

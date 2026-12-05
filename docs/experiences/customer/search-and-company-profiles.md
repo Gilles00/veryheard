@@ -15,7 +15,7 @@ delivery, refund or billing, repair, card or account, something else) that open 
 handling that case type; (3) **Browse by category**: one-row icon tiles (48 tall), horizontally scrolling; (4) **Most contacted this
 week**: company cards in stacked columns; (5) **Verified near you** ("Closest first"): 3-column logo grid with distance. Trust
 signals replace ratings (D-006): verified badge, typical reply time (Q-015 rule), open now, distance. Never shows
-companies that have not joined (D-005). Sizes follow docs/design/figma-index/screen-inventory.md "One size scale": 64 px logo tiles, 48 px
+companies that have not joined (D-005). Sizes follow docs/design/figma-index/screens/patterns.md "One size scale": 64 px logo tiles, 48 px
 logos in cards and rows, 56 px help tiles.
 
 **C21 Search results** — P0 (D-097). Thumb-first: a small title bar ("Results for "solar"", back), scope tabs (All ·

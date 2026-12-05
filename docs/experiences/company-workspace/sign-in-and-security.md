@@ -4,7 +4,7 @@ Rules: `docs/features/identity-and-membership/README.md` (two-step sign-in, pass
 Customer screens are in `docs/experiences/customer/sign-in-and-account.md` (C02–C09, C74).
 
 **Figma**: drawn on page 20 rows 0a–0c and page 25 (S00–S00b) on 2026-11-28, status *draft*; node IDs in
-`docs/design/figma-index/screen-inventory.md` › Sign-up, sign-in and security. Build only what Gordon has marked
+`docs/design/figma-index/screens/patterns.md` › Sign-up, sign-in and security. Build only what Gordon has marked
 Ready for dev (D-161).
 
 ## Where things live (D-166)
