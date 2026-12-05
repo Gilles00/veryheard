@@ -1,0 +1,72 @@
+uploads:
+  post:
+    operationId: createUpload
+    tags: [uploads, work-mode]
+    summary: Reserve an attachment and get a 5-minute signed upload URL.
+    security:
+      - bearerOrAnonymous: []
+    x-milestone: M3
+    x-command: app.create_upload
+    x-throttle: uploads
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/UploadCreate
+    responses:
+      '201':
+        description: Upload ticket.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/UploadTicket
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '422':
+        $ref: ../components/errors.yaml#/Unprocessable
+      '429':
+        $ref: ../components/errors.yaml#/TooManyRequests
+confirm:
+  post:
+    operationId: confirmUpload
+    tags: [uploads, work-mode]
+    summary: Confirm the bytes are uploaded; queues the scan; the attachment is usable once `scan_status` allows it.
+    security:
+      - bearerOrAnonymous: []
+    x-milestone: M3
+    x-command: app.confirm_upload
+    parameters:
+      - $ref: ../components/parameters.yaml#/AttachmentId
+    responses:
+      '200':
+        description: Attachment.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/Attachment
+      '404':
+        $ref: ../components/errors.yaml#/NotFound
+      '409':
+        $ref: ../components/errors.yaml#/Conflict
+download_url:
+  get:
+    operationId: getAttachmentUrl
+    tags: [uploads, work-mode]
+    summary: 5-minute signed download URL after an RLS-checked read.
+    security:
+      - bearerOrAnonymous: []
+    x-milestone: M3
+    parameters:
+      - $ref: ../components/parameters.yaml#/AttachmentId
+    responses:
+      '200':
+        description: URL.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/DownloadUrl
+      '404':
+        $ref: ../components/errors.yaml#/NotFound
+      '409':
+        $ref: ../components/errors.yaml#/Conflict

@@ -1,0 +1,112 @@
+search:
+  get:
+    operationId: search
+    tags: [companies]
+    summary: One search for companies, my chats and my cases (the Dock, D-090, D-097).
+    security:
+      - bearerOrAnonymous: []
+    x-milestone: M2
+    x-throttle: search
+    parameters:
+      - name: q
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 200
+      - name: scope
+        in: query
+        schema:
+          type: string
+          enum: [all, companies, chats, cases]
+          default: all
+      - name: lat
+        in: query
+        description: Rounded device latitude, sent only with this request; never stored (D-095, D-119).
+        schema:
+          type: number
+      - name: lng
+        in: query
+        schema:
+          type: number
+      - $ref: ../components/parameters.yaml#/Limit
+    responses:
+      '200':
+        description: Grouped results; unclaimed listed companies after claimed ones (D-078).
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/SearchResults
+      '429':
+        $ref: ../components/errors.yaml#/TooManyRequests
+company:
+  get:
+    operationId: getCompany
+    tags: [companies]
+    summary: Company profile (C23) for a signed-in or anonymous customer.
+    security:
+      - bearerOrAnonymous: []
+    x-milestone: M2
+    x-command: app.get_business_by_handle
+    parameters:
+      - $ref: ../components/parameters.yaml#/Handle
+    responses:
+      '200':
+        description: Profile.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/CompanyPublic
+      '404':
+        $ref: ../components/errors.yaml#/NotFound
+block:
+  post:
+    operationId: blockCompany
+    tags: [companies]
+    x-milestone: M2
+    x-command: app.block_business
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+    responses:
+      '204':
+        description: Blocked.
+      '404':
+        $ref: ../components/errors.yaml#/NotFound
+  delete:
+    operationId: unblockCompany
+    tags: [companies]
+    x-milestone: M2
+    x-command: app.unblock_business
+    parameters:
+      - $ref: ../components/parameters.yaml#/OrgId
+    responses:
+      '204':
+        description: Unblocked.
+reports:
+  post:
+    operationId: submitReport
+    tags: [companies]
+    summary: Report a company or a message (C25, C61).
+    x-milestone: M2
+    x-command: app.submit_safety_report
+    x-throttle: reports
+    parameters:
+      - $ref: ../components/parameters.yaml#/IdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/ReportCreate
+    responses:
+      '201':
+        description: Reference number.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ReportResult
+      '422':
+        $ref: ../components/errors.yaml#/Unprocessable
+      '429':
+        $ref: ../components/errors.yaml#/TooManyRequests

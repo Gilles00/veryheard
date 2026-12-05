@@ -1,0 +1,120 @@
+# Nightly checks against staging (docs/delivery/runbooks/ci-cd.md). Each job skips until its scripts exist.
+name: nightly
+
+on:
+  schedule:
+    - cron: '30 2 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  e2e-staging:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment: staging
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: present
+        run: |
+          if [ -f package.json ] && grep -q '"e2e:staging"' package.json; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.present.outputs.run == 'true'
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - if: steps.present.outputs.run == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - if: steps.present.outputs.run == 'true'
+        run: |
+          pnpm install --frozen-lockfile
+          google-chrome --version
+          pnpm exec playwright install --with-deps firefox
+          pnpm e2e:staging
+        env:
+          E2E_BROWSERS: chrome,firefox
+          E2E_BASE_URLS: ${{ vars.E2E_BASE_URLS }}
+          E2E_TEST_PASSWORD: ${{ secrets.E2E_TEST_PASSWORD }}
+
+  e2e-staging-safari:
+    # Safari: Playwright's WebKit is closest to Safari on macOS (D-143).
+    runs-on: macos-latest
+    timeout-minutes: 40
+    environment: staging
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: present
+        run: |
+          if [ -f package.json ] && grep -q '"e2e:staging"' package.json; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.present.outputs.run == 'true'
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - if: steps.present.outputs.run == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - if: steps.present.outputs.run == 'true'
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install webkit
+          pnpm e2e:staging
+        env:
+          E2E_BROWSERS: webkit
+          E2E_BASE_URLS: ${{ vars.E2E_BASE_URLS }}
+          E2E_TEST_PASSWORD: ${{ secrets.E2E_TEST_PASSWORD }}
+
+  ai-evals-live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: staging
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: present
+        working-directory: .
+        run: |
+          if [ -d apps/api/veryheard/ai/evals ]; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.present.outputs.run == 'true'
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: apps/api/uv.lock
+      - if: steps.present.outputs.run == 'true'
+        name: Live evals on every enabled route (spend-capped)
+        run: |
+          uv sync --locked
+          uv run pytest -q -m live_eval
+        env:
+          AI_EVAL_SPEND_CAP_USD: ${{ vars.AI_EVAL_SPEND_CAP_USD }}
+          AI_ANTHROPIC_API_KEY: ${{ secrets.AI_ANTHROPIC_API_KEY }}
+          AI_OPENAI_API_KEY: ${{ secrets.AI_OPENAI_API_KEY }}
+          AI_GOOGLE_API_KEY: ${{ secrets.AI_GOOGLE_API_KEY }}
+          AI_MISTRAL_API_KEY: ${{ secrets.AI_MISTRAL_API_KEY }}
+
+  links:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          args: --no-progress --max-retries 2 './*.md' './docs/**/*.md'
+          fail: true

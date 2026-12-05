@@ -1,0 +1,50 @@
+config:
+  get:
+    operationId: getWidgetConfig
+    tags: [widget, public]
+    summary: Widget panel configuration; only served when the request Origin is an allowed domain.
+    security: []
+    x-milestone: M11
+    x-throttle: public_ip
+    parameters:
+      - $ref: ../components/parameters.yaml#/WidgetKey
+    responses:
+      '200':
+        description: Config.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/WidgetConfig
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '404':
+        $ref: ../components/errors.yaml#/NotFound
+sessions:
+  post:
+    operationId: startWidgetSession
+    tags: [widget]
+    summary: Guest starts (or resumes) the single widget conversation (widget_start_session).
+    security:
+      - bearerOrAnonymous: []
+    x-milestone: M11
+    x-command: app.widget_start_session
+    x-turnstile: required
+    parameters:
+      - $ref: ../components/parameters.yaml#/TurnstileToken
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/WidgetSessionCreate
+    responses:
+      '201':
+        description: Conversation for this guest.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/WidgetSession
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '429':
+        $ref: ../components/errors.yaml#/TooManyRequests

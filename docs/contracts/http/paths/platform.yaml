@@ -1,0 +1,149 @@
+organisations:
+  get:
+    operationId: listPlatformOrganisations
+    tags: [platform]
+    summary: S02 registry (metadata only, D-029).
+    x-milestone: M1
+    x-permission: platform_support (aal2)
+    parameters:
+      - name: q
+        in: query
+        schema:
+          type: string
+      - $ref: ../components/parameters.yaml#/Cursor
+      - $ref: ../components/parameters.yaml#/Limit
+    responses:
+      '200':
+        description: Organisations.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/PlatformOrganisationPage
+      '401':
+        $ref: ../components/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+  post:
+    operationId: createOrganisation
+    tags: [platform]
+    summary: Create an organisation and invite its owner (pilot, D-007).
+    x-milestone: M1
+    x-permission: platform_support (aal2)
+    x-command: app.org_create
+    description: |
+      M1.6 (S02 dialog). **Database effects, one transaction**: `organisations` (`origin = invited`, `status =
+      onboarding`, `claim_status = claimed`, market from `country_code`, unique `slug` and `case_prefix`), role
+      templates (`private.seed_org_roles`), the `org_security_policies` row, and an owner invitation in
+      `org_invitations` (role `owner`, 7 days) sent by Django after commit exactly as `inviteMember`;
+      `platform_audit_log`; event `org.created`. `plan_key` is ignored until M12. Market not open →
+      `422` (`fields.country_code`: `MARKET_NOT_OPEN`); a name refused by `private.check_org_name` → `422`
+      (`fields.display_name`: `NAME_RESERVED`, `NAME_IMITATES_VERIFIED`). Sent through Brevo (D-183).
+    parameters:
+      - $ref: ../components/parameters.yaml#/IdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/OrgCreate
+    responses:
+      '201':
+        description: Created.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/PlatformOrganisation
+      '401':
+        $ref: ../components/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '422':
+        $ref: ../components/errors.yaml#/Unprocessable
+support_access:
+  post:
+    operationId: requestBreakGlass
+    tags: [platform]
+    summary: Break-glass support access (reason, ticket, ≤ 4 hours; second approver).
+    x-milestone: M13
+    x-permission: platform_support (aal2)
+    x-command: app.platform_request_break_glass
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/SupportAccessRequest
+    responses:
+      '201':
+        description: Pending approval.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/SupportAccessGrant
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+flag:
+  put:
+    operationId: setFlag
+    tags: [platform]
+    summary: Set a feature flag or kill switch (audited).
+    x-milestone: M1
+    x-permission: product_ops (aal2)
+    x-command: app.platform_set_flag
+    description: M1.7. Writes `feature_flags` / `feature_flag_rules`, `platform_audit_log` and `flag.changed`; clients see the result in `GET /v1/me` and `GET /v1/public/app-config`. Unknown flag → `404`.
+    parameters:
+      - $ref: ../components/parameters.yaml#/FlagKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/FlagUpdate
+    responses:
+      '204':
+        description: Saved.
+      '401':
+        $ref: ../components/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '404':
+        $ref: ../components/errors.yaml#/NotFound
+      '422':
+        $ref: ../components/errors.yaml#/Unprocessable
+staff:
+  post:
+    operationId: addPlatformStaff
+    tags: [platform]
+    summary: Give platform roles to an existing Veryheard account (D-171; console, M1.6).
+    x-milestone: M1
+    x-permission: root (aal2)
+    x-command: app.platform_add_staff
+    description: |
+      Platform staff have no sign-up: the person already has a Veryheard account with a verified email (they signed
+      up in the customer app), then `root` adds roles here; unknown email → `404 NOT_FOUND`. `root` cannot be granted
+      through the API in M1 (`403 FORBIDDEN`; a second root is needed, M13); the first root is created once per
+      environment with `private.bootstrap_root(p_email)`, which refuses when a root exists. **Database effects**:
+      `platform_staff` (`roles`, `is_active`, `mfa_enforced = true`, `added_by`, `added_at`); `platform_audit_log`
+      (hash chain); the D-167 alert for `security_privacy`. The new staff member sets a password with S00a and sets
+      up two-step at the first console sign-in (A54 layout).
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/PlatformStaffAdd
+    responses:
+      '201':
+        description: Added.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/PlatformStaff
+      '401':
+        $ref: ../components/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '404':
+        $ref: ../components/errors.yaml#/NotFound
+      '409':
+        $ref: ../components/errors.yaml#/Conflict

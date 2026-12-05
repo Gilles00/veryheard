@@ -1,0 +1,29 @@
+name: Bug
+description: Something does not work as the docs say.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Do not include personal data, tokens or screenshots with customer content. Security problems go to security@veryheard.com.
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Where
+      options: [Customer web, Customer app (Android), Customer app (iOS), Work mode, Workspace, Console, Widget, API, Database, Jobs]
+    validations:
+      required: true
+  - type: input
+    id: rule
+    attributes:
+      label: Which rule or screen is broken
+      description: Link the doc section (for example docs/features/cases/README.md) or the screen ID.
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce, expected and actual result
+    validations:
+      required: true
+  - type: input
+    id: request_id
+    attributes:
+      label: Request id (from the error), environment and app version

@@ -1,0 +1,28 @@
+# Secrets and rotation (D-130)
+
+## Inventory
+
+| Secret | Lives in | Owner | Rotate | How |
+|---|---|---|---|---|
+| `veryheard_api` DB password | Vercel (sensitive) per env | Gordon | 6 months, on staff change | `alter role … password` → update Vercel → redeploy API → verify health |
+| Supabase secret key | Vercel (API), Supabase function secrets | Gordon | 12 months, on suspicion | Create a new secret key in Supabase → update both → revoke old |
+| JWT signing key (Supabase Auth) | Supabase | Gordon | 12 months | Add standby key → rotate to active → old stays in JWKS until tokens expire → revoke |
+| `DJANGO_SECRET_KEY` | Vercel | Gordon | 12 months | Set `SECRET_KEY_FALLBACKS` with the old key for one deploy cycle |
+| `INTERNAL_JOBS_HMAC_SECRET` | Vercel + Supabase Vault | Gordon | 6 months | Dual-key: accept old and new for 24 h, switch `pg_net` signer, drop old |
+| `CRON_SECRET` | Vercel | Vercel-managed | On suspicion | Regenerate in Vercel |
+| AI provider keys | Vercel per env | Gordon | 6 months | New key → deploy → revoke old at the provider |
+| Stripe secret / restricted keys, webhook secret | Vercel, Supabase function secrets | Gordon | 12 months, on staff change | Roll key in Stripe (expiry window) → update → verify webhooks |
+| Google Maps server key | Vercel | Gordon | 3 months | New key with the same restrictions → deploy → delete old |
+| Turnstile secret | Vercel, Supabase Auth | Gordon | 12 months | Rotate in Cloudflare (overlap supported) |
+| Brevo API key and webhook token (D-183), SMS, voice, FCM, VAPID private key | Vercel / function secrets | Gordon | 12 months | Provider-specific; VAPID rotation invalidates web push subscriptions (re-subscribe flow) |
+| Per-company channel tokens | Supabase Vault | Company (via connect flow) | Provider rules | Reconnect in A11 |
+| Per-company AI provider keys (D-179) | Supabase Vault | Company (A59) | The company's choice; Veryheard re-checks daily | *Replace key* in A59. If Veryheard may have exposed them: switch off `org_ai_keys_enabled` (S12), tell every affected company to revoke its key at the provider, then record an incident |
+| GitHub Environment deploy tokens (Supabase, Vercel) | GitHub | Gordon | 6 months | Regenerate, update environment secrets |
+| R2 access keys | GitHub `backup` env | Gordon | 6 months | New scoped key → update → revoke |
+| Mobile signing keys | GitHub `mobile-release` env + offline backup | Gordon | Never (Play upload key can be reset via Google) | Keep two offline encrypted copies |
+
+## On a suspected leak
+
+1. Rotate the secret immediately (table above), then investigate.
+2. If it was committed: rotate first, then remove from history (and treat the repository copy as public forever).
+3. Check provider logs for use of the old secret; record an incident (`incident-response.md`).

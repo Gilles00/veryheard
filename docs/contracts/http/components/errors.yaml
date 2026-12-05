@@ -1,0 +1,124 @@
+ErrorCode:
+  type: string
+  x-extensible-enum: true
+  description: Stable error codes; the same codes are raised by SQL commands (P0001). Copy per code lives in the clients' catalogues.
+  enum:
+    - NOT_AUTHENTICATED
+    - AUTH_REQUIRED
+    - ACCOUNT_INACTIVE
+    - ORG_INACTIVE
+    - NOT_MEMBER
+    - FORBIDDEN
+    - MFA_REQUIRED
+    - GRANT_REQUIRED
+    - BLOCKED
+    - TURNSTILE_FAILED
+    - PLAN_LIMIT
+    - PAYMENT_REQUIRED
+    - NOT_FOUND
+    - LINK_EXPIRED
+    - INVALID_STATE
+    - CONFLICT
+    - IN_USE
+    - ALREADY_CLAIMED
+    - NOT_REACHABLE
+    - WINDOW_CLOSED
+    - CHANNEL_WINDOW_CLOSED
+    - VALIDATION_FAILED
+    - CODE_INVALID
+    - IDEMPOTENCY_MISMATCH
+    - RATE_LIMITED
+    - AI_UNAVAILABLE
+    - AI_KEY_REJECTED
+    - EMAIL_MISMATCH
+    - EMAIL_NOT_VERIFIED
+    - LAST_OWNER
+    - LAST_REQUIRED_METHOD
+    - RECOVERY_LOCKED
+    - UPSTREAM_UNAVAILABLE
+    - INTERNAL
+Problem:
+  type: object
+  description: RFC 9457 problem details with a stable `code`.
+  required: [type, title, status, code, request_id]
+  properties:
+    type:
+      type: string
+      format: uri
+      examples: ['https://api.veryheard.com/problems/invalid-state']
+    title:
+      type: string
+    status:
+      type: integer
+    code:
+      $ref: '#/ErrorCode'
+    detail:
+      type: string
+      description: Safe for logs; clients show their own copy for `code`.
+    fields:
+      type: object
+      description: Field-level validation reasons keyed by field name. Each value is a stable UPPER_SNAKE reason key (for example `NAME_RESERVED`) listed on the operation; clients map keys to copy and show unknown keys with the generic message.
+      additionalProperties:
+        type: array
+        items:
+          type: string
+    request_id:
+      type: string
+Unauthorized:
+  description: Missing, invalid or expired token (`NOT_AUTHENTICATED`), or an anonymous user on an account-only endpoint (`AUTH_REQUIRED`).
+  content:
+    application/problem+json:
+      schema:
+        $ref: '#/Problem'
+Forbidden:
+  description: Not allowed (`FORBIDDEN`, `MFA_REQUIRED`, `BLOCKED`, `TURNSTILE_FAILED`, `PLAN_LIMIT`, `EMAIL_MISMATCH`, `EMAIL_NOT_VERIFIED`, `ACCOUNT_INACTIVE`, `ORG_INACTIVE`, …).
+  content:
+    application/problem+json:
+      schema:
+        $ref: '#/Problem'
+PaymentRequired:
+  description: The organisation is restricted for non-payment (`PAYMENT_REQUIRED`).
+  content:
+    application/problem+json:
+      schema:
+        $ref: '#/Problem'
+NotFound:
+  description: Does not exist or the caller may not see it (`NOT_FOUND`).
+  content:
+    application/problem+json:
+      schema:
+        $ref: '#/Problem'
+Conflict:
+  description: The object is not in a state that allows this (`INVALID_STATE`, `CONFLICT`, `WINDOW_CLOSED`, `ALREADY_CLAIMED`, `LAST_OWNER`, `LAST_REQUIRED_METHOD`, `RECOVERY_LOCKED`, …).
+  content:
+    application/problem+json:
+      schema:
+        $ref: '#/Problem'
+Gone:
+  description: The link has expired (`LINK_EXPIRED`).
+  content:
+    application/problem+json:
+      schema:
+        $ref: '#/Problem'
+Unprocessable:
+  description: Validation failed (`VALIDATION_FAILED`, `CODE_INVALID`, `IDEMPOTENCY_MISMATCH`).
+  content:
+    application/problem+json:
+      schema:
+        $ref: '#/Problem'
+TooManyRequests:
+  description: Rate limited (`RATE_LIMITED`); see `Retry-After`.
+  headers:
+    Retry-After:
+      schema:
+        type: integer
+  content:
+    application/problem+json:
+      schema:
+        $ref: '#/Problem'
+ServiceUnavailable:
+  description: AI or an upstream provider is unavailable (`AI_UNAVAILABLE`, `UPSTREAM_UNAVAILABLE`).
+  content:
+    application/problem+json:
+      schema:
+        $ref: '#/Problem'

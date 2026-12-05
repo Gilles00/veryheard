@@ -1,0 +1,301 @@
+openapi: 3.1.0
+info:
+  title: Veryheard API
+  version: 1.0.0-draft
+  summary: Business API for the Veryheard customer apps, workspace, widget and console.
+  description: |
+    Contract-first (D-115). Django REST framework implements this file; the TypeScript and Dart clients are
+    generated from it. Conventions, error codes and auth flows: README.md next to this file.
+  contact:
+    name: Veryheard engineering
+    email: security@veryheard.com
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+servers:
+  - url: https://api.veryheard.com
+    description: Production
+  - url: https://api.staging.veryheard.com
+    description: Staging
+security:
+  - bearer: []
+tags:
+  - name: public
+  - name: me
+  - name: companies
+  - name: conversations
+  - name: uploads
+  - name: cases
+  - name: notifications
+  - name: ai
+  - name: knowledge
+  - name: claims
+  - name: workspace
+  - name: work-mode
+    description: Workspace operations also used by staff work mode in the Veryheard app (D-102).
+  - name: billing
+  - name: widget
+  - name: platform
+paths:
+  /v1/health:
+    $ref: ./paths/public.yaml#/health
+  /v1/public/app-config:
+    $ref: ./paths/public.yaml#/app_config
+  /v1/public/companies/{handle}:
+    $ref: ./paths/public.yaml#/public_company
+  /v1/public/industries:
+    $ref: ./paths/public.yaml#/industries
+  /v1/public/security/not-me:
+    $ref: ./paths/public.yaml#/security_not_me
+  /v1/public/invitations/preview:
+    $ref: ./paths/sign-up.yaml#/invitation_preview
+  /v1/invitations/accept:
+    $ref: ./paths/sign-up.yaml#/invitation_accept
+  /v1/sign-up/organisations:
+    $ref: ./paths/sign-up.yaml#/organisations
+  /v1/me:
+    $ref: ./paths/me.yaml#/me
+  /v1/me/needs-you:
+    $ref: ./paths/me.yaml#/needs_you
+  /v1/me/devices:
+    $ref: ./paths/me.yaml#/devices
+  /v1/me/devices/{device_id}:
+    $ref: ./paths/me.yaml#/device
+  /v1/me/notification-preferences:
+    $ref: ./paths/me.yaml#/notification_preferences
+  /v1/me/data-export:
+    $ref: ./paths/me.yaml#/data_export
+  /v1/me/deletion:
+    $ref: ./paths/me.yaml#/deletion
+  /v1/me/security:
+    $ref: ./paths/me.yaml#/security
+  /v1/me/security/backup-codes:
+    $ref: ./paths/me.yaml#/backup_codes
+  /v1/me/security/backup-codes/verify:
+    $ref: ./paths/me.yaml#/backup_code_verify
+  /v1/me/security/email-code:
+    $ref: ./paths/me.yaml#/email_step_up
+  /v1/me/security/email-code/verify:
+    $ref: ./paths/me.yaml#/email_step_up_verify
+  /v1/me/security/factors/{factor_id}:
+    $ref: ./paths/me.yaml#/factor
+  /v1/me/password:
+    $ref: ./paths/me.yaml#/password
+  /v1/me/sessions:
+    $ref: ./paths/me.yaml#/sessions
+  /v1/me/sessions/{auth_session_id}:
+    $ref: ./paths/me.yaml#/session
+  /v1/me/sessions/sign-out-others:
+    $ref: ./paths/me.yaml#/sessions_sign_out_others
+  /v1/me/security-events:
+    $ref: ./paths/me.yaml#/security_events
+  /v1/me/recovery:
+    $ref: ./paths/me.yaml#/recovery
+  /v1/me/recovery/verify:
+    $ref: ./paths/me.yaml#/recovery_verify
+  /v1/me/recovery/not-me:
+    $ref: ./paths/me.yaml#/recovery_not_me
+  /v1/me/recovery/{recovery_request_id}:
+    $ref: ./paths/me.yaml#/recovery_request
+  /v1/search:
+    $ref: ./paths/companies.yaml#/search
+  /v1/companies/{handle}:
+    $ref: ./paths/companies.yaml#/company
+  /v1/companies/{org_id}/block:
+    $ref: ./paths/companies.yaml#/block
+  /v1/reports:
+    $ref: ./paths/companies.yaml#/reports
+  /v1/conversations:
+    $ref: ./paths/conversations.yaml#/conversations
+  /v1/conversations/{conversation_id}:
+    $ref: ./paths/conversations.yaml#/conversation
+  /v1/conversations/{conversation_id}/messages:
+    $ref: ./paths/conversations.yaml#/messages
+  /v1/conversations/{conversation_id}/read:
+    $ref: ./paths/conversations.yaml#/read
+  /v1/messages/{message_id}:
+    $ref: ./paths/conversations.yaml#/message
+  /v1/messages/{message_id}/reaction:
+    $ref: ./paths/conversations.yaml#/reaction
+  /v1/uploads:
+    $ref: ./paths/uploads.yaml#/uploads
+  /v1/uploads/{attachment_id}/confirm:
+    $ref: ./paths/uploads.yaml#/confirm
+  /v1/attachments/{attachment_id}/url:
+    $ref: ./paths/uploads.yaml#/download_url
+  /v1/cases:
+    $ref: ./paths/cases.yaml#/cases
+  /v1/cases/{case_id}:
+    $ref: ./paths/cases.yaml#/case
+  /v1/cases/{case_id}/timeline:
+    $ref: ./paths/cases.yaml#/timeline
+  /v1/cases/{case_id}/info-requests/{request_id}/answer:
+    $ref: ./paths/cases.yaml#/info_answer
+  /v1/cases/{case_id}/resolution-response:
+    $ref: ./paths/cases.yaml#/resolution_response
+  /v1/cases/{case_id}/reopen:
+    $ref: ./paths/cases.yaml#/reopen
+  /v1/cases/{case_id}/withdraw:
+    $ref: ./paths/cases.yaml#/withdraw
+  /v1/cases/{case_id}/rating:
+    $ref: ./paths/cases.yaml#/rating
+  /v1/cases/{case_id}/reminders:
+    $ref: ./paths/cases.yaml#/reminders
+  /v1/cases/{case_id}/companion/questions:
+    $ref: ./paths/cases.yaml#/companion
+  /v1/notifications:
+    $ref: ./paths/notifications.yaml#/notifications
+  /v1/notifications/read:
+    $ref: ./paths/notifications.yaml#/read
+  /v1/ai/sessions:
+    $ref: ./paths/ai.yaml#/sessions
+  /v1/ai/sessions/{session_id}/turns:
+    $ref: ./paths/ai.yaml#/turns
+  /v1/ai/drafts/{draft_id}:
+    $ref: ./paths/ai.yaml#/draft
+  /v1/ai/drafts/{draft_id}/submit:
+    $ref: ./paths/ai.yaml#/submit
+  /v1/public/claims/{token}:
+    $ref: ./paths/claims.yaml#/claim_link
+  /v1/public/claims/{token}/not-my-business:
+    $ref: ./paths/claims.yaml#/not_my_business
+  /v1/claims:
+    $ref: ./paths/claims.yaml#/claims
+  /v1/claims/{claim_id}/code:
+    $ref: ./paths/claims.yaml#/send_code
+  /v1/claims/{claim_id}/verify:
+    $ref: ./paths/claims.yaml#/verify_code
+  /v1/claims/{claim_id}/submit:
+    $ref: ./paths/claims.yaml#/submit
+  /v1/orgs/{org_id}/inbox:
+    $ref: ./paths/workspace.yaml#/inbox
+  /v1/orgs/{org_id}/conversations/{conversation_id}/replies:
+    $ref: ./paths/workspace.yaml#/replies
+  /v1/orgs/{org_id}/conversations/{conversation_id}/notes:
+    $ref: ./paths/workspace.yaml#/notes
+  /v1/orgs/{org_id}/conversations/{conversation_id}/assignment:
+    $ref: ./paths/workspace.yaml#/conversation_assignment
+  /v1/orgs/{org_id}/cases:
+    $ref: ./paths/workspace.yaml#/org_cases
+  /v1/orgs/{org_id}/cases/{case_id}/transitions:
+    $ref: ./paths/workspace.yaml#/case_transitions
+  /v1/orgs/{org_id}/cases/{case_id}/updates:
+    $ref: ./paths/workspace.yaml#/case_updates
+  /v1/orgs/{org_id}/tasks:
+    $ref: ./paths/workspace.yaml#/my_tasks
+  /v1/orgs/{org_id}/search:
+    $ref: ./paths/workspace.yaml#/org_search
+  /v1/orgs/{org_id}/members:
+    $ref: ./paths/workspace.yaml#/members
+  /v1/orgs/{org_id}/members/{membership_id}:
+    $ref: ./paths/workspace.yaml#/member
+  /v1/orgs/{org_id}/members/{membership_id}/suspend:
+    $ref: ./paths/workspace.yaml#/member_suspend
+  /v1/orgs/{org_id}/members/{membership_id}/reactivate:
+    $ref: ./paths/workspace.yaml#/member_reactivate
+  /v1/orgs/{org_id}/members/{membership_id}/two-step-reset:
+    $ref: ./paths/workspace.yaml#/member_two_step_reset
+  /v1/orgs/{org_id}/invitations:
+    $ref: ./paths/workspace.yaml#/invitations
+  /v1/orgs/{org_id}/invitations/{invitation_id}:
+    $ref: ./paths/workspace.yaml#/invitation
+  /v1/orgs/{org_id}/invitations/{invitation_id}/resend:
+    $ref: ./paths/workspace.yaml#/invitation_resend
+  /v1/orgs/{org_id}/security-policy:
+    $ref: ./paths/workspace.yaml#/security_policy
+  /v1/orgs/{org_id}/security-policy/preview:
+    $ref: ./paths/workspace.yaml#/security_policy_preview
+  /v1/orgs/{org_id}/setup-assist/proposals:
+    $ref: ./paths/workspace.yaml#/setup_proposals
+  /v1/orgs/{org_id}/setup-assist/proposals/{proposal_id}/apply:
+    $ref: ./paths/workspace.yaml#/apply_proposal
+  /v1/orgs/{org_id}/ai/policy:
+    $ref: ./paths/workspace.yaml#/ai_policy
+  /v1/orgs/{org_id}/ai/providers:
+    $ref: ./paths/workspace.yaml#/ai_providers
+  /v1/orgs/{org_id}/ai/providers/{ai_provider_id}:
+    $ref: ./paths/workspace.yaml#/ai_provider
+  /v1/orgs/{org_id}/ai/providers/{ai_provider_id}/key:
+    $ref: ./paths/workspace.yaml#/ai_provider_key
+  /v1/orgs/{org_id}/ai/providers/{ai_provider_id}/check:
+    $ref: ./paths/workspace.yaml#/ai_provider_check
+  /v1/orgs/{org_id}/ai/provider-usage:
+    $ref: ./paths/workspace.yaml#/ai_provider_usage
+  /v1/orgs/{org_id}/ai/agents:
+    $ref: ./paths/workspace.yaml#/ai_agents
+  /v1/orgs/{org_id}/ai/agents/{agent_id}:
+    $ref: ./paths/workspace.yaml#/ai_agent
+  /v1/orgs/{org_id}/ai/agents/{agent_id}/publish:
+    $ref: ./paths/workspace.yaml#/ai_agent_publish
+  /v1/orgs/{org_id}/ai/agents/{agent_id}/status:
+    $ref: ./paths/workspace.yaml#/ai_agent_status
+  /v1/orgs/{org_id}/ai/agents/{agent_id}/assignments:
+    $ref: ./paths/workspace.yaml#/ai_agent_assignments
+  /v1/orgs/{org_id}/ai/agents/{agent_id}/tests:
+    $ref: ./paths/workspace.yaml#/ai_agent_tests
+  /v1/orgs/{org_id}/ai/agents/{agent_id}/test-runs:
+    $ref: ./paths/workspace.yaml#/ai_agent_test_runs
+  /v1/orgs/{org_id}/ai/agents/{agent_id}/try:
+    $ref: ./paths/workspace.yaml#/ai_agent_try
+  /v1/orgs/{org_id}/ai/replies:
+    $ref: ./paths/workspace.yaml#/ai_replies
+  /v1/orgs/{org_id}/ai/replies/{ai_reply_id}/send:
+    $ref: ./paths/workspace.yaml#/ai_reply_send
+  /v1/orgs/{org_id}/ai/replies/{ai_reply_id}/discard:
+    $ref: ./paths/workspace.yaml#/ai_reply_discard
+  /v1/orgs/{org_id}/ai/replies/{ai_reply_id}/review:
+    $ref: ./paths/workspace.yaml#/ai_reply_review
+  /v1/orgs/{org_id}/ai/replies/{ai_reply_id}/trace:
+    $ref: ./paths/workspace.yaml#/ai_reply_trace
+  /v1/orgs/{org_id}/ai/suggestions:
+    $ref: ./paths/workspace.yaml#/ai_suggestions
+  /v1/orgs/{org_id}/ai/suggestions/{suggestion_id}/decision:
+    $ref: ./paths/workspace.yaml#/ai_suggestion_decide
+  /v1/orgs/{org_id}/qa/checklists:
+    $ref: ./paths/workspace.yaml#/qa_checklists
+  /v1/orgs/{org_id}/qa/reviews:
+    $ref: ./paths/workspace.yaml#/qa_reviews
+  /v1/orgs/{org_id}/qa/reviews/{qa_review_id}/decision:
+    $ref: ./paths/workspace.yaml#/qa_review_decide
+  /v1/orgs/{org_id}/conversations/{conversation_id}/ai-analysis:
+    $ref: ./paths/workspace.yaml#/conversation_ai_analysis
+  /v1/orgs/{org_id}/knowledge/articles:
+    $ref: ./paths/workspace.yaml#/kb_articles
+  /v1/orgs/{org_id}/knowledge/articles/{article_id}:
+    $ref: ./paths/workspace.yaml#/kb_article
+  /v1/orgs/{org_id}/knowledge/articles/{article_id}/publish:
+    $ref: ./paths/workspace.yaml#/kb_article_publish
+  /v1/orgs/{org_id}/knowledge/sources:
+    $ref: ./paths/workspace.yaml#/kb_sources
+  /v1/orgs/{org_id}/knowledge/collections:
+    $ref: ./paths/workspace.yaml#/kb_collections
+  /v1/orgs/{org_id}/billing:
+    $ref: ./paths/billing.yaml#/summary
+  /v1/orgs/{org_id}/billing/checkout:
+    $ref: ./paths/billing.yaml#/checkout
+  /v1/orgs/{org_id}/billing/portal:
+    $ref: ./paths/billing.yaml#/portal
+  /v1/widget/config/{widget_key}:
+    $ref: ./paths/widget.yaml#/config
+  /v1/widget/sessions:
+    $ref: ./paths/widget.yaml#/sessions
+  /v1/platform/organisations:
+    $ref: ./paths/platform.yaml#/organisations
+  /v1/platform/staff:
+    $ref: ./paths/platform.yaml#/staff
+  /v1/platform/support-access:
+    $ref: ./paths/platform.yaml#/support_access
+  /v1/platform/flags/{flag_key}:
+    $ref: ./paths/platform.yaml#/flag
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Supabase access token of a signed-in (non-anonymous) user, verified against the project's JWKS (D-128).
+    bearerOrAnonymous:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Same as bearer, but anonymous Supabase users (try before sign-in, widget guests) are accepted.

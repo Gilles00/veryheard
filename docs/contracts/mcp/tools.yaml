@@ -1,0 +1,175 @@
+{
+  "version": 1,
+  "status": "proposed_read_only",
+  "transport": "streamable_http",
+  "tools": {
+    "search_companies": {
+      "endpoint": "GET /v1/search",
+      "scope": "companies:read",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "default": 5
+          }
+        },
+        "required": [
+          "query"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "handle": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "public_summary": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "handle",
+                "name"
+              ]
+            },
+            "maxItems": 10
+          }
+        },
+        "required": [
+          "items"
+        ]
+      }
+    },
+    "get_case_status": {
+      "endpoint": "GET /v1/cases/{case_id}",
+      "scope": "cases:read",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "case_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "case_id"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "case_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "case_id",
+          "status"
+        ]
+      }
+    },
+    "get_case_timeline": {
+      "endpoint": "GET /v1/cases/{case_id}/timeline",
+      "scope": "cases:read",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "case_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "cursor": {
+            "type": "string",
+            "maxLength": 1024
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "default": 10
+          }
+        },
+        "required": [
+          "case_id"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "event_type": {
+                  "type": "string"
+                },
+                "occurred_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "public_text": {
+                  "type": "string",
+                  "maxLength": 1000
+                }
+              },
+              "required": [
+                "event_type",
+                "occurred_at",
+                "public_text"
+              ]
+            },
+            "maxItems": 20
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ]
+      }
+    }
+  },
+  "response_rules": [
+    "Project only documented public REST response fields; do not fetch additional database data.",
+    "Omit unavailable optional fields; return a schema-safe error if a required projection is unavailable.",
+    "Map inaccessible and missing cases to the same not-found result."
+  ]
+}

@@ -1,0 +1,36 @@
+# Supabase
+
+## Projects (region `eu-west-3`, D-059, D-061)
+
+All three are new Veryheard projects, created as `docs/delivery/runbooks/local-setup.md` §4 describes. Plans and
+organisations: D-145.
+
+| Project | Plan | Used by |
+|---|---|---|
+| `veryheard-dev` | Free (Free Plan organisation) | Local development through the guard script |
+| `veryheard-staging` | Free (same Free Plan organisation) | Staging; Vercel previews read it |
+| `veryheard-prod` | Pro + PITR add-on (Pro organisation) | Production |
+
+## One-time settings per project (Gordon)
+
+1. **API**: exposed schemas — none (D-111); GraphQL off.
+2. **Auth**: providers Apple, Google, Email (OTP 6 digits, no magic link in apps), Anonymous sign-ins on;
+   **CAPTCHA = Cloudflare Turnstile** with the secret key; phone provider off (D-094); MFA TOTP on; asymmetric **JWT
+   signing keys** (ES256) migrated and the legacy secret revoked (D-128); access-token expiry 900 s; refresh-token
+   rotation on; Send Email Hook → `auth-send-email`; Site URL and redirect URLs per app and environment; custom SMTP
+   only if the email hook is not used.
+3. **Database roles**: after the M0.2 migration, set a strong password for `veryheard_api` in the SQL editor
+   (`alter role veryheard_api with password '…'`) and store it only in Vercel (sensitive) for that environment.
+   Use the **Supavisor transaction pooler** URL with user `veryheard_api.<ref>`.
+4. **Storage**: buckets come from migrations; check that no bucket is public except `public-assets`.
+5. **Network**: SSL enforcement on; consider network restrictions when static egress exists.
+6. **Backups**: PITR on production; nightly R2 backups via `backup.yml`.
+7. **Secrets for edge functions**: set by `deploy.yml` from GitHub Environment secrets.
+
+## Working rules
+
+- Schema changes only through migrations (`docs/architecture/database-ownership.md`); the dashboard is read-only for
+  agents and for Gordon except the one-time settings above.
+- Before each release: Advisors (security, performance) show no new warnings.
+- Extension versions are not pinned in migrations (Supabase ignores version clauses since 2026-08).
+- Free projects (dev, staging) pause after a week without activity; restore a paused project from the dashboard.

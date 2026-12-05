@@ -1,0 +1,223 @@
+IdempotencyKey:
+  name: Idempotency-Key
+  in: header
+  required: true
+  description: Client-generated UUID; a replay returns the original response for 24 hours (D-020, D-115).
+  schema:
+    type: string
+    format: uuid
+TurnstileToken:
+  name: CF-Turnstile-Token
+  in: header
+  required: true
+  description: Cloudflare Turnstile token, verified server-side and single use (D-120).
+  schema:
+    type: string
+Cursor:
+  name: cursor
+  in: query
+  required: false
+  description: Opaque cursor from `next_cursor`.
+  schema:
+    type: string
+Limit:
+  name: limit
+  in: query
+  required: false
+  schema:
+    type: integer
+    minimum: 1
+    maximum: 100
+    default: 30
+OrgId:
+  name: org_id
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid
+ConversationId:
+  name: conversation_id
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid
+MessageId:
+  name: message_id
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid
+CaseId:
+  name: case_id
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid
+RequestId:
+  name: request_id
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid
+AttachmentId:
+  name: attachment_id
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid
+DeviceId:
+  name: device_id
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid
+Handle:
+  name: handle
+  in: path
+  required: true
+  schema:
+    type: string
+    pattern: '^[a-z0-9-]{3,30}$'
+SessionId:
+  name: session_id
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid
+DraftId:
+  name: draft_id
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid
+ClaimId:
+  name: claim_id
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid
+ClaimToken:
+  name: token
+  in: path
+  required: true
+  description: Case-link token (32 random bytes, base64url); stored hashed.
+  schema:
+    type: string
+    minLength: 43
+    maxLength: 64
+ProposalId:
+  name: proposal_id
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid
+AiReplyId:
+  name: ai_reply_id
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid
+ArticleId:
+  name: article_id
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid
+WidgetKey:
+  name: widget_key
+  in: path
+  required: true
+  schema:
+    type: string
+FlagKey:
+  name: flag_key
+  in: path
+  required: true
+  schema:
+    type: string
+    pattern: '^[a-z0-9_]{3,64}$'
+AgentId:
+  name: agent_id
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid
+CollectionId:
+  name: collection_id
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid
+SuggestionId:
+  name: suggestion_id
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid
+QaReviewId:
+  name: qa_review_id
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid
+AiProviderId:
+  name: ai_provider_id
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid
+MembershipId:
+  name: membership_id
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid
+InvitationId:
+  name: invitation_id
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid
+FactorId:
+  name: factor_id
+  in: path
+  required: true
+  description: A passkey or authenticator factor id as Supabase Auth reports it in `GET /v1/me/security`.
+  schema:
+    type: string
+    format: uuid
+AuthSessionId:
+  name: auth_session_id
+  in: path
+  required: true
+  description: A Supabase Auth session id (the JWT's `session_id`), as listed by `GET /v1/me/sessions`.
+  schema:
+    type: string
+    format: uuid
+RecoveryRequestId:
+  name: recovery_request_id
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid

@@ -1,0 +1,141 @@
+claim_link:
+  get:
+    operationId: openClaimLink
+    tags: [claims, public]
+    summary: A20 landing data; safe summary only, no customer data.
+    security: []
+    x-milestone: M9
+    x-command: app.open_claim_link
+    x-throttle: public_ip
+    parameters:
+      - $ref: ../components/parameters.yaml#/ClaimToken
+    responses:
+      '200':
+        description: Summary.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ClaimLinkSummary
+      '404':
+        $ref: ../components/errors.yaml#/NotFound
+      '410':
+        $ref: ../components/errors.yaml#/Gone
+not_my_business:
+  post:
+    operationId: reportWrongBusiness
+    tags: [claims, public]
+    summary: '"This isn''t my business": marks the contact wrong and stops notices to it.'
+    security: []
+    x-milestone: M9
+    x-command: app.report_wrong_business
+    x-turnstile: required
+    parameters:
+      - $ref: ../components/parameters.yaml#/ClaimToken
+      - $ref: ../components/parameters.yaml#/TurnstileToken
+    responses:
+      '204':
+        description: Recorded.
+      '403':
+        $ref: ../components/errors.yaml#/Forbidden
+      '410':
+        $ref: ../components/errors.yaml#/Gone
+claims:
+  post:
+    operationId: startClaim
+    tags: [claims]
+    x-milestone: M9
+    x-command: app.start_claim
+    x-turnstile: required
+    parameters:
+      - $ref: ../components/parameters.yaml#/TurnstileToken
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/ClaimStart
+    responses:
+      '201':
+        description: Claim started.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/Claim
+      '409':
+        $ref: ../components/errors.yaml#/Conflict
+      '410':
+        $ref: ../components/errors.yaml#/Gone
+send_code:
+  post:
+    operationId: sendClaimCode
+    tags: [claims]
+    summary: Send a 6-digit code by text (where the market allows, D-127) or to a work email at the listing's domain.
+    x-milestone: M9
+    x-command: app.send_claim_code
+    x-throttle: claim_codes
+    parameters:
+      - $ref: ../components/parameters.yaml#/ClaimId
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/ClaimCodeRequest
+    responses:
+      '202':
+        description: Code sent.
+      '422':
+        $ref: ../components/errors.yaml#/Unprocessable
+      '429':
+        $ref: ../components/errors.yaml#/TooManyRequests
+verify_code:
+  post:
+    operationId: verifyClaimCode
+    tags: [claims]
+    x-milestone: M9
+    x-command: app.verify_claim_code
+    x-throttle: claim_codes
+    parameters:
+      - $ref: ../components/parameters.yaml#/ClaimId
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/ClaimCodeVerify
+    responses:
+      '200':
+        description: Verified.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/Claim
+      '422':
+        $ref: ../components/errors.yaml#/Unprocessable
+      '429':
+        $ref: ../components/errors.yaml#/TooManyRequests
+submit:
+  post:
+    operationId: submitClaim
+    tags: [claims]
+    summary: Completes the claim immediately (D-100); starts the 7-day trial.
+    x-milestone: M9
+    x-command: app.submit_claim
+    parameters:
+      - $ref: ../components/parameters.yaml#/ClaimId
+      - $ref: ../components/parameters.yaml#/IdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/ClaimSubmit
+    responses:
+      '200':
+        description: Claimed (or frozen for review).
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/Claim
+      '409':
+        $ref: ../components/errors.yaml#/Conflict
