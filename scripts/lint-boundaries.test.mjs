@@ -3,10 +3,11 @@
 // real ESLint config on sample files (`node --test`, no extra packages).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import { ESLint } from 'eslint';
 
-const eslint = new ESLint({ cwd: new URL('..', import.meta.url).pathname });
+const eslint = new ESLint({ cwd: fileURLToPath(new URL('..', import.meta.url)) });
 const boundaryRules = new Set(['no-restricted-imports', 'no-restricted-syntax']);
 
 async function boundaryErrors(filePath, code) {

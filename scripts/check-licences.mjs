@@ -3,9 +3,10 @@
 // Security on a private repository; osv-scanner covers known vulnerabilities. The allow-list is read from the
 // dependency-review step in ci.yml, so both checks use one list. Usage: node scripts/check-licences.mjs
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const root = new URL('..', import.meta.url).pathname;
+const root = fileURLToPath(new URL('..', import.meta.url));
 
 /** The `allow-licenses:` list of the dependency-review step in ci.yml. */
 export function allowedLicences(workflow) {
@@ -76,7 +77,10 @@ export function refused(listing, allowed) {
   );
 }
 
-if (import.meta.url === `file://${process.argv[1] ?? ''}`) {
+// Run only when called as a script (the tests import the functions). Compared as file URLs of real paths, so a path
+// with spaces or a symlink cannot make the check skip itself and exit 0.
+const invoked = process.argv[1] === undefined ? '' : pathToFileURL(realpathSync(process.argv[1])).href;
+if (import.meta.url === invoked) {
   const allowed = allowedLicences(readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8'));
   const problems = [
     ...refused(listLicences(['--recursive']), allowed),
