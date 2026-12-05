@@ -242,6 +242,7 @@ const EXECUTORS = new Set(['script', 'arch', 'find', 'watch', 'parallel', 'flock
 const INNER = new Set(['git', 'gh', 'vercel', 'vc', 'node', 'env', 'bash', 'sh', 'zsh', 'dash', 'ksh', 'npx', 'pnpm', 'yarn', 'uv', 'uvx', 'supabase', 'eval']);
 const quote = (a) => `'${String(a).replace(/'/g, `'\\''`)}'`;
 const ASSIGN = /^[A-Za-z_][A-Za-z0-9_]*=/;
+const KEYWORDS = new Set(['do', 'then', 'else', 'elif', 'if', 'while', 'until', '!', '{', '}', 'done', 'fi']);
 const base = (p) => String(p).split('/').pop();
 // Wrappers that run the rest of the line, with the options of theirs that take a value.
 const WRAPPERS = {
@@ -261,6 +262,7 @@ function unwrap(toks) {
   const split = []; // env -S values: command lines of their own
   let hidden = false; // xargs adds arguments the guard cannot see
   for (let guard = 0; guard < 20 && k < toks.length; guard++) {
+    while (k < toks.length && KEYWORDS.has(toks[k])) k++; // `do`, `then`, `if` … start a command, they are not one
     while (k < toks.length && ASSIGN.test(toks[k])) env.push(toks[k++]);
     if (k >= toks.length) break;
     const p = base(toks[k]);
@@ -436,6 +438,19 @@ const PUSH_KNOWN_FLAGS = new Set([
   '--no-force-with-lease', '--verify',
 ]);
 const PLAIN_REF = /^[A-Za-z0-9._/-]+$/;
+// Every long option of git push, so an abbreviation (`--mir`, `--pru`) is read as the option git will use.
+const PUSH_LONG = ['--force', '--force-with-lease', '--force-if-includes', '--no-force-if-includes', '--no-force-with-lease', '--delete',
+  '--all', '--branches', '--mirror', '--tags', '--prune', '--receive-pack', '--exec', '--repo', '--set-upstream', '--verbose',
+  '--quiet', '--dry-run', '--porcelain', '--progress', '--no-progress', '--atomic', '--no-atomic', '--signed', '--no-signed',
+  '--recurse-submodules', '--no-recurse-submodules', '--thin', '--no-thin', '--ipv4', '--ipv6', '--follow-tags',
+  '--no-follow-tags', '--verify', '--no-verify', '--push-option'];
+const expandPush = (n) => {
+  if (PUSH_LONG.includes(n)) return n;
+  const c = PUSH_LONG.filter((o) => o.startsWith(n));
+  if (c.length === 1) return c[0];
+  if (c.some((o) => ['--mirror', '--prune', '--delete', '--force', '--receive-pack', '--exec', '--repo', '--all', '--tags'].includes(o))) return '--ambiguous-dangerous';
+  return n;
+};
 
 // Returns a decision, FREE (a push the guard understands), or null.
 export function pushDecision(args, currentBranch, branchKnown = true, checkRemote = true) {
@@ -446,7 +461,8 @@ export function pushDecision(args, currentBranch, branchKnown = true, checkRemot
     if (isRedirect(t)) { if (/^\d*(>>?|<|&>)$/.test(t)) i++; continue; }
     if (t === '--') { pos.push(...args.slice(i + 1)); break; }
     if (t.startsWith('--')) {
-      const name = t.split('=')[0];
+      const name = expandPush(t.split('=')[0]);
+      if (name === '--ambiguous-dangerous') { odd = true; continue; }
       if (name === '--force') force = true;
       else if (name === '--force-with-lease') lease = true;
       else if (name === '--delete') del = true;
@@ -496,8 +512,9 @@ export function pushDecision(args, currentBranch, branchKnown = true, checkRemot
       const isDel = del || colon === 0;
       if (/^(head|@)$/i.test(dst)) dst = here();
       if (dst !== null && !PLAIN_REF.test(dst)) { found.push(ask(`a push target the guard cannot read (${dst})`)); continue; }
-      if (dst && /^refs\/tags\//.test(dst)) { found.push(ask(`pushing the tag ${dst} (tags can start release workflows)`)); continue; }
-      if (dst) dst = dst.replace(/\/{2,}/g, '/').replace(/\/+$/, '').replace(/^refs\/heads\//, '').replace(/^heads\//, '');
+      if (dst) dst = dst.replace(/\/{2,}/g, '/').replace(/\/+$/, '');
+      if (dst && /^(refs\/(?!heads\/)|tags\/|remotes\/)/.test(dst)) { found.push(ask(`pushing ${dst}: not a branch (tags can start release workflows)`)); continue; }
+      if (dst) dst = dst.replace(/^refs\/heads\//, '').replace(/^heads\//, '');
       targets.push({ plus, isDel, dst });
     }
   }
@@ -531,6 +548,15 @@ function claudeDirtyAt(cwd) {
   return r.status === 0 && r.stdout.trim() !== '';
 }
 
+// git accepts any unique prefix of a long option: `--exe` is `--exec`. `min` is the shortest prefix treated as it.
+const longOpt = (t, full, min) => { if (!t.startsWith('--')) return false; const n = t.split('=')[0]; return n.length >= min && full.startsWith(n); };
+// Files git must never write through --output: .git/, git and shell configuration, anything outside the repository.
+const DANGEROUS_OUTPUT = (p) => {
+  const n = norm(p);
+  return n === '' || n.startsWith('/') || n.startsWith('~') || n.startsWith('$') || /(^|\/)\.\.(\/|$)/.test(n) || /(^|\/)\.git(\/|$)/.test(n)
+    || /(^|\/)\.(gitconfig|gitmodules|gitattributes|bashrc|bash_profile|zshrc|zprofile|zshenv|profile|npmrc|netrc)$/.test(n) || TOUCHES_GUARDRAIL(n);
+};
+
 export function gitDecision(entry, git, ctx) {
   const { sub, rest } = git;
   for (const e of entry.env) {
@@ -548,8 +574,17 @@ export function gitDecision(entry, git, ctx) {
   if (['filter-branch', 'filter-repo', 'replace'].includes(sub) || (sub === 'reflog' && rest[0] === 'expire')) return deny('rewriting history');
   if (sub === 'credential' || /^credential-/.test(sub)) return deny('reading git credentials (the GitHub token)');
   if (['commit', 'merge', 'cherry-pick', 'rebase', 'revert', 'am', 'pull'].includes(sub) && rest.some((t) => /^-[a-zA-Z]*n[a-zA-Z]*$/.test(t) && sub === 'commit')) return deny('git commit -n skips hooks');
-  if (sub === 'rebase' && rest.some((t) => /^(-x|--exec)(=|$)/.test(t) || /^-[a-zA-Z]*x/.test(t))) return ask('git rebase --exec runs a shell command for every commit');
-  if (rest.some((t) => /^--upload-pack(=|$)/.test(t) || /^--receive-pack(=|$)/.test(t))) return ask('a git option that runs a program on the remote side');
+  if (sub === 'rebase' && rest.some((t) => /^-x/.test(t) || /^-[a-zA-Z]*x/.test(t) || longOpt(t, '--exec', 4))) return ask('git rebase --exec runs a shell command for every commit');
+  if (rest.some((t) => longOpt(t, '--upload-pack', 4) || longOpt(t, '--receive-pack', 5))) return ask('a git option that runs a program on the remote side');
+  if (sub === 'diff' && rest.some((t) => longOpt(t, '--no-index', 6))) return ask('git diff --no-index can read any file on the machine');
+  // --output writes a file: never into .git/, a git or shell configuration file, or outside the repository.
+  for (let i = 0; i < rest.length; i++) {
+    const t = rest[i];
+    if (!(longOpt(t, '--output', 6) || longOpt(t, '--output-directory', 9) || (sub === 'format-patch' && t === '-o'))) continue;
+    const target = t.includes('=') ? t.slice(t.indexOf('=') + 1) : rest[i + 1] ?? '';
+    if (DANGEROUS_OUTPUT(target)) return deny(`git --output into ${target}: .git/, configuration files and paths outside the repository are off limits`);
+    return ask('git writing its output to a file');
+  }
   if ((sub === 'bisect' && rest[0] === 'run') || (sub === 'submodule' && rest.includes('foreach')) || (sub === 'difftool' && rest.some((t) => /^(-x|--extcmd)(=|$)/.test(t))) || (sub === 'grep' && rest.some((t) => /^(-O|--open-files-in-pager)/.test(t)))) {
     return ask('a git command that runs another program');
   }
@@ -566,16 +601,42 @@ export function gitDecision(entry, git, ctx) {
     const writes = pos.length > keyAt + 1 || pos[0] === 'unset' || rest.some((t) => /^--(unset|unset-all|add|replace-all|edit)$/.test(t));
     if (writes && DANGEROUS_CONFIG.test(key)) return deny(`setting ${key}: it runs a program, moves where git pushes or changes hooks`);
   }
-  // Commands that rewrite files in the working tree: never onto the guardrails.
+  // Commands that rewrite files in the working tree: never onto the guardrails. git itself says which files a
+  // checkout or restore would replace (`git diff --name-only [<rev>] -- <pathspecs>`), so pathspec magic, globs and
+  // `.//` spellings cannot hide them.
   const dd = rest.indexOf('--');
   const positional = rest.filter((t, i) => !t.startsWith('-') && (dd < 0 || i !== dd));
   if (sub === 'checkout' || sub === 'restore') {
-    const paths = dd >= 0 ? rest.slice(dd + 1) : sub === 'restore' ? positional : positional.filter((p) => COVERS_CLAUDE(p));
-    const source = sub === 'restore' ? rest.some((t) => /^(-s|--source)(=|$)/.test(t)) : dd > 0 && rest.slice(0, dd).some((t) => !t.startsWith('-'));
-    if (paths.some((p) => /\.claude/i.test(p))) return deny('checking out or restoring the guardrail files (D-169)');
-    if (paths.some(COVERS_CLAUDE) && (source || ctx.claudeDirty())) return deny('a checkout or restore that would replace the guardrail files (D-169)');
+    if (rest.some((t) => /\.claude/i.test(t))) return deny('checking out or restoring the guardrail files (D-169)');
+    if (rest.some((t) => longOpt(t, '--pathspec-from-file', 11))) return ask('a checkout or restore with pathspecs from a file');
+    const before = dd >= 0 ? rest.slice(0, dd) : rest;
+    let rev = null;
+    let paths;
+    if (sub === 'restore') {
+      for (let i = 0; i < rest.length; i++) {
+        const t = rest[i];
+        if (/^-s./.test(t)) rev = t.slice(2);
+        else if (t === '-s') rev = rest[i + 1] ?? '';
+        else if (longOpt(t, '--source', 4)) rev = t.includes('=') ? t.slice(t.indexOf('=') + 1) : rest[i + 1] ?? '';
+      }
+      paths = dd >= 0 ? rest.slice(dd + 1) : positional.filter((p) => p !== rev);
+    } else {
+      const pos = before.filter((t) => !t.startsWith('-'));
+      if (dd >= 0) { rev = pos[0] ?? null; paths = rest.slice(dd + 1); } else { rev = pos.length > 1 ? pos[0] : null; paths = pos.length > 1 ? pos.slice(1) : []; }
+      if (dd < 0 && pos.length === 1 && ['.', ':/', '*'].includes(pos[0])) { rev = null; paths = pos; }
+    }
+    if (paths.length > 0) {
+      const changed = ctx.diffNames(rev, paths);
+      if (changed === null) return ask('a checkout or restore whose files the guard could not list');
+      if (changed.some((f) => TOUCHES_GUARDRAIL(f))) return deny('a checkout or restore that would replace the guardrail files (D-169)');
+    }
+    const force = rest.some((t) => t === '-f' || longOpt(t, '--force', 5) || /^-[a-zA-Z]*f/.test(t) && sub === 'checkout');
+    if (force && ctx.claudeDirty()) return deny('a forced checkout would undo Gordon’s uncommitted guardrail edits (D-169)');
   }
-  if (sub === 'stash' && (rest.length === 0 || ['push', 'save', '-u', '--include-untracked', '-a', '--all', '-k', '--keep-index'].includes(rest[0])) && ctx.claudeDirty()) {
+  if (sub === 'switch' && rest.some((t) => t === '-f' || longOpt(t, '--force', 5) || longOpt(t, '--discard-changes', 4)) && ctx.claudeDirty()) {
+    return deny('a forced switch would undo Gordon’s uncommitted guardrail edits (D-169)');
+  }
+  if (sub === 'stash' && !['list', 'show', 'apply', 'pop', 'branch', 'drop', 'clear', 'create', 'store'].includes(rest[0]) && ctx.claudeDirty()) {
     return deny('stashing would undo Gordon’s uncommitted guardrail edits (D-169)');
   }
   if (sub === 'reset' && rest.some((t) => ['--hard', '--merge', '--keep'].includes(t))) {
@@ -668,6 +729,7 @@ export function ghApiDecision(args, dynamic = false) {
     if (GH_SETTINGS.test(ep)) return deny('changing GitHub settings, secrets, access or deployments through the API');
     if (GH_REPO_ROOT.test(ep)) return deny('changing, renaming, archiving, making public or deleting the repository through the API');
     if (GH_PROTECTED_REF.test(ep)) return deny('moving or deleting main or develop through the API');
+    if (/actions\/workflows\/[^/]*deploy[^/]*\/dispatches/i.test(ep)) return deny('dispatching the deploy workflow: deploys start only from a merge (D-055, D-188)');
   }
   if (external) return ask('a gh api call to another host');
   if (fileField || input) return ask('a gh api call that sends a local file');
@@ -746,7 +808,9 @@ function ghDecision(entry) {
       if (sub === 'rerun') return ask('re-running a workflow run (a `ci` run on develop or main includes the deploy jobs, D-055)');
       if (sub === 'delete') return ask('deleting a workflow run');
       return null;
-    case 'workflow': return ['run', 'enable', 'disable'].includes(sub) ? ask('running a workflow or switching one on or off (deploys are CI’s, D-055)') : null;
+    case 'workflow':
+      if (sub === 'run' && rest.some((t) => /^deploy(\.ya?ml)?$/i.test(t) || /(^|\/)deploy\.ya?ml$/i.test(t))) return deny('dispatching the deploy workflow: deploys start only from a merge (D-055, D-188)');
+      return ['run', 'enable', 'disable'].includes(sub) ? ask('running a workflow or switching one on or off (deploys are CI’s, D-055)') : null;
     case 'release': return ['create', 'edit', 'delete', 'upload', 'delete-asset'].includes(sub) ? ask('changing a release') : null;
     case 'variable': return ['set', 'delete'].includes(sub) ? ask('changing a GitHub Actions variable') : null;
     case 'cache': return sub === 'delete' ? ask('deleting Actions caches') : null;
@@ -794,7 +858,15 @@ const TOUCHES_GUARDRAIL = (a) => {
   if (!/[*?[]/.test(n)) return false;
   try { const re = globRe(n); return GUARDRAIL_PATHS.some((g) => re.test(g)); } catch { return true; }
 };
-const READERS = new Set(['cat', 'less', 'more', 'head', 'tail', 'grep', 'egrep', 'fgrep', 'rg', 'wc', 'diff', 'cmp', 'file', 'stat', 'ls', 'bat', 'jq', 'sha256sum', 'shasum', 'md5']);
+// A glob whose last segment could expand to a .env file (.en[v], .env.loca?, apps/*/.env*).
+const ENV_NAMES = ['.env', '.env.local', '.env.production', '.env.staging', '.env.development', '.env.test', '.env.production.local'];
+const ENV_GLOB = (a) => {
+  const last = norm(a).split('/').pop();
+  if (!/[*?[]/.test(last) || !last.startsWith('.')) return false; // a leading * or ? never matches a dotfile in sh or zsh
+  const body = last.replace(/[.+^${}()|\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.');
+  try { const re = new RegExp(`^${body}$`); return ENV_NAMES.some((n) => re.test(n)); } catch { return true; }
+};
+const READERS = new Set(['test', '[', 'cat', 'less', 'more', 'head', 'tail', 'grep', 'egrep', 'fgrep', 'rg', 'wc', 'diff', 'cmp', 'file', 'stat', 'ls', 'bat', 'jq', 'sha256sum', 'shasum', 'md5']);
 const GIT_READERS = new Set(['add', 'diff', 'log', 'show', 'status', 'commit', 'blame', 'ls-files', 'check-ignore', 'grep', 'cat-file']);
 const WRITES_TO = /^(--output|--test-reporter-destination|-o)(=|$)/;
 
@@ -886,6 +958,15 @@ function bashDecision(cmd, currentBranch, ctx) {
     }
     const gw = guardrailWrite(c);
     if (gw) return gw;
+    if (c.args.some(ENV_GLOB)) return deny('a glob that can expand to a .env file (secrets, D-130)');
+    if (c.program === 'node') {
+      for (let i = 0; i < c.args.length; i++) {
+        const t = c.args[i];
+        if (!t.startsWith('--test-reporter-destination')) continue;
+        const target = t.includes('=') ? t.slice(t.indexOf('=') + 1) : c.args[i + 1] ?? '';
+        if (DANGEROUS_OUTPUT(target)) return deny(`a test report written into ${target}`);
+      }
+    }
     let d = null;
     if (c.program === 'git') {
       const git = parseGit(c.args);
@@ -921,14 +1002,25 @@ function bashDecision(cmd, currentBranch, ctx) {
   const worst = found.find((d) => d.decision === 'deny') ?? found[0];
   if (worst) return worst;
   // Approve by itself only one routine line written in plain words (ALLOW_LINES); everything else gets the prompt.
-  if (free === 1 && cmds.length === 1 && ALLOW_LINES.some((re) => re.test(cmd)) && (!/^git push /.test(cmd) || ctx.originSafe())) {
+  const pushed = /^git push(?: \S+)* origin (\S+)$/.exec(cmd)?.[1];
+  const localBranch = !pushed || (pushed === 'HEAD' ? Boolean(currentBranch()) : ctx.isLocalBranch(pushed));
+  if (free === 1 && cmds.length === 1 && ALLOW_LINES.some((re) => re.test(cmd)) && (!/^git push /.test(cmd) || (ctx.originSafe() && localBranch))) {
     return allow('a routine push to a feature branch, or a read of or reply on this repository’s pull requests and issues');
   }
   return null;
 }
 
 // Returns { decision: 'deny' | 'ask' | 'allow', reason } or null (no objection).
-export function decide(input, { currentBranch, originSafe, claudeDirty } = {}) {
+function diffNamesAt(cwd, rev, paths) {
+  const r = spawnSync('git', ['diff', '--name-only', ...(rev ? [rev] : []), '--', ...paths], { cwd, encoding: 'utf8' });
+  return r.status === 0 ? r.stdout.split('\n').filter(Boolean) : null;
+}
+function isLocalBranchAt(cwd, name) {
+  const r = spawnSync('git', ['rev-parse', '--symbolic-full-name', name], { cwd, encoding: 'utf8' });
+  return r.status === 0 && r.stdout.trim() === `refs/heads/${name}`;
+}
+
+export function decide(input, { currentBranch, originSafe, claudeDirty, diffNames, isLocalBranch } = {}) {
   const tool = input.tool_name ?? '';
   const ti = input.tool_input ?? {};
   const root = process.env.CLAUDE_PROJECT_DIR ?? input.cwd ?? process.cwd();
@@ -937,7 +1029,12 @@ export function decide(input, { currentBranch, originSafe, claudeDirty } = {}) {
     const cmd = String(ti.command ?? '');
     const cwd = input.cwd ?? root;
     const memo = (f) => { let v; return () => (v === undefined ? (v = f()) : v); };
-    const ctx = { originSafe: originSafe ?? memo(() => originSafeAt(cwd)), claudeDirty: claudeDirty ?? memo(() => claudeDirtyAt(cwd)) };
+    const ctx = {
+      originSafe: originSafe ?? memo(() => originSafeAt(cwd)),
+      claudeDirty: claudeDirty ?? memo(() => claudeDirtyAt(cwd)),
+      diffNames: diffNames ?? ((rev, paths) => diffNamesAt(cwd, rev, paths)),
+      isLocalBranch: isLocalBranch ?? ((name) => isLocalBranchAt(cwd, name)),
+    };
     return bashDecision(cmd, currentBranch ?? gitCurrentBranch(cwd), ctx);
   }
 

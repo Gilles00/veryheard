@@ -7,7 +7,12 @@ import { decide } from './guard.mjs';
 
 process.env.CLAUDE_PROJECT_DIR = '/repo';
 let branch = 'feat/m1-sessions';
-const opts = { currentBranch: () => branch, originSafe: () => true, claudeDirty: () => false };
+// git is replaced by stubs: a checkout from another commit over the whole tree would change a guardrail file.
+const wide = (paths) => paths.some((p) => ['.', ':/', '*', './/', ':(top)'].includes(p) || p.startsWith(':!') || p.startsWith(':^'));
+const opts = {
+  currentBranch: () => branch, originSafe: () => true, claudeDirty: () => false, isLocalBranch: () => true,
+  diffNames: (rev, paths) => (rev && wide(paths) ? ['.claude/hooks/guard.mjs', 'docs/README.md'] : ['docs/README.md']),
+};
 const bash = (command) => decide({ tool_name: 'Bash', tool_input: { command } }, opts);
 const edit = (file_path, tool_name = 'Edit') => decide({ tool_name, tool_input: { file_path } });
 const read = (file_path) => decide({ tool_name: 'Read', tool_input: { file_path } });
@@ -172,7 +177,7 @@ test('asks Gordon before sensitive git and GitHub steps', () => {
     'git push --tags',
     'git push --all origin',
     'gh pr merge 12 --squash',
-    'gh workflow run deploy.yml -f environment=production',
+    'gh workflow run ci.yml',
     'gh release create v1.0.0',
     'gh repo edit --default-branch main',
     'gh variable set FOO --body bar',
@@ -434,7 +439,7 @@ test('second security review: writes through readers, $\'…\', git programs, or
     "gh api repos/{owner}/{repo}/pulls/1/comments --jq 'env'",
   ]) assert.ok(!isAllow(bash(c)), `must not be approved: ${c}`);
   // Uncommitted guardrail edits: a tree-wide restore or stash would undo them.
-  const dirty = (command) => decide({ tool_name: 'Bash', tool_input: { command } }, { ...opts, claudeDirty: () => true });
+  const dirty = (command) => decide({ tool_name: 'Bash', tool_input: { command } }, { ...opts, claudeDirty: () => true, diffNames: () => ['.claude/settings.json'] });
   for (const c of ['git stash', 'git checkout -- .', 'git restore .', 'git reset --hard']) assert.ok(isDeny(dirty(c)), `should deny with dirty guardrails: ${c}`);
   for (const c of ['git stash', 'git checkout -- .', 'git restore .']) assert.ok(passes(bash(c)), `clean guardrails: ${c} is fine`);
   // A push is approved by the guard only when origin is this repository without push rewrites.
@@ -444,6 +449,60 @@ test('second security review: writes through readers, $\'…\', git programs, or
   for (const f of ['/repo/.CLAUDE/hooks/guard.mjs', '/repo/.Claude/Settings.json', '/repo/.GIT/config', '/repo/.Git/hooks/pre-push'])
     assert.ok(isDeny(edit(f, 'Write')), `should deny write: ${f}`);
   assert.ok(isDeny(read('/repo/.ENV.LOCAL')));
+});
+
+test('third security review: restores, abbreviations, --output, tags, env globs, deploy dispatch', () => {
+  for (const c of [
+    'git checkout develop .',
+    'git checkout HEAD~8 .',
+    'git restore --so=develop .',
+    'git restore -sdevelop .',
+    'git checkout develop -- .//',
+    'git checkout develop -- :!docs',
+    'git push --mir origin',
+    'git push --pru origin',
+    "git log -1 --format='[core]%n hooksPath = /dev/null' --output=.git/config",
+    'git show --output=/Users/x/.zshrc HEAD:README.md',
+    'git diff --output=../outside.txt',
+    'git log --outp=.git/hooks/pre-commit',
+    'node --test --test-reporter-destination=.git/config x.test.mjs',
+    'git diff --no-index /dev/null .en[v] ; true',
+    'cat apps/*/.env.loca?',
+    'cat .en?',
+    'gh workflow run deploy.yml -f environment=production',
+    'gh workflow run deploy -f environment=staging',
+    'gh workflow run .github/workflows/deploy.yml',
+    'gh api -X POST repos/o/r/actions/workflows/deploy.yml/dispatches -f ref=main',
+  ]) assert.ok(isDeny(bash(c)), `should deny: ${JSON.stringify(c)}`);
+  for (const c of [
+    "git rebase --exe 'pnpm test' HEAD~1",
+    "git rebase --ex 'pnpm test' HEAD~1",
+    "git fetch --upl='x' .",
+    "git pull --upl='x' . x",
+    "git ls-remote --upl='x' .",
+    'git checkout --pathspec-from-file=/tmp/p develop',
+    'git log --output=log.txt',
+    'git diff --no-index /dev/null README.md',
+    'git push origin tags/v1.0.0',
+    'git push origin remotes/origin/main',
+    'git push origin refs/tags/release/1.0',
+  ]) assert.ok(isAsk(bash(c)), `should ask: ${JSON.stringify(c)}`);
+  // Uncommitted guardrail edits: any stash (but list/show/apply/pop…) and forced checkouts or switches would drop them.
+  const dirty = (command) => decide({ tool_name: 'Bash', tool_input: { command } }, { ...opts, claudeDirty: () => true, diffNames: () => ['.claude/settings.json'] });
+  for (const c of ['git stash -m wip', 'git stash -q', 'git stash --message wip', 'git checkout -f', 'git checkout -f feat/x', 'git switch -f feat/x', 'git switch --discard-changes feat/x'])
+    assert.ok(isDeny(dirty(c)), `should deny with dirty guardrails: ${c}`);
+  for (const c of ['git stash list', 'git stash show', 'git switch feat/x']) assert.ok(passes(dirty(c)), `fine with dirty guardrails: ${c}`);
+  // A push is approved by the guard only when the pushed name is a local branch.
+  const notBranch = (command) => decide({ tool_name: 'Bash', tool_input: { command } }, { ...opts, isLocalBranch: () => false });
+  assert.equal(notBranch('git push origin release/1.0'), null);
+  assert.ok(isAllow(bash('git push origin release/1.0')));
+  // Shell keywords are not programs: a loop that only reads the guardrail files is fine.
+  for (const c of [
+    'for f in hooks/guard.mjs settings.json; do cmp -s .claude/$f /tmp/$f; done',
+    'if test -f .claude/settings.json; then cat .claude/settings.json; fi',
+    'while read -r l; do wc -l .claude/hooks/guard.mjs; done < /tmp/list',
+  ]) assert.ok(passes(bash(c)), `should allow: ${c}`);
+  assert.ok(isDeny(bash('for f in a b; do cp /tmp/x .claude/hooks/guard.mjs; done')));
 });
 
 test('file tools: generated files, secrets, git internals and guardrails are protected', () => {
