@@ -1,5 +1,6 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "attribution": { "commit": "", "pr": "" },
   "permissions": {
     "allow": [
       "Bash(pnpm *)",
@@ -16,17 +17,50 @@
       "Bash(git add *)",
       "Bash(git commit *)",
       "Bash(git switch *)",
-      "Bash(git checkout -b *)",
       "Bash(git fetch *)",
       "Bash(git worktree *)",
-      "Bash(gh pr create *)",
-      "Bash(gh pr view *)",
-      "Bash(gh pr diff *)",
-      "Bash(gh pr comment *)",
-      "Bash(gh pr checks *)",
-      "Bash(gh api repos/*/pulls/*/comments)",
       "Bash(vercel logs *)",
-      "Bash(vercel inspect *)"
+      "Bash(vercel inspect *)",
+      "Bash(git pull *)",
+      "Bash(git rebase *)",
+      "Bash(git merge *)",
+      "Bash(git branch *)",
+      "Bash(git checkout *)",
+      "Bash(git restore *)",
+      "Bash(git stash *)",
+      "Bash(git rev-parse *)",
+      "Bash(git ls-remote *)",
+      "Bash(git cherry-pick *)",
+      "Bash(git config user.name)",
+      "Bash(git config user.email)",
+      "Bash(gh pr *)",
+      "Bash(gh issue *)",
+      "Bash(gh label *)",
+      "Bash(gh run *)",
+      "Bash(gh workflow list *)",
+      "Bash(gh workflow view *)",
+      "Bash(gh repo view *)",
+      "Bash(gh release list *)",
+      "Bash(gh release view *)",
+      "Bash(gh search *)",
+      "Bash(gh status *)",
+      "Bash(gh auth status *)"
+    ],
+    "ask": [
+      "Bash(git push origin main *)",
+      "Bash(git push origin develop *)",
+      "Bash(git push --force *)",
+      "Bash(git push -f *)",
+      "Bash(gh pr merge *)",
+      "Bash(gh workflow run *)",
+      "Bash(gh workflow enable *)",
+      "Bash(gh workflow disable *)",
+      "Bash(gh release create *)",
+      "Bash(gh release edit *)",
+      "Bash(gh release delete *)",
+      "Bash(gh repo edit *)",
+      "Bash(gh variable set *)",
+      "Bash(gh variable delete *)"
     ],
     "deny": [
       "Bash(supabase db push)",
@@ -39,14 +73,11 @@
       "Bash(vercel rollback *)",
       "Bash(vercel pull *)",
       "Bash(vercel env *)",
-      "Bash(git push --force *)",
-      "Bash(git push -f *)",
-      "Bash(git push origin main *)",
-      "Bash(git push origin develop *)",
-      "Bash(gh pr merge *)",
-      "Bash(gh repo edit *)",
       "Bash(gh secret *)",
-      "Bash(gh workflow run *)",
+      "Bash(gh auth token *)",
+      "Bash(gh auth token)",
+      "Bash(gh repo delete *)",
+      "Bash(git push --mirror *)",
       "Bash(playwright install *)",
       "Bash(npx playwright install *)",
       "Bash(pnpm exec playwright install *)",
@@ -72,7 +103,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/guard.mjs\""
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/guard.mjs\" || exit 2"
           }
         ]
       }

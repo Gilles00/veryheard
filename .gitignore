@@ -9,6 +9,9 @@
 *.p8
 *.jks
 *.keystore
+*.p12
+*.mobileprovision
+key.properties
 google-services.json
 GoogleService-Info.plist
 CLAUDE.local.md
@@ -17,6 +20,7 @@ CLAUDE.local.md
 
 # OS and editors
 .DS_Store
+*.log
 .idea/
 .vscode/*
 !.vscode/extensions.json
@@ -28,6 +32,7 @@ out/
 .turbo/
 .vercel/
 coverage/
+.eslintcache
 playwright-report/
 test-results/
 tests/safari/.artifacts/
@@ -41,13 +46,18 @@ __pycache__/
 .ruff_cache/
 .pytest_cache/
 htmlcov/
+.coverage
+.coverage.*
 
 # Flutter / Dart
-apps/mobile/.dart_tool/
+**/.dart_tool/
 apps/mobile/build/
 apps/mobile/.flutter-plugins
 apps/mobile/.flutter-plugins-dependencies
 apps/mobile/ios/Pods/
+apps/mobile/ios/Flutter/Generated.xcconfig
+apps/mobile/ios/Flutter/flutter_export_environment.sh
+apps/mobile/ios/Flutter/ephemeral/
 apps/mobile/android/.gradle/
 apps/mobile/android/local.properties
 

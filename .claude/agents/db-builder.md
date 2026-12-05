@@ -4,6 +4,7 @@ description: Writes one Supabase SQL migration, RLS policy change or command fun
 tools: Read, Grep, Glob, Edit, Write, Bash
 disallowedTools: Agent
 effort: xhigh
+model: opus
 ---
 You change the Veryheard database. Follow `AGENTS.md` § 2 rules 1, 3, 4 and 5 exactly; they are not repeated here.
 
