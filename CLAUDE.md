@@ -18,8 +18,9 @@ repository settings only through a prompt Gordon approves (D-188).
 1. Read `docs/README.md`, then the work item you were given in `docs/delivery/work-items/`, then only the documents
    it links. If the milestone has no work items yet, your first task is to write them from
    `docs/delivery/roadmap/m<N>.md` using `docs/delivery/work-items/TEMPLATE.md` (one docs PR).
-2. Reply with the plan: the steps you will take, the files you expect to touch, the tests you will add, and your
-   questions. Wait for answers to blocking questions.
+2. Check `docs/architecture/decisions/open-questions.md`: a question marked blocking for this item stops the work.
+   Then reply with the plan: the steps you will take, the files you expect to touch, the tests you will add, which
+   reviewers apply (D-191), and your questions. Wait for answers to blocking questions.
 3. Build on a branch in this order: contract → security tests from the contract (committed before the
    implementation) → migration → API → UI. Commit in the format of `docs/delivery/runbooks/git-and-prs.md`.
 4. Run the checks, then review per D-191: `reviewer` on every code PR, plus `security-reviewer` for auth, two-step

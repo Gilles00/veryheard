@@ -11,6 +11,8 @@ Code `reviewer` subagent, plus `security-reviewer` for high-risk changes. Codex 
 | Any code | `reviewer` subagent (Sonnet, `high`) |
 | Auth, two-step sign-in, RLS, command functions, billing, AI safety, webhooks, uploads, secrets, CI | Also `security-reviewer` (Opus, `xhigh`), which also checks that the security tests cover the contract |
 
+A PR is **docs-only** when every changed file is Markdown under `docs/` or at the repository root; any change under `.claude/`, `.github/`, `scripts/`, `supabase/`, `apps/` or `packages/` makes it a code PR, and a change to `.claude/settings.json`, `.claude/hooks/` or `.github/workflows/` also gets `security-reviewer`.
+
 ## The loop
 
 1. Claude Code finishes the build (security tests from the contract committed before the implementation) and runs

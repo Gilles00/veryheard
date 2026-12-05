@@ -13,7 +13,8 @@ to Gordon. Gordon merges every PR.
 | `reviewer` | Reviews every code PR against `AGENTS.md` › Code Review Rules; P0/P1 only | No | Sonnet | `high` |
 | `security-reviewer` | Also reviews PRs that touch auth, two-step sign-in, RLS, command functions, billing, AI safety, webhooks, uploads, secrets or CI; checks the security tests cover the contract | No | Opus | `xhigh` |
 
-Docs-only PRs get no review agent. Codex is not used (D-191; `codex-review.md` applies only if it comes back). The
+Docs-only PRs get no review agent; any change under `.claude/`, `.github/`, `scripts/`, `supabase/`, `apps/` or
+`packages/` is a code PR (`code-review.md`). Codex is not used (D-191; `codex-review.md` applies only if it comes back). The
 Flutter app has its own developer; the main session notes parity changes the mobile app needs instead of editing
 `apps/mobile`.
 

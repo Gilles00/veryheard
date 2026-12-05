@@ -27,7 +27,7 @@ This documentation is the exact rule set Claude Code (and its review subagents) 
 | Maps, places, location | `features/maps-and-location/README.md` | `architecture/integrations.md` → Google Maps |
 | Notifications (push, email) | `features/notifications/README.md` | `architecture/events-and-jobs.md` |
 | Channels (widget, WhatsApp, email) | `features/channels/README.md` | `experiences/website-widget/README.md` |
-| Workspace screens | `experiences/company-workspace/README.md` | `design/figma-index/screen-inventory.md` |
+| Workspace screens | `experiences/company-workspace/README.md` | `design/figma-index/screens/20-workspace.md` |
 | Customer app screens (web or Flutter) | `experiences/customer/README.md` | `design/foundations/`, `delivery/testing/parity.md` |
 | Browser tests (Playwright, real Safari) | `delivery/testing/browser-tests.md` | `delivery/testing/real-safari.md`, `delivery/testing/README.md`, `delivery/testing/security-testing.md` |
 | Staff on the phone (work mode) | `experiences/staff-work-mode/README.md` | `features/conversations/data-layers.md` |

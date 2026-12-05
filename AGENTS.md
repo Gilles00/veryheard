@@ -63,8 +63,9 @@ work item says so.
 12. **Ask, don't guess.** Unknown names, labels, rules, limits or library APIs → ask in the session and add
     the question to `open-questions.md`. Do not build on a blocking question.
 
-13. **Screens come from Figma (D-161).** Before building any screen, state or layout, find its Figma node ID in
-   `docs/design/figma-index/screen-inventory.md`. **Not in Figma** → stop before writing UI code and ask Gordon
+13. **Screens come from Figma (D-161).** Before building any screen, state or layout, find its page in the index
+   `docs/design/figma-index/screen-inventory.md`, then its Figma node ID in that page's file in
+   `docs/design/figma-index/screens/`. **Not in Figma** → stop before writing UI code and ask Gordon
    whether to (a) design it in Figma first (the default) or (b) build it in code from existing components and
    tokens only and add it to Figma afterwards; record the answer in the work item. **In Figma but not marked Ready
    for dev** → say so in your plan and wait for Gordon's go-ahead. Never invent a component, colour, spacing value
@@ -85,7 +86,9 @@ work item says so.
   lines where possible.
 - Review before opening (D-191): run the `reviewer` subagent on every code PR (and `security-reviewer` too for
   auth, two-step sign-in, RLS, command functions, billing, AI safety, webhooks, uploads, secrets or CI; no review
-  agent for docs-only PRs) and fix every P0 and P1. Open the PR with `gh pr create` using
+  agent for docs-only PRs) and fix every P0 and P1. Docs-only means every changed file is Markdown under `docs/` or
+  at the root; any change under `.claude/`, `.github/`, `scripts/`, `supabase/`, `apps/` or `packages/` is a code PR,
+  and `.claude/settings.json`, `.claude/hooks/` or `.github/workflows/` also get `security-reviewer`. Open the PR with `gh pr create` using
   `.github/pull_request_template.md`, post the review report as a comment, then stop. After Gordon's review, fix every
   P0 and P1 finding (or explain in a reply why it is wrong), push, re-check the fix commits, and stop again
   (`docs/delivery/runbooks/code-review.md`). Never merge without Gordon's approval; on a branch under review add
