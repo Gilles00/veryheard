@@ -334,12 +334,28 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }} # required for organisation-owned repositories
+      # Dependency review needs paid GitHub Code Security on a private repository (D-192), so it runs only when the
+      # repository variable DEPENDENCY_REVIEW is `on`. Until then the licence check below uses its allow-list and
+      # osv-scanner covers known vulnerabilities.
       - name: Dependency review (new vulnerable or disallowed-licence dependencies)
-        if: github.event_name == 'pull_request' && needs.changes.outputs.dependencies == 'true'
+        if: github.event_name == 'pull_request' && needs.changes.outputs.dependencies == 'true' && vars.DEPENDENCY_REVIEW == 'on'
         uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
           fail-on-severity: moderate
+          # The single allow-list: scripts/check-licences.mjs reads this line.
           allow-licenses: MIT, BSD-2-Clause, BSD-3-Clause, Apache-2.0, ISC, MPL-2.0, 0BSD, Unlicense, Python-2.0, PSF-2.0, CC0-1.0, BlueOak-1.0.0
+      - if: needs.changes.outputs.dependencies == 'true' && needs.changes.outputs.has_js == 'true'
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - if: needs.changes.outputs.dependencies == 'true' && needs.changes.outputs.has_js == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Licences of JS dependencies (allow-list above)
+        if: needs.changes.outputs.dependencies == 'true' && needs.changes.outputs.has_js == 'true'
+        run: |
+          pnpm fetch
+          pnpm fetch --dir .github/deploy-tools
+          node scripts/check-licences.mjs
       - name: Known vulnerabilities in lockfiles
         if: needs.changes.outputs.has_js == 'true' || needs.changes.outputs.has_api == 'true' || needs.changes.outputs.has_mobile == 'true'
         uses: google/osv-scanner-action/osv-scanner-action@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
