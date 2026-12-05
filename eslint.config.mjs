@@ -8,13 +8,24 @@ import tseslint from 'typescript-eslint';
 // wherever the importing file sits; a customer folder may therefore not be named `workspace` or `console`.
 const boundaryMessage =
   'The customer app must not import workspace or console modules (repository-layout.md › Boundaries).';
+const forbiddenSources = [
+  String.raw`^(\.\./)+(apps/)?(workspace|console)(/|$)`,
+  String.raw`(^|/)apps/(workspace|console)(/|$)`,
+  String.raw`^@veryheard/(workspace|console)(/|$)`,
+];
+// Static `import` and `export … from`.
 const customerBoundary = {
-  patterns: [
-    { regex: String.raw`^(\.\./)+(apps/)?(workspace|console)(/|$)`, message: boundaryMessage },
-    { regex: String.raw`(^|/)apps/(workspace|console)(/|$)`, message: boundaryMessage },
-    { regex: String.raw`^@veryheard/(workspace|console)(/|$)`, message: boundaryMessage },
-  ],
+  patterns: forbiddenSources.map((regex) => ({ regex, message: boundaryMessage })),
 };
+// `import()` (also behind `next/dynamic`) and `require()`, which no-restricted-imports does not see. esquery regex
+// literals cannot hold a `/`, so it is written as `\x2F`.
+const customerDynamicBoundary = forbiddenSources.flatMap((source) => {
+  const regex = source.replaceAll('/', String.raw`\x2F`);
+  return [
+    { selector: `ImportExpression[source.value=/${regex}/]`, message: boundaryMessage },
+    { selector: `CallExpression[callee.name='require'][arguments.0.value=/${regex}/]`, message: boundaryMessage },
+  ];
+});
 
 export default tseslint.config(
   {
@@ -48,6 +59,9 @@ export default tseslint.config(
   },
   {
     files: ['apps/customer/**/*.{ts,tsx,js,jsx,mjs}'],
-    rules: { 'no-restricted-imports': ['error', customerBoundary] },
+    rules: {
+      'no-restricted-imports': ['error', customerBoundary],
+      'no-restricted-syntax': ['error', ...customerDynamicBoundary],
+    },
   },
 );
