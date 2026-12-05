@@ -45,7 +45,29 @@ jobs:
           languages: ${{ matrix.language }}
           build-mode: none
           queries: security-extended
+      # Code scanning (the Security tab) needs paid GitHub Code Security on a private repository, so the results stay in
+      # the run: kept as an artifact, and the job fails on any result above "note". Switch `upload` back to `always`
+      # once code scanning is enabled.
       - if: steps.present.outputs.run == 'true'
         uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           category: /language:${{ matrix.language }}
+          upload: never
+          output: codeql-results
+      - if: steps.present.outputs.run == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: codeql-${{ matrix.language }}
+          path: codeql-results
+          retention-days: 14
+      - name: Fail on CodeQL results
+        if: steps.present.outputs.run == 'true'
+        run: |
+          shopt -s nullglob
+          files=(codeql-results/*.sarif)
+          if [ "${#files[@]}" -eq 0 ]; then echo "::error::CodeQL wrote no SARIF file"; exit 1; fi
+          jq -r '.runs[] as $r | $r.results[]? | select((.level // "warning") != "note")
+            | "::error file=\(.locations[0].physicalLocation.artifactLocation.uri // "?"),line=\(.locations[0].physicalLocation.region.startLine // 1)::\(.ruleId): \(.message.text)"' "${files[@]}" | tee findings.txt
+          count=$(wc -l < findings.txt | tr -d ' ')
+          echo "CodeQL results above note: $count"
+          [ "$count" -eq 0 ]
