@@ -1,23 +1,31 @@
-# Code review (D-168)
+# Code review (D-168, D-191)
 
-Every PR is reviewed against `AGENTS.md` › *Code Review Rules* by at least one reviewer that did not write it:
-the Claude Code `reviewer` subagent, Codex, or both. Gordon merges.
+Every code PR is reviewed against `AGENTS.md` › *Code Review Rules* by a reviewer that did not write it: the Claude
+Code `reviewer` subagent, plus `security-reviewer` for high-risk changes. Codex is not used (D-191). Gordon merges.
 
 ## Which reviewers run
 
 | PR touches | Reviewers |
 |---|---|
-| Anything | `reviewer` subagent, and Codex automatic review when it is connected |
-| Auth, two-step sign-in, RLS, command functions, billing, AI safety, webhooks, uploads, secrets, CI | Also `security-reviewer`, or `@codex security review` |
+| Docs only | None; Gordon reviews |
+| Any code | `reviewer` subagent (Sonnet, `high`) |
+| Auth, two-step sign-in, RLS, command functions, billing, AI safety, webhooks, uploads, secrets, CI | Also `security-reviewer` (Opus, `xhigh`), which also checks that the security tests cover the contract |
+
+A PR is **docs-only** when every changed file is Markdown under `docs/` or at the repository root; any change under `.claude/`, `.github/`, `scripts/`, `supabase/`, `apps/` or `packages/` makes it a code PR, and a change to `.claude/settings.json`, `.claude/hooks/` or `.github/workflows/` also gets `security-reviewer`.
 
 ## The loop
 
-1. Claude Code finishes the build and runs the checks.
-2. Claude Code runs `reviewer` (and `security-reviewer` where above) once on the finished branch, with a bounded brief
-   (diff range, work item, checklist), fixes every P0/P1 or records why a finding is wrong, and re-checks only the fix
-   commits until none is left (D-190).
+1. Claude Code finishes the build (security tests from the contract committed before the implementation) and runs
+   the checks.
+2. Claude Code runs the reviewers above once on the finished branch, with a bounded brief (diff range, work item,
+   checklist), fixes every P0/P1 or records why a finding is wrong, and re-checks only the fix commits until none is
+   left (D-190, D-191).
 3. `gh pr create`, then post the final report: `gh pr comment <n> --body-file <report.md>`. The report starts
    "## Review: reviewer subagent" so it is easy to find, and ends with the agent line of D-189. Stop.
+4. Gordon reviews. In the next session Claude Code reads his comments (`gh pr view <n> --comments`,
+   `gh api repos/{owner}/{repo}/pulls/<n>/comments`), fixes or answers each with evidence, pushes, re-checks the fix
+   commits, and stops.
+5. Gordon merges when `ci-ok` is green and no reviewer has an open P0 or P1 (D-137).
 
 Every comment an agent posts on GitHub (review reports, replies to review comments, PR and issue comments) ends with
 one line naming the agent, because it appears under Gordon's account (D-189):
@@ -27,19 +35,10 @@ one line naming the agent, because it appears under Gordon's account (D-189):
 ```
 
 Name the subagent that wrote the text, or "main session". Commits carry no agent line (D-186, D-187).
-4. If Codex is connected, it reviews automatically. In the next session Claude Code reads Codex's findings
-   (`gh pr view <n> --comments`, `gh api repos/{owner}/{repo}/pulls/<n>/comments`), fixes or answers each with
-   evidence, pushes, and comments `@codex review` to re-run.
-5. Gordon merges when `ci-ok` is green and no reviewer has an open P0 or P1 (D-137).
-
-## Without Codex
-
-Nothing else changes: the `reviewer` report is the required review. Gordon can ask for a second opinion any time by
-asking Claude Code to run `security-reviewer`, or by connecting Codex later (`codex-review.md`).
 
 ## Keeping reviewers consistent
 
-- One rule set for all reviewers: `AGENTS.md` › *Code Review Rules*. A finding that reveals a missing rule becomes a
-  line there (docs PR), so both Codex and the subagents learn it.
+- One rule set for every reviewer and for the main session that builds: `AGENTS.md` › *Code Review Rules*. A finding
+  that reveals a missing rule becomes a line there (docs PR).
 - Reviewers report P0 and P1 only and cite the rule. Style opinions are not findings.
 - A disagreement is answered in the PR thread with evidence (a test, a decision); Gordon decides.

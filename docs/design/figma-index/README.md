@@ -2,7 +2,8 @@
 
 | File | Holds |
 |---|---|
-| `screen-inventory.md` | Every screen and state with its node ID and status, by Figma page; search, visual-language, AI and AI-first patterns; what is not designed in Figma |
+| `screen-inventory.md` | Index: the Figma file key, notes for every page, and which file in `screens/` holds each page |
+| `screens/` | One file per Figma page with every screen and state, its node ID and status; `patterns.md` for the search, visual-language, AI and AI-first patterns and what is not designed in Figma |
 | `figma-brief.md` | The design brief: product in one page, goals, file setup, foundations, workspace core screens, flows, notification copy, sample data, plan, definition of done, open design questions |
 
 Screen specifications per experience (what each screen does) are in `docs/experiences/`; node IDs here.
@@ -33,4 +34,4 @@ error); text properties for labels; no detached instances in screens.
 **Prototype**: flows on page `30 Flows`, each starting frame named `F1 Start`, `F2 Start`, … (§11).
 
 **Dev handoff**: mark finished sections "Ready for dev"; add annotations for behaviour (what happens on tap,
-limits, errors); copy is final English text, never lorem ipsum. After approval, record node IDs in docs/design/figma-index/screen-inventory.md.
+limits, errors); copy is final English text, never lorem ipsum. After approval, record node IDs in the page's file in docs/design/figma-index/screens/ (and its ID range in screen-inventory.md).

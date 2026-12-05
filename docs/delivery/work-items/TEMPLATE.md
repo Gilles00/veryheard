@@ -16,7 +16,8 @@ One or two sentences: what this delivers and for whom.
 - `docs/features/...` (sections)
 - `docs/architecture/...` (sections)
 - `docs/experiences/...` and Figma nodes (UI only)
-- **Figma (D-161, UI only)**: node IDs from `docs/design/figma-index/screen-inventory.md`, or *Not in Figma* with
+- **Figma (D-161, UI only)**: node IDs from the page's file in `docs/design/figma-index/screens/` (find it in the index
+  `screen-inventory.md`), or *Not in Figma* with
   Gordon's answer: *design in Figma first* or *build in code from the design system, then add to Figma*
 
 ## Contract changes (first, in this PR)
@@ -45,7 +46,7 @@ One or two sentences: what this delivers and for whom.
 ## Done when
 
 - [ ] …
-- [ ] `ci-ok` green; review report (reviewer subagent and/or Codex, D-168) has no open P0/P1
+- [ ] `ci-ok` green; review report (reviewer subagent, D-191) has no open P0/P1
 - [ ] Docs and decisions updated if behaviour changed
 
 ## Open questions

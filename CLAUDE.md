@@ -2,50 +2,71 @@
 
 @AGENTS.md
 
-The rules above are shared with Codex. This file adds only what is specific to Claude Code.
+AGENTS.md is the standard for any coding agent; this file adds what is specific to Claude Code.
 
 ## Your role
 
-You build and debug, through the subagents in `.claude/agents/` when the work item has several parts (D-169,
-`docs/delivery/runbooks/agents.md`). Every PR is reviewed by the `reviewer` subagent, by Codex if Gordon has it
-connected, or by both (D-168); Gordon merges. You merge only when Gordon approves the guard's prompt, never deploy
-to staging or production yourself (deploys start only from a merge; dispatching the deploy workflow is blocked and
-re-running a CI run needs Gordon's approval in the prompt), never change GitHub secrets, branch protection, rulesets or environments, and change repository
-settings only through a prompt Gordon approves (D-188).
+You build and debug every work item yourself, in this main session (D-191, `docs/delivery/runbooks/agents.md`). The
+`reviewer` subagent reviews every code PR; `security-reviewer` also reviews high-risk PRs; docs-only PRs get no review
+agent. Gordon merges. You merge only when Gordon approves the guard's prompt, never deploy to staging or production
+yourself (deploys start only from a merge; dispatching the deploy workflow is blocked and re-running a CI run needs
+Gordon's approval in the prompt), never change GitHub secrets, branch protection, rulesets or environments, and change
+repository settings only through a prompt Gordon approves (D-188).
 
 ## Each session
 
-1. Read `docs/README.md`, then the work item you were given in `docs/delivery/work-items/` and only the
-   documents it links. If the milestone has no work items yet, your first task is to write them from
+1. Read `docs/README.md`, then the work item you were given in `docs/delivery/work-items/`, then only the documents
+   it links. If the milestone has no work items yet, your first task is to write them from
    `docs/delivery/roadmap/m<N>.md` using `docs/delivery/work-items/TEMPLATE.md` (one docs PR).
-2. Ask `planner` for the plan, then reply with: the steps you will take, the files you expect to touch, the tests
-   you will add, and your questions. Wait for answers to blocking questions.
-3. Build on a branch in the order contract → migration → API → UI (`db-builder`, `test-writer`, `api-builder`,
-   `web-builder`; one writer per area at a time). Pass each subagent the work item path, the decisions that apply
-   and Gordon's answers: it does not see this conversation. Commit in the format of
-   `docs/delivery/runbooks/git-and-prs.md`.
-4. Run `reviewer` (and `security-reviewer` for auth, RLS, billing, AI safety, webhooks, uploads or CI); fix every
-   P0/P1; open the PR; post the report with `gh pr comment`, ending with the agent line of D-189; stop.
-5. After any later review (Codex or Gordon): `gh pr view <n> --comments` and
-   `gh api repos/{owner}/{repo}/pulls/<n>/comments`; fix each P0/P1 or reply with evidence; push; re-run the
-   reviewer; stop.
-6. `/clear` after a merged PR. One work item per session. Small fixes need no subagents.
+2. Check `docs/architecture/decisions/open-questions.md`: a question marked blocking for this item stops the work.
+   Then reply with the plan: the steps you will take, the files you expect to touch, the tests you will add, which
+   reviewers apply (D-191), and your questions. Wait for answers to blocking questions.
+3. Build on a branch in this order: contract → security tests from the contract (committed before the
+   implementation) → migration → API → UI. Commit in the format of `docs/delivery/runbooks/git-and-prs.md`.
+4. Run the checks, then review per D-191: `reviewer` on every code PR, plus `security-reviewer` for auth, two-step
+   sign-in, RLS, command functions, billing, AI safety, webhooks, uploads, secrets or CI. Fix every P0/P1, open the
+   PR, post the report with `gh pr comment` ending with the agent line of D-189, and stop.
+5. After Gordon reviews: read his comments (`gh pr view <n> --comments` and
+   `gh api repos/{owner}/{repo}/pulls/<n>/comments`), fix each P0/P1 or reply with evidence, push, re-check only the
+   fix commits, and stop.
+6. `/clear` after a merged PR. One work item per session.
 
-## Effort
+## Read before specific work
 
-`xhigh` for migrations, RLS, command functions, auth, billing, AI safety and security work; `high` for
-API endpoints and UI. Keep subagents cheap without losing quality (D-190, `docs/delivery/runbooks/agents.md` ›
-*Keeping subagent cost down*): bounded briefs with the diff range and a checklist; one full review, then re-check only
-the fix commits; `security-reviewer` only where it applies, never on docs-only PRs; pass `model: sonnet` to `reviewer`
-for docs-only or routine PRs. Each subagent's model and effort are set in `.claude/agents/`.
+Read only the row that matches the task, after the work item's own links. Area steps load by themselves from
+`.claude/rules/` when you open files in that area.
+
+| Work | Read |
+|---|---|
+| Migrations and RLS | `docs/contracts/data/README.md`, `functions.md`, `rls-matrix.md`, `tests.md`; `docs/architecture/database-ownership.md`, `tenancy-and-permissions.md`; `docs/delivery/testing/tenant-isolation.md` |
+| API | `docs/contracts/http/README.md`, `docs/contracts/changelog.md`; `docs/architecture/api-boundary.md`; `docs/delivery/testing/README.md`, `security-testing.md` |
+| Web screens | `docs/design/figma-index/screen-inventory.md` (index, then the one page file); `docs/design/foundations/tokens.md`; the app's folder in `docs/experiences/`; `docs/delivery/testing/browser-tests.md`, `parity.md` |
+| AI features | `docs/architecture/ai-platform.md`; `docs/contracts/ai/README.md`; `docs/delivery/testing/ai-evals.md` |
+| CI and secrets | `docs/delivery/runbooks/ci-cd.md`, `secrets-and-rotation.md`, `dependency-updates.md`; `docs/architecture/environments-and-config.md` |
+
+Find a decision by ID with `grep -n "D-161" docs/architecture/decisions/*.md` and read only that row and the rows it
+names (extends / amended by / superseded by); never read a decisions file whole unless the work item says so.
+
+## Model and effort
+
+D-191 (amends D-052 and D-190):
+
+- The main session runs on Sonnet at `high` by default; `medium` for docs and small fixes.
+- Switch to Opus (`/model opus`) at `xhigh` for migrations, RLS, command functions, auth, billing, AI safety and
+  security work, and whenever Sonnet fails the same step twice. `xhigh` only on Opus, only for that work.
+- `reviewer` runs on Sonnet at `high`; `security-reviewer` on Opus at `xhigh` (set in `.claude/agents/`).
+- Keep reviews cheap (`docs/delivery/runbooks/agents.md` › *Keeping cost down*): a bounded brief with the diff range
+  and a checklist; one full review, then re-check only the fix commits; only the reviewers that apply; no long log
+  dumps.
 
 ## Tools
 
 - **Supabase MCP**: read-only, dev project only (`docs/delivery/runbooks/local-setup.md`). Use it to inspect,
   never to change. Schema changes go through migrations.
-- **Figma MCP**: `get_design_context` and `get_screenshot` with the node IDs in
-  `docs/design/figma-index/screen-inventory.md`. No node ID → ask Gordon before building (AGENTS.md › D-161). Generated code is a reference; rebuild with our components
-  and tokens.
+- **Figma MCP**: `get_design_context` and `get_screenshot` with the node IDs in the screen inventory: find the
+  screen in the index (`docs/design/figma-index/screen-inventory.md`), then open only that page's file in
+  `docs/design/figma-index/screens/`. No node ID → ask Gordon before building (AGENTS.md › D-161). Generated code is a
+  reference; rebuild with our components and tokens.
 - **Vercel MCP / CLI**: read logs and deployments; never deploy to staging or production.
 - **Git and GitHub** (D-188): push your own branches (`--force-with-lease` on them is fine), open, edit, label and
   close PRs and issues and reply to review comments without asking. Pushing to `main` or `develop`, re-running CI,

@@ -15,7 +15,7 @@ fails, check the official docs of the installed version.
 | Deno 2.x | Edge functions | `deno --version` |
 | Git, GitHub CLI (`gh auth login`) | PRs | `gh auth status` |
 | Vercel CLI | Logs, env pulls (never production deploys from the laptop) | `vercel --version` |
-| Claude Code (subagents in `.claude/agents/`, D-169); Codex (cloud, connected to GitHub) optional (D-168) | Agents | `claude --version`; `/agents` lists the project subagents |
+| Claude Code (review subagents in `.claude/agents/`, D-169, D-191) | Agents | `claude --version`; the session lists `reviewer` and `security-reviewer` |
 | Google Chrome (your normal browser) | Playwright browser tests use it; never run `playwright install` (D-142) | Chrome → About Google Chrome |
 
 No Docker on this machine (D-053): development uses the cloud dev project; CI runs the local stack.
@@ -41,7 +41,7 @@ approves (D-188).
    gh repo edit --default-branch develop
    ```
 
-3. Branch protection, GitHub Environments and Codex reviews are set up in M0.10.
+3. Branch protection and GitHub Environments are set up in M0.10.
 
 `.env*` files are never committed; copy each `.env.example` to `.env.local`.
 

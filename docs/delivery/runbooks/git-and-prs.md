@@ -1,6 +1,6 @@
 # Git, pull requests and reviews
 
-Branching and PR rules (D-051, D-052), the review loop (D-123, D-168) and merge gates (D-137).
+Branching and PR rules (D-051, D-052), the review loop (D-168, D-191) and merge gates (D-137).
 
 ## Branches
 
@@ -52,16 +52,15 @@ Refs: M<N>.<n>[, D-xxx | Q-xxx]
   cron job.
 - Keep PRs under ~400 changed lines where possible.
 
-## Review loop (D-123, D-168; details in `code-review.md`)
+## Review loop (D-168, D-191; details in `code-review.md`)
 
-1. Claude Code runs the `reviewer` subagent (and `security-reviewer` for security-sensitive PRs), fixes P0/P1,
-   opens the PR (`gh pr create`), posts the final report as a comment, and stops.
-2. If Codex is connected, it **reviews automatically** (P0/P1 findings only, per `AGENTS.md` → Code Review Rules); for
-   security-sensitive PRs, comment `@codex security review`.
-3. Claude Code (next session or when asked) reads any new findings, fixes or answers each with evidence, pushes, and
-   re-runs the reviewer (or comments `@codex review`).
-4. Gordon reviews, resolves conversations and squash-merges into `develop` once `ci-ok` is green and no reviewer has
-   an open P0/P1.
+1. Claude Code runs the `reviewer` subagent on every code PR (and `security-reviewer` too for security-sensitive PRs;
+   no review agent for docs-only PRs), fixes P0/P1, opens the PR (`gh pr create`), posts the final report as a
+   comment, and stops.
+2. Gordon reviews. Claude Code (next session or when asked) reads his comments, fixes or answers each with evidence,
+   pushes, re-checks only the fix commits, and stops.
+3. Gordon resolves conversations and squash-merges into `develop` once `ci-ok` is green and no reviewer has an open
+   P0/P1.
 
 ## Releases
 

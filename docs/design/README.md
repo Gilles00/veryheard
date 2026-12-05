@@ -16,7 +16,7 @@ they differ.
 | `foundations/copy-and-formats.md` | Copy rules, error copy, display formats |
 | `foundations/accessibility.md` | Accessibility rules (D-044) |
 | `components/README.md` | Component inventory (same names in `packages/ui` and Flutter) |
-| `figma-index/screen-inventory.md` | Every screen with its Figma node ID and status; patterns |
+| `figma-index/screen-inventory.md` | Index of the screen inventory: which file in `figma-index/screens/` holds each Figma page; open only that file |
 | `figma-index/figma-brief.md` | The design brief: goals, file setup, flows, sample data, plan |
 
 ## How to use Figma while building

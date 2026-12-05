@@ -184,7 +184,7 @@ Owner and dates: set by Gordon.
 - [ ] Final English copy; strings that change by data are marked
 - [ ] Annotations: taps, limits, errors, platform differences
 - [ ] Accessibility checklist (§14) done
-- [ ] Section marked "Ready for dev"; node IDs recorded in docs/design/figma-index/screen-inventory.md
+- [ ] Section marked "Ready for dev"; node IDs recorded in the page's file in docs/design/figma-index/screens/
 
 ## 17. Out of scope for design now
 

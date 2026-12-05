@@ -7,7 +7,7 @@ veryheard/  (Git repository, D-139)
 ├── AGENTS.md  CLAUDE.md  README.md  SECURITY.md
 ├── package.json  pnpm-workspace.yaml  turbo.json  .nvmrc  .editorconfig  .gitignore
 ├── .github/  workflows/  dependabot.yml  CODEOWNERS  pull_request_template.md  ISSUE_TEMPLATE/
-├── .claude/  settings.json (allow/deny rules, guard hook), hooks/guard.mjs, agents/*.md (D-169)   .codex/ (optional local config)
+├── .claude/  settings.json (allow/deny rules, guard hook), hooks/guard.mjs, agents/*.md (D-169, D-191)
 ├── apps/
 │   ├── api/                              Django + DRF (Vercel project veryheard-api)
 │   │   ├── pyproject.toml  uv.lock  vercel.json  manage.py  .env.example

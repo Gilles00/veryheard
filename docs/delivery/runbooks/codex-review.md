@@ -1,5 +1,8 @@
 # Codex code review (D-123, optional since D-168)
 
+**Not in use since D-191.** Codex reviews nothing in the current flow (`code-review.md`); this runbook applies only if
+Gordon brings Codex back.
+
 Codex is one of the reviewers in `code-review.md`. When it is connected it reviews every pull request automatically;
 when it is not, the Claude Code `reviewer` subagent's report is the required review. Claude Code builds and fixes;
 Gordon merges.

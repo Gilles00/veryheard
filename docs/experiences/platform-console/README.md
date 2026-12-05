@@ -2,7 +2,7 @@
 
 The Veryheard operator's console (`apps/console`, `console.veryheard.com`) for running the network, not for
 managing any company's support work. Governance rules: `docs/features/platform-governance/README.md`.
-Figma: page 25 Platform console: every page S00–S15 (S05 BPO providers drawn for Phase 3), all 17 S13 tabs, and the dialog or drawer behind each action button with the confirmation the person sees afterwards (`docs/design/figma-index/screen-inventory.md`). Screens not drawn yet are
+Figma: page 25 Platform console: every page S00–S15 (S05 BPO providers drawn for Phase 3), all 17 S13 tabs, and the dialog or drawer behind each action button with the confirmation the person sees afterwards (`docs/design/figma-index/screens/25-platform-console.md`). Screens not drawn yet are
 designed in Figma before they are built, or built from the design system only with Gordon's recorded answer (D-161); screenshots in the PR.
 
 ## Access

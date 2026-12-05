@@ -1,7 +1,7 @@
 # Experiences: what each user sees and can do
 
 Screen-level specifications per experience. Business rules behind the screens are in `docs/features/`;
-Figma node IDs in `docs/design/figma-index/screen-inventory.md`; the design brief (how screens were designed,
+Figma node IDs in `docs/design/figma-index/screens/` (one file per Figma page; index in `screen-inventory.md`); the design brief (how screens were designed,
 flows, sample data) in `docs/design/figma-index/figma-brief.md`.
 
 | Folder | Experience | Apps | Screen IDs |

@@ -16,7 +16,7 @@ one is `DONE`, unless Gordon says so. Before the first item of a milestone, writ
 | P0.2 | Test the customer prototype (F1–F5) with 10–15 consumers in two markets | TODO |
 | P0.3 | Legal entity: Delaware company, registration under way (D-140). Then its EIN, a US business bank account and the Stripe account in its name; open the P0.5 accounts in the company's name; trademark search for "Veryheard" in the launch markets | IN PROGRESS |
 | P0.4 | Lawyers: privacy notice, terms, DPA, sub-processors, DPIA, AI transparency, outreach rules per market (Q-016, Q-035) | TODO |
-| P0.5 | Accounts: Apple Developer (organisation, D-U-N-S), Google Play Console, Google Cloud (Maps), Stripe, Cloudflare, Vercel Pro, Supabase Pro, Firebase (Q-007), Brevo with `mail.veryheard.com` authenticated (D-183), Sentry organisation in the US region (D-182), Meta business verification (Q-019), Codex (code review) | TODO |
+| P0.5 | Accounts: Apple Developer (organisation, D-U-N-S), Google Play Console, Google Cloud (Maps), Stripe, Cloudflare, Vercel Pro, Supabase Pro, Firebase (Q-007), Brevo with `mail.veryheard.com` authenticated (D-183), Sentry organisation in the US region (D-182), Meta business verification (Q-019) | TODO |
 | P0.6 | Choose AI providers per capability and sign DPAs (Q-037, D-134) | TODO |
 | P0.7 | IP ownership: which entity owns Veryheard's IP and how existing work is assigned to it (Q-042, after D-140's registration); IP assignment for every contractor (Q-018) | TODO |
 | P0.8 | Figma: remaining screens for M8–M12 states, including AI agents (A44 AI policy, A45, A46–A49, AI states of A02, A04, C30 and G03; `docs/design/figma-index/figma-brief.md` §15 step 9) | TODO |

@@ -15,7 +15,7 @@ Open questions (`Q-xxx`) are in `open-questions.md`; nothing that depends on a *
 | `trust-claims-and-outreach.md` | Unclaimed companies, claims, verification, calls and texts to businesses |
 | `workspace-and-work-mode.md` | Workspace layout and behaviour, work mode in the app, company workflows |
 | `design.md` | Design system, Figma, navigation, accessibility, Figma-first rule for agents (D-161), tokenised Figma (D-162), website restyle (D-163) |
-| `process.md` | Ways of working, Git, agents and subagents (D-169), code review with or without Codex (D-168), CI, dependencies, environments |
+| `process.md` | Ways of working, Git, agents and subagents (D-169), code review (D-168), lean agent setup (D-191), CI, dependencies, environments |
 | `open-questions.md` | Questions with a default and what they block |
 
 ## Rules
@@ -32,7 +32,7 @@ Open questions (`Q-xxx`) are in `open-questions.md`; nothing that depends on a *
 
 ## Next free IDs
 
-`D-191`, `Q-057`.
+`D-192`, `Q-057`.
 
 ## Decisions changed by the stack choice (2026-11-25)
 
