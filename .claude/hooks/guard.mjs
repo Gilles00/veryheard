@@ -1,12 +1,20 @@
 #!/usr/bin/env node
 // PreToolUse guard for Claude Code in the Veryheard repository (D-169, D-188).
 // Runs before every Bash, file and MCP tool call, in the main session and in every subagent.
-// Three outcomes:
-//   deny → exit 2 and the reason goes to Claude. Never allowed, not even with Gordon's approval in a prompt.
-//   ask  → JSON permissionDecision "ask": Claude Code shows Gordon a prompt with the reason; he approves or refuses.
-//          Subagents cannot ask Gordon (the main session owns every question to him, D-169), so inside a subagent
-//          an "ask" becomes a deny that tells it to hand the step back to the main session.
-//   none → exit 0 and the normal permission flow (.claude/settings.json allow / ask / deny) continues.
+// Four outcomes:
+//   deny  → exit 2 and the reason goes to Claude. Never allowed, not even with Gordon's approval in a prompt.
+//   ask   → JSON permissionDecision "ask": Claude Code shows Gordon a prompt with the reason; he approves or refuses.
+//           Subagents cannot ask Gordon (the main session owns every question to him, D-169), so inside a subagent
+//           an "ask" becomes a deny that tells it to hand the step back to the main session.
+//   allow → JSON permissionDecision "allow", only when the whole line is one routine `git push` to a feature branch
+//           or one `gh api` read of, or reply on, this repository's pull requests and issues, written in plain words
+//           (ALLOW_LINES) and found free by every check below. `git push` and `gh api` are not on the settings
+//           allow list, so any other form falls through to a normal prompt instead of running unseen.
+//   none  → exit 0 and the normal permission flow (.claude/settings.json allow / ask / deny) continues.
+// Commands are split and tokenised like a shell does (quotes, backslashes, comments, ; & | ( ) `, heredocs,
+// bash -c, eval, wrappers and package runners), and the whole line is also scanned with regular expressions; the
+// strictest result wins. This is a seatbelt against mistakes, not a sandbox: code started through allowed tools
+// (pnpm, uv run, node --test) can still do things the guard never sees.
 // Agents may not edit this file or .claude/settings.json; Gordon changes them by hand.
 import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
@@ -15,8 +23,11 @@ import { pathToFileURL } from 'node:url';
 
 const NEVER = 'Never allowed, even with approval (CLAUDE.md › Never, D-169, D-188). Tell Gordon what you need instead.';
 const PROTECTED = new Set(['main', 'develop']);
+const GORDON = { name: 'Gordon', email: 'gmatsiko@byanyuma.com' }; // D-186
 const deny = (reason) => ({ decision: 'deny', reason });
 const ask = (reason) => ({ decision: 'ask', reason });
+const allow = (reason) => ({ decision: 'allow', reason });
+const FREE = 'free';
 
 // Commands no agent may run, wherever they appear in a command line (also inside bash -c, $(…), && chains).
 export const DENY_RULES = [
@@ -30,6 +41,10 @@ export const DENY_RULES = [
   [/\bgit\s+(filter-branch|filter-repo|reflog\s+expire)\b/, 'rewriting history'],
   [/\bgh\s+secret\b/, 'GitHub secrets are set by Gordon (D-055)'],
   [/\bgh\s+auth\s+(token|logout|refresh)\b/, 'GitHub credentials'],
+  [/\bgh\s+auth\s+status\b[^;&|\n]*\s(-t|--show-token)\b/, 'printing the GitHub token'],
+  [/\bgh\s+(auth\s+git-credential|config\s+get\b[^;&|\n]*\btoken)\b/, 'reading the GitHub token'],
+  [/\bgit\s+credential(-[\w-]+)?\s+(fill|get)\b/, 'reading git credentials (the GitHub token)'],
+  [/\bsecurity\s+(find-(generic|internet)-password|dump-keychain|export)\b/, 'reading secrets from the macOS keychain'],
   [/\bgh\s+repo\s+(delete|rename|archive|unarchive)\b/, 'deleting, renaming or archiving the repository'],
   [/\bgh\s+repo\s+edit\b[^;&|\n]*--(visibility|accept-visibility-change-consequences)\b/, 'changing the repository’s visibility'],
   [/\bgh\s+ruleset\s+(?!(list|view|check)\b)/, 'changing branch rules'],
@@ -41,21 +56,17 @@ export const DENY_RULES = [
   [/(^|[\s'"=<>:(])(\.\/)?([\w.\/-]*\/)?\.env(\.(?!example\b)[\w.-]+)?(?=$|[\s'";|&)])/, 'reading or writing .env files (secrets, D-130)'],
   [/\b(sed\s+-i|tee|cp|mv|rm)\b[^;&|\n]*(packages\/api-client\/|apps\/mobile\/packages\/api_client\/|database\.types\.)/, 'editing generated files: change the contract and run `pnpm codegen`'],
   [/(\.claude\/settings(\.local)?\.json|\.claude\/hooks\/)[^;&|\n]*$/, null], // checked below: only reading is allowed
-  // Every commit is Gordon's (D-186) and carries no agent co-author trailer (D-187).
-  [/\bgit\b[^;&|\n]*\s-c\s*['"]?user\.(name|email)=/i, 'overriding the commit identity with -c (D-186)'],
-  [/\bGIT_(AUTHOR|COMMITTER)_(NAME|EMAIL)=/, 'overriding the commit identity through GIT_AUTHOR_* or GIT_COMMITTER_* (D-186)'],
-  [/\bgit\s+(commit|rebase|cherry-pick)\b[^;&|\n]*\s--author\b/, 'setting another commit author (D-186)'],
-  [/\bgit\s+config\b[^;&|\n]*\buser\.name\s+(?!['"]?Gordon['"]?(\s|$))\S/, 'the commit identity is Gordon (D-186)'],
-  [/\bgit\s+config\b[^;&|\n]*\buser\.email\s+(?!['"]?gmatsiko@byanyuma\.com['"]?(\s|$))\S/, 'the commit identity is gmatsiko@byanyuma.com (D-186)'],
-  [/\bgit\s+(commit|merge|cherry-pick|rebase)\b[\s\S]*co-authored-by\s*[:=]/i, 'no Co-Authored-By trailer for agents (D-187)'],
-  // The Vercel CLI run through node, e.g. `node node_modules/vercel/dist/index.js deploy` (D-055).
+  // Backstops for D-186 and the Vercel CLI; the tokenised checks below do the precise work.
+  [/(^|[;&|(\s])(export\s+)?GIT_(AUTHOR|COMMITTER)_(NAME|EMAIL)=/, 'overriding the commit identity through GIT_AUTHOR_* or GIT_COMMITTER_* (D-186)'],
+  [/(^|[;&|(\s])(export\s+)?GIT_CONFIG_(COUNT|PARAMETERS|KEY_\d+|VALUE_\d+)=/, 'setting git configuration through GIT_CONFIG_* (D-186)'],
   [/\bnode\s+(?:\S*\/)?vercel\/\S+/, 'running the Vercel CLI through node: deploys happen only in CI (D-055)'],
 ];
 
-// Commands that show Gordon a prompt every time (D-188).
+// Commands that show Gordon a prompt every time (D-188). Backstop for the tokenised `gh` check below.
 export const ASK_RULES = [
   [/\bgh\s+pr\s+merge\b/, 'merging a pull request (D-051: Gordon approves every merge)'],
   [/\bgh\s+workflow\s+(run|enable|disable)\b/, 'running a workflow or switching one on or off (deploys are CI’s, D-055)'],
+  [/\bgh\s+run\s+rerun\b/, 're-running a workflow run (a `ci` run on develop or main includes the deploy jobs, D-055)'],
   [/\bgh\s+release\s+(create|edit|delete|upload|delete-asset)\b/, 'changing a release'],
   [/\bgh\s+repo\s+(edit|create|fork)\b/, 'changing repository settings or creating a repository'],
   [/\bgh\s+variable\s+(set|delete)\b/, 'changing a GitHub Actions variable'],
@@ -63,110 +74,747 @@ export const ASK_RULES = [
   [/\bgh\s+gist\s+create\b/, 'publishing a gist'],
 ];
 
-// git push is parsed, so that only main and develop are gated and feature branches flow freely.
-const PUSH = /\bgit((?:\s+-[Cc]\s+\S+)*)\s+push\b([^;&|\n]*)/g;
-const VALUE_FLAGS = new Set(['-o', '--push-option', '--repo', '--receive-pack', '--exec']);
-const clean = (t) => t.replace(/^['"(]+|['")`]+$/g, '');
+// The only lines the guard approves by itself (D-188 "free"), matched against the whole command. Anything else that
+// pushes or calls gh api gets the normal prompt. Single-quoted values are literal to the shell, so a jq filter or a
+// reply body in single quotes cannot hide a command.
+const OWN_REPO = String.raw`repos/(?:\{owner\}/\{repo\}|Gilles00/veryheard)`;
+const SQ = String.raw`'[^'\n]*'`;
+const JQ = String.raw`'(?![^']*\benv\b)[^'\n$]*'`; // no $ENV, $__loc__ or env: a jq filter must not print the environment
+export const ALLOW_LINES = [
+  new RegExp(String.raw`^git push(?: (?:-u|--set-upstream|--force-with-lease))* origin (?:HEAD|[a-z]+/[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)*)$`),
+  new RegExp(String.raw`^gh api (?:--paginate )?${OWN_REPO}/(?:pulls|issues)(?:/[0-9]+(?:/(?:comments|reviews|files|commits|events|timeline))?|/comments(?:/[0-9]+)?)?(?: --paginate)?(?: (?:--jq|-q) ${JQ})?$`),
+  new RegExp(String.raw`^gh api (?:-X POST )?${OWN_REPO}/pulls/[0-9]+/comments/[0-9]+/replies -f body=${SQ}$`),
+  new RegExp(String.raw`^gh api (?:-X POST )?${OWN_REPO}/issues/[0-9]+/comments -f body=${SQ}$`),
+];
 
-export function gitPushDecision(cmd, currentBranch = () => null) {
-  const switches = /\bgit\s+(switch|checkout)\b/.test(cmd);
-  const found = [];
-  const re = new RegExp(PUSH.source, 'g');
-  let m;
-  while ((m = re.exec(cmd)) !== null) {
-    const toks = m[2].trim().split(/\s+/).map(clean).filter(Boolean);
-    let force = false, lease = false, del = false, all = false, mirror = false, tags = false;
-    const pos = [];
-    for (let i = 0; i < toks.length; i++) {
-      const t = toks[i];
-      if (t === '--') { pos.push(...toks.slice(i + 1)); break; }
-      if (t.startsWith('--')) {
-        const name = t.split('=')[0];
-        if (name === '--force') force = true;
-        else if (name === '--force-with-lease') lease = true;
-        else if (name === '--delete') del = true;
-        else if (name === '--all' || name === '--branches') all = true;
-        else if (name === '--mirror') mirror = true;
-        else if (name === '--tags') tags = true;
-        else if (VALUE_FLAGS.has(name) && !t.includes('=')) i++;
-        continue;
-      }
-      if (/^-[a-zA-Z]+$/.test(t)) {
-        if (t.includes('f')) force = true;
-        if (t.includes('d')) del = true;
-        if (t === '-o') i++;
-        continue;
-      }
-      pos.push(t);
-    }
-    if (mirror) { found.push(deny('git push --mirror can overwrite or delete every branch')); continue; }
-    if (all) found.push(ask('pushing every local branch'));
-    if (tags) found.push(ask('pushing all tags (tags can start release workflows)'));
+// ---------------------------------------------------------------------------------------------------------------
+// Shell parsing
 
-    const refspecs = pos.slice(1);
-    const targets = [];
-    if (refspecs.length === 0) {
-      if (!all && !tags) targets.push({ plus: false, isDel: del, dst: switches ? null : currentBranch() });
-    } else {
-      for (const r of refspecs) {
-        const plus = r.startsWith('+');
-        const body = plus ? r.slice(1) : r;
-        const colon = body.lastIndexOf(':');
-        let dst = colon >= 0 ? body.slice(colon + 1) : body;
-        if (dst === 'HEAD') dst = switches ? null : currentBranch();
-        if (dst) dst = dst.replace(/^refs\/heads\//, '');
-        targets.push({ plus, isDel: del || colon === 0, dst });
-      }
-    }
-    for (const { plus, isDel, dst } of targets) {
-      if (!dst) { found.push(ask('a push whose target branch the guard cannot tell (name it: `git push origin feat/x`)')); continue; }
-      const prot = PROTECTED.has(dst);
-      if (isDel) { found.push(prot ? deny(`deleting ${dst} on the remote`) : ask(`deleting the remote branch ${dst}`)); continue; }
-      if (force || plus) {
-        found.push(prot
-          ? deny(`force-pushing ${dst} without a lease: use --force-with-lease=refs/heads/${dst}:<expected sha>, which Gordon can approve`)
-          : ask(`force-pushing ${dst} without a lease (--force-with-lease needs no approval on a feature branch)`));
-        continue;
-      }
-      if (prot) found.push(ask(lease ? `force-pushing ${dst} (with a lease)` : `pushing straight to ${dst} (D-051: normally through a PR)`));
-    }
+const SEPARATORS = new Set([';', '&', '|', '\n', '(', ')', '`']);
+
+// Reads one simple command from `start`, honouring quotes, backslashes and comments; stops at an unquoted
+// separator. `dynamic` is true when the shell would compute part of it ($, `, brace or arithmetic expansion).
+// Index of the `)` that closes the `$(` whose `(` is at `open`, skipping quoted text and nested parentheses.
+function closeParen(cmd, open) {
+  let depth = 0;
+  for (let k = open; k < cmd.length; k++) {
+    const ch = cmd[k];
+    if (ch === '\\') { k++; continue; }
+    if (ch === "'") { const e = cmd.indexOf("'", k + 1); k = e < 0 ? cmd.length : e; continue; }
+    if (ch === '"') { k++; while (k < cmd.length && cmd[k] !== '"') { if (cmd[k] === '\\') k++; k++; } continue; }
+    if (ch === '(') depth++;
+    else if (ch === ')' && --depth === 0) return k;
   }
-  return found.find((d) => d.decision === 'deny') ?? found[0] ?? null;
+  return cmd.length;
 }
 
-// gh api: reads and replies to review comments are free; other writes ask; writes to settings are denied.
-const GH_SETTINGS = /(environments|branches\/[^\s/]+\/protection|rulesets|actions\/(secrets|permissions|variables)|dependabot\/secrets|codespaces\/secrets|\/hooks\b|collaborators|\/keys\b|\/invitations\b|\/pages\b)/;
-const GH_COMMENT = /(pulls|issues)\/\d+\/(comments|reviews)\b|pulls\/comments\/\d+\/replies\b|\/reactions\b/;
-export function ghApiDecision(cmd) {
-  const re = /\bgh\s+api\b([^;&|\n]*)/g;
-  let m;
-  while ((m = re.exec(cmd)) !== null) {
+// $'…' (ANSI-C quoting): the shell decodes escapes and the result is literal.
+function ansiC(cmd, i) {
+  let out = '';
+  let k = i + 2;
+  const map = { n: '\n', t: '\t', r: '\r', a: '\x07', b: '\b', e: '\x1b', E: '\x1b', f: '\f', v: '\v', '\\': '\\', "'": "'", '"': '"', '?': '?' };
+  for (; k < cmd.length && cmd[k] !== "'"; k++) {
+    if (cmd[k] !== '\\') { out += cmd[k]; continue; }
+    const n = cmd[k + 1];
+    if (n in map) { out += map[n]; k++; continue; }
+    let m;
+    if ((m = /^x([0-9a-fA-F]{1,2})/.exec(cmd.slice(k + 1)))) { out += String.fromCharCode(parseInt(m[1], 16)); k += m[0].length; continue; }
+    if ((m = /^u([0-9a-fA-F]{1,4})/.exec(cmd.slice(k + 1)))) { out += String.fromCharCode(parseInt(m[1], 16)); k += m[0].length; continue; }
+    if ((m = /^U([0-9a-fA-F]{1,8})/.exec(cmd.slice(k + 1)))) { out += String.fromCodePoint(parseInt(m[1], 16)); k += m[0].length; continue; }
+    if ((m = /^([0-7]{1,3})/.exec(cmd.slice(k + 1)))) { out += String.fromCharCode(parseInt(m[1], 8)); k += m[0].length; continue; }
+    if ((m = /^c(.)/.exec(cmd.slice(k + 1)))) { out += String.fromCharCode(m[1].charCodeAt(0) & 31); k += 2; continue; }
+    out += '\\';
+  }
+  return { text: out, end: k };
+}
+
+export function tokenize(cmd, start = 0) {
+  const tokens = [];
+  const tokDyn = []; // per token: does the shell compute part of it?
+  const heredocs = [];
+  const inner = []; // $(…) and `…` found inside double quotes
+  let cur = '';
+  let has = false;
+  let curDyn = false;
+  let dynamic = false;
+  let braceOpen = false;
+  let i = start;
+  const markDyn = () => { dynamic = true; curDyn = true; };
+  for (; i < cmd.length; i++) {
+    const c = cmd[i];
+    if (c === '$' && cmd[i + 1] === "'") {
+      const { text, end } = ansiC(cmd, i);
+      cur += text;
+      has = true;
+      i = end;
+      continue;
+    }
+    if (c === "'") {
+      const j = cmd.indexOf("'", i + 1);
+      const end = j < 0 ? cmd.length : j;
+      cur += cmd.slice(i + 1, end);
+      has = true;
+      i = end;
+      continue;
+    }
+    if (c === '"') {
+      let j = i + 1;
+      while (j < cmd.length && cmd[j] !== '"') {
+        if (cmd[j] === '\\' && j + 1 < cmd.length) { if (cmd[j + 1] !== '\n') cur += cmd[j + 1]; j += 2; continue; }
+        if (cmd[j] === '$' && cmd[j + 1] === '(') {
+          const k = closeParen(cmd, j + 1);
+          inner.push(cmd.slice(j + 2, k));
+          inner.push(cmd.slice(j + 2)); // if the parenthesis count is fooled (case patterns, escapes), still read what follows
+          cur += cmd.slice(j, k + 1);
+          markDyn();
+          j = k + 1;
+          continue;
+        }
+        if (cmd[j] === '`') { const k = cmd.indexOf('`', j + 1); inner.push(cmd.slice(j + 1, k < 0 ? cmd.length : k)); inner.push(cmd.slice(j + 1)); }
+        if (cmd[j] === '$' || cmd[j] === '`') markDyn();
+        cur += cmd[j];
+        j++;
+      }
+      has = true;
+      i = j;
+      continue;
+    }
+    if (c === '\\') {
+      // An unquoted backslash-newline joins the lines with nothing in between; any other backslash escapes a char.
+      if (i + 1 < cmd.length && cmd[i + 1] !== '\n') { cur += cmd[i + 1]; has = true; }
+      i++;
+      continue;
+    }
+    if (c === '#' && !has) { // a comment runs to the end of the line
+      const nl = cmd.indexOf('\n', i);
+      i = (nl < 0 ? cmd.length : nl) - 1;
+      continue;
+    }
+    if (c === '$' && cmd[i + 1] === '[') { // $[…] arithmetic
+      const k = cmd.indexOf(']', i);
+      cur += cmd.slice(i, k < 0 ? cmd.length : k + 1);
+      has = true; markDyn();
+      i = k < 0 ? cmd.length : k;
+      continue;
+    }
+    if (c === '$' && cmd[i + 1] === '(' && cmd[i + 2] === '(') { // $((…)) arithmetic
+      const k = cmd.indexOf('))', i + 3);
+      cur += cmd.slice(i, k < 0 ? cmd.length : k + 2);
+      has = true; markDyn();
+      i = k < 0 ? cmd.length : k + 1;
+      continue;
+    }
+    if (c === '<' && cmd[i + 1] === '<' && cmd[i + 2] !== '<') {
+      if (has) { tokens.push(cur); tokDyn.push(curDyn); cur = ''; has = false; curDyn = false; }
+      let j = i + 2;
+      if (cmd[j] === '-') j++;
+      while (cmd[j] === ' ' || cmd[j] === '\t') j++;
+      let raw = '';
+      while (j < cmd.length && !/[\s;&|()<>]/.test(cmd[j])) {
+        if (cmd[j] === "'" || cmd[j] === '"') { const k = cmd.indexOf(cmd[j], j + 1); raw += cmd.slice(j, k < 0 ? cmd.length : k + 1); j = k < 0 ? cmd.length : k + 1; continue; }
+        raw += cmd[j++];
+      }
+      // The shell removes quotes and backslashes from the delimiter; any of them means the body is not expanded.
+      heredocs.push({ word: raw.replace(/['"\\]/g, ''), quoted: /['"\\]/.test(raw) });
+      i = j - 1;
+      continue;
+    }
+    if (c === '&' && (cmd[i - 1] === '>' || cmd[i - 1] === '<' || cmd[i + 1] === '>')) { cur += c; has = true; continue; }
+    if (c === '$' || c === '`') markDyn();
+    if (c === '{') braceOpen = true;
+    if (c === ',' && braceOpen) markDyn(); // brace expansion: {a,b}
+    if (SEPARATORS.has(c)) break;
+    if (/\s/.test(c)) {
+      if (has) { tokens.push(cur); tokDyn.push(curDyn); cur = ''; has = false; curDyn = false; }
+      braceOpen = false;
+      continue;
+    }
+    cur += c;
+    has = true;
+  }
+  if (has) { tokens.push(cur); tokDyn.push(curDyn); }
+  return { tokens, tokDyn, dynamic, heredocs, inner, end: i, sep: cmd[i] };
+}
+
+const SHELLS = new Set(['bash', 'sh', 'zsh', 'dash', 'ksh']);
+// Programs that run a program named later in their arguments, and the programs the guard looks for there.
+const EXECUTORS = new Set(['script', 'arch', 'find', 'watch', 'parallel', 'flock', 'unbuffer', 'setsid', 'chroot', 'ionice', 'taskset', 'strace', 'dtruss', 'sandbox-exec', 'dotenv', 'op', 'direnv']);
+const INNER = new Set(['git', 'gh', 'vercel', 'vc', 'node', 'env', 'bash', 'sh', 'zsh', 'dash', 'ksh', 'npx', 'pnpm', 'yarn', 'uv', 'uvx', 'supabase', 'eval']);
+const quote = (a) => `'${String(a).replace(/'/g, `'\\''`)}'`;
+const ASSIGN = /^[A-Za-z_][A-Za-z0-9_]*=/;
+const base = (p) => String(p).split('/').pop();
+// Wrappers that run the rest of the line, with the options of theirs that take a value.
+const WRAPPERS = {
+  sudo: ['-u', '-g', '-h', '-p', '-C', '-U', '-r', '-t'], env: ['-u', '-C', '-S', '--unset', '--chdir', '--split-string'],
+  command: [], builtin: [], exec: ['-a'], nohup: [], time: ['-f', '-o'], nice: ['-n', '--adjustment'],
+  caffeinate: ['-t', '-w'], xargs: ['-I', '-n', '-L', '-P', '-d', '-E', '-s', '-a', '--arg-file', '-J', '-R'],
+  timeout: ['-s', '-k', '--signal', '--kill-after'], stdbuf: ['-i', '-o', '-e'], doas: ['-u'], chronic: [],
+};
+// Package runners: `pnpm exec X`, `pnpm dlx X`, `pnpm X`, `npx X`, `uv run X`, `uvx X`, `corepack pnpm …`.
+const RUNNER_VALUE_FLAGS = new Set(['--dir', '-C', '--filter', '-F', '--package', '-p', '--prefix', '--cwd', '--workspace',
+  '-w', '--reporter', '--with', '--project', '--directory', '--python', '--from', '--group', '--extra', '--env-file']);
+
+// Strips environment assignments, wrappers and package runners from a token list; returns where the program is.
+function unwrap(toks) {
+  let k = 0;
+  const env = [];
+  const split = []; // env -S values: command lines of their own
+  let hidden = false; // xargs adds arguments the guard cannot see
+  for (let guard = 0; guard < 20 && k < toks.length; guard++) {
+    while (k < toks.length && ASSIGN.test(toks[k])) env.push(toks[k++]);
+    if (k >= toks.length) break;
+    const p = base(toks[k]);
+    if (Object.hasOwn(WRAPPERS, p)) {
+      const valueOpts = WRAPPERS[p];
+      if (p === 'xargs') hidden = true;
+      k++;
+      while (k < toks.length && (toks[k].startsWith('-') || ASSIGN.test(toks[k]))) {
+        if (ASSIGN.test(toks[k])) env.push(toks[k]);
+        else if (p === 'env' && (toks[k] === '-S' || toks[k] === '--split-string')) { split.push(toks[k + 1] ?? ''); k++; }
+        else if (p === 'env' && /^(-S|--split-string=)./.test(toks[k])) split.push(toks[k].replace(/^(-S|--split-string=)/, ''));
+        else if (valueOpts.includes(toks[k])) k++;
+        k++;
+      }
+      if (p === 'timeout' && k < toks.length) k++; // the duration
+      continue;
+    }
+    const pos = [];
+    const runner = ['pnpm', 'yarn', 'bun', 'npm', 'npx', 'pnpx', 'bunx', 'uv', 'uvx', 'corepack'].includes(p);
+    if (!runner) break;
+    for (let i = k + 1; i < toks.length; i++) {
+      if (toks[i].startsWith('-')) { if (RUNNER_VALUE_FLAGS.has(toks[i])) i++; continue; }
+      pos.push(i);
+    }
+    let next = -1;
+    if (['npx', 'pnpx', 'bunx', 'uvx', 'corepack'].includes(p)) next = pos[0] ?? -1;
+    else if (p === 'uv') next = toks[pos[0]] === 'run' || toks[pos[0]] === 'tool' ? (toks[pos[0]] === 'tool' ? pos[2] : pos[1]) ?? -1 : -1;
+    else if (['exec', 'dlx', 'x'].includes(toks[pos[0]]) || (['yarn', 'bun'].includes(p) && toks[pos[0]] === 'run')) next = pos[1] ?? -1;
+    else if (p !== 'npm') next = pos[0] ?? -1;
+    if (next < 0) break;
+    k = next;
+  }
+  return { k, env, hidden, split };
+}
+
+// Every simple command in a command line, with its program and arguments, including bash -c, eval, $(…), `…`,
+// heredoc and here-string scripts fed to a shell.
+export function simpleCommands(cmd, depth = 0) {
+  const out = [];
+  if (depth > 6) return out;
+  let i = 0;
+  let pending = [];
+  let prevSep = null;
+  while (i < cmd.length) {
+    const t = tokenize(cmd, i);
+    let next = t.end + 1;
+    for (const s of t.inner) out.push(...simpleCommands(s, depth + 1));
+    if (t.tokens.length) {
+      const toks = t.tokens;
+      const { k, env, hidden, split } = unwrap(toks);
+      const entry = {
+        program: k < toks.length ? base(toks[k]) : '', programPath: toks[k] ?? '', args: toks.slice(k + 1),
+        argDyn: t.tokDyn.slice(k + 1), programDyn: t.tokDyn[k] ?? false, env, dynamic: t.dynamic || hidden,
+        heredoc: '', wrapped: k > 0, piped: prevSep === '|',
+      };
+      out.push(entry);
+      for (const line of split) out.push(...simpleCommands(line, depth + 1));
+      // Programs that run another program named in their arguments: check that program as well.
+      if (EXECUTORS.has(entry.program)) {
+        const at = entry.args.findIndex((a) => INNER.has(base(a).replace(/@.*$/, '')));
+        if (at >= 0) out.push(...simpleCommands(entry.args.slice(at).map(quote).join(' '), depth + 1));
+      }
+      if (t.heredocs.length) pending.push(...t.heredocs.map((h) => ({ ...h, entry })));
+      if (SHELLS.has(entry.program)) {
+        const c = entry.args.findIndex((a) => /^-[a-zA-Z]*c[a-zA-Z]*$/.test(a));
+        if (c >= 0 && entry.args[c + 1] !== undefined) out.push(...simpleCommands(entry.args[c + 1], depth + 1));
+        for (const a of entry.args) if (a.startsWith('<<<')) out.push(...simpleCommands(a.slice(3), depth + 1));
+        entry.stdinScript = c < 0 && !entry.args.some((a) => !a.startsWith('-') && !a.startsWith('<<<'));
+      }
+      if (entry.program === 'eval') out.push(...simpleCommands(entry.args.join(' '), depth + 1));
+    }
+    if (pending.length && (t.sep === '\n' || t.sep === undefined)) {
+      // Heredoc bodies follow the line that opened them; they belong to that command, not to the shell.
+      let pos = next;
+      for (const { word, quoted, entry } of pending) {
+        const lines = [];
+        while (pos < cmd.length) {
+          const nl = cmd.indexOf('\n', pos);
+          const line = cmd.slice(pos, nl < 0 ? cmd.length : nl);
+          pos = nl < 0 ? cmd.length : nl + 1;
+          if (line.replace(/^\t+/, '') === word) break;
+          lines.push(line);
+        }
+        const body = lines.join('\n') + '\n';
+        entry.heredoc += body;
+        if (!quoted) for (const m of body.matchAll(/\$\(([^()]*)\)|`([^`]*)`/g)) out.push(...simpleCommands(m[1] ?? m[2], depth + 1));
+        if (SHELLS.has(entry.program)) out.push(...simpleCommands(body, depth + 1));
+      }
+      pending = [];
+      next = pos;
+    }
+    prevSep = t.sep;
+    if (t.end >= cmd.length) break;
+    i = next;
+  }
+  return out;
+}
+
+const isRedirect = (t) => /^\d*(>>?|<<?|&>|>&|<&)/.test(t);
+
+// ---------------------------------------------------------------------------------------------------------------
+// git
+
+const GIT_VALUE_OPTS = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace', '--exec-path', '--config-env', '--super-prefix']);
+const IDENTITY_KEY = /^(user|author|committer)\.(name|email)$/i;
+const HOOKS_OR_INCLUDE = /^(core\.hookspath|include\.path|includeif\..*|alias\..+|remote\..+\.(mirror|push|pushurl|receivepack)|push\.default)$/i;
+
+function parseGit(args) {
+  const global = [];
+  let i = 0;
+  for (; i < args.length; i++) {
+    const t = args[i];
+    if (!t.startsWith('-')) break;
+    if (GIT_VALUE_OPTS.has(t)) { global.push([t, args[i + 1] ?? '']); i++; continue; }
+    if (/^-c./.test(t)) { global.push(['-c', t.slice(2)]); continue; }
+    if (/^-C./.test(t)) { global.push(['-C', t.slice(2)]); continue; }
+    const eq = t.indexOf('=');
+    global.push(eq > 0 ? [t.slice(0, eq), t.slice(eq + 1)] : [t, '']);
+  }
+  return { global, sub: args[i] ?? '', rest: args.slice(i + 1) };
+}
+
+function identityDecision(entry, git) {
+  for (const e of entry.env) {
+    if (/^GIT_(AUTHOR|COMMITTER)_(NAME|EMAIL)=/.test(e)) return deny('overriding the commit identity through GIT_AUTHOR_* or GIT_COMMITTER_* (D-186)');
+    if (/^GIT_CONFIG_(COUNT|PARAMETERS|KEY_\d+|VALUE_\d+)=/.test(e)) return deny('setting git configuration through GIT_CONFIG_* (D-186)');
+  }
+  for (const [opt, val] of git.global) {
+    const key = val.split('=')[0];
+    if ((opt === '-c' || opt === '--config-env') && IDENTITY_KEY.test(key)) return deny('overriding the commit identity with -c (D-186)');
+    if ((opt === '-c' || opt === '--config-env') && HOOKS_OR_INCLUDE.test(key)) return deny('changing git hooks, aliases, push behaviour or included configuration with -c');
+  }
+  const { sub, rest } = git;
+  if (['commit', 'merge', 'cherry-pick', 'rebase', 'revert', 'am', 'pull', 'push'].includes(sub)) {
+    for (const t of rest) {
+      if (/^--no-v(e(r(i(fy?)?)?)?)?$/.test(t)) return deny('--no-verify');
+      if (sub !== 'push' && /^--au(t(h(or?)?)?)?(=|$)/.test(t)) return deny('setting another commit author (D-186)');
+      if (/co-authored-by\s*[:=]/i.test(t)) return deny('no Co-Authored-By trailer for agents (D-187)');
+      if (/^(--trailer=)?\s*co-authored-by\b/i.test(t) && (t.startsWith('--trailer=') || rest[rest.indexOf(t) - 1] === '--trailer')) return deny('no Co-Authored-By trailer for agents (D-187)');
+    }
+    if (/^\s*co-authored-by\s*:/im.test(entry.heredoc)) return deny('no Co-Authored-By trailer for agents (D-187)');
+  }
+  if (sub === 'config') {
+    const pos = [];
+    let unset = false;
+    for (let i = 0; i < rest.length; i++) {
+      const t = rest[i];
+      if (isRedirect(t)) { if (/^\d*(>>?|<|&>)$/.test(t)) i++; continue; }
+      if (['--unset', '--unset-all', '--remove-section', '--rename-section'].includes(t)) { unset = true; continue; }
+      if (['--file', '-f', '--type', '--blob', '--default', '--comment', '--value'].includes(t)) { i++; continue; }
+      if (t.startsWith('-')) continue;
+      pos.push(t);
+    }
+    if (['unset', 'remove-section', 'rename-section'].includes(pos[0])) { unset = true; pos.shift(); }
+    else if (['set', 'get', 'list', 'edit'].includes(pos[0])) pos.shift();
+    const key = pos.findIndex((t) => IDENTITY_KEY.test(t) || /^(user|author|committer)$/i.test(t));
+    if (key >= 0) {
+      if (unset) return deny('removing the commit identity (D-186)');
+      const field = /email$/i.test(pos[key]) ? 'email' : 'name';
+      const value = pos.slice(key + 1).join(' ');
+      if (value !== '' && (!/^user\./i.test(pos[key]) || value !== GORDON[field])) return deny(`the commit identity is ${GORDON.name} <${GORDON.email}> (D-186)`);
+    }
+    if (pos.some((t) => HOOKS_OR_INCLUDE.test(t)) && (pos.length > 1 || unset)) return deny('changing git hooks, aliases, push behaviour or included configuration');
+  }
+  return null;
+}
+
+const PUSH_VALUE_FLAGS = new Set(['-o', '--push-option', '--repo', '--receive-pack', '--exec']);
+const PUSH_KNOWN_FLAGS = new Set([
+  '--set-upstream', '--verbose', '--quiet', '--dry-run', '--porcelain', '--progress', '--no-progress', '--atomic',
+  '--no-atomic', '--signed', '--no-signed', '--recurse-submodules', '--no-recurse-submodules', '--thin', '--no-thin',
+  '--ipv4', '--ipv6', '--follow-tags', '--no-follow-tags', '--force-if-includes', '--no-force-if-includes',
+  '--no-force-with-lease', '--verify',
+]);
+const PLAIN_REF = /^[A-Za-z0-9._/-]+$/;
+
+// Returns a decision, FREE (a push the guard understands), or null.
+export function pushDecision(args, currentBranch, branchKnown = true, checkRemote = true) {
+  let force = false, lease = false, del = false, all = false, mirror = false, tags = false, prune = false, odd = false, exec = false;
+  const pos = [];
+  for (let i = 0; i < args.length; i++) {
+    const t = args[i];
+    if (isRedirect(t)) { if (/^\d*(>>?|<|&>)$/.test(t)) i++; continue; }
+    if (t === '--') { pos.push(...args.slice(i + 1)); break; }
+    if (t.startsWith('--')) {
+      const name = t.split('=')[0];
+      if (name === '--force') force = true;
+      else if (name === '--force-with-lease') lease = true;
+      else if (name === '--delete') del = true;
+      else if (name === '--all' || name === '--branches') all = true;
+      else if (name === '--mirror') mirror = true;
+      else if (name === '--tags') tags = true;
+      else if (name === '--prune') prune = true;
+      else if (name === '--receive-pack' || name === '--exec') { exec = true; if (!t.includes('=')) i++; }
+      else if (name === '--repo') { odd = true; if (!t.includes('=')) i++; }
+      else if (PUSH_VALUE_FLAGS.has(name)) { if (!t.includes('=')) i++; }
+      else if (!PUSH_KNOWN_FLAGS.has(name)) odd = true;
+      continue;
+    }
+    if (/^-[a-zA-Z0-9]+$/.test(t)) {
+      if (t === '-o') { i++; continue; }
+      for (const ch of t.slice(1)) {
+        if (ch === 'f') force = true;
+        else if (ch === 'd') del = true;
+        else if (!'uvqn46'.includes(ch)) odd = true;
+      }
+      continue;
+    }
+    pos.push(t);
+  }
+  if (mirror) return deny('git push --mirror can overwrite or delete every branch');
+  if (prune) return deny('git push --prune can delete main or develop on the remote');
+  const found = [];
+  if (exec) found.push(ask('git push --receive-pack/--exec runs a program'));
+  if (all) found.push(ask('pushing every local branch'));
+  if (tags) found.push(ask('pushing all tags (tags can start release workflows)'));
+  if (odd) found.push(ask('a git push option the guard does not know'));
+  if (checkRemote && pos[0] !== undefined && pos[0] !== 'origin') found.push(ask(`pushing to a remote other than origin (${pos[0]})`));
+
+  const here = () => (branchKnown ? currentBranch() : null);
+  const refspecs = pos.slice(1);
+  const targets = [];
+  if (refspecs.length === 0) {
+    if (!all && !tags) targets.push({ plus: false, isDel: del, dst: here() });
+  } else {
+    for (const r of refspecs) {
+      if (r.includes('*')) { found.push(ask('a wildcard refspec')); continue; }
+      const plus = r.startsWith('+');
+      const body = plus ? r.slice(1) : r;
+      if (body === ':') { found.push(plus ? deny('force-pushing every matching branch, main and develop included') : ask('pushing every matching branch')); continue; }
+      const colon = body.lastIndexOf(':');
+      let dst = colon >= 0 ? body.slice(colon + 1) : body;
+      const isDel = del || colon === 0;
+      if (/^(head|@)$/i.test(dst)) dst = here();
+      if (dst !== null && !PLAIN_REF.test(dst)) { found.push(ask(`a push target the guard cannot read (${dst})`)); continue; }
+      if (dst && /^refs\/tags\//.test(dst)) { found.push(ask(`pushing the tag ${dst} (tags can start release workflows)`)); continue; }
+      if (dst) dst = dst.replace(/\/{2,}/g, '/').replace(/\/+$/, '').replace(/^refs\/heads\//, '').replace(/^heads\//, '');
+      targets.push({ plus, isDel, dst });
+    }
+  }
+  for (const { plus, isDel, dst } of targets) {
+    if (!dst) { found.push(ask('a push whose target branch the guard cannot tell (name it: `git push origin feat/x`)')); continue; }
+    const prot = PROTECTED.has(dst.toLowerCase());
+    if (isDel) { found.push(prot ? deny(`deleting ${dst} on the remote`) : ask(`deleting the remote branch ${dst}`)); continue; }
+    if (force || plus) {
+      found.push(prot
+        ? deny(`force-pushing ${dst} without a lease: use --force-with-lease=refs/heads/${dst}:<expected sha>, which Gordon can approve`)
+        : ask(`force-pushing ${dst} without a lease (--force-with-lease needs no approval on a feature branch)`));
+      continue;
+    }
+    if (prot) found.push(ask(lease ? `force-pushing ${dst} (with a lease)` : `pushing straight to ${dst} (D-051: normally through a PR)`));
+  }
+  return found.find((d) => d.decision === 'deny') ?? found[0] ?? FREE;
+}
+
+// git configuration keys that make git run a command, change where it pushes, or change who commits.
+const DANGEROUS_CONFIG = /^(core\.(hookspath|pager|editor|sshcommand|fsmonitor|askpass|gitproxy|worktree)|sequence\.editor|diff\.external|diff\..+\.(textconv|command)|merge\..+\.driver|filter\..+\.(clean|smudge|process)|gpg\..*program|credential\..*|include\.path|includeif\..+|alias\..+|remote\..+\.(url|pushurl|mirror|push|receivepack|uploadpack|proxy)|url\..+\.(insteadof|pushinsteadof)|push\.default|pager\..+|interactive\.difffilter|uploadpack\..*|protocol\..*|http\..*proxy)$/i;
+const MSG_FLAGS = new Set(['-m', '--message', '-F', '--file', '--body', '-b', '--title', '-t', '--body-file', '--notes', '--trailer']);
+const COVERS_CLAUDE = (a) => /\.claude/i.test(a) || a === '.' || a === './' || a === ':/' || a.startsWith(':(') || /^\.?[*?[]/.test(a) || /^\.c[*?[]/i.test(a);
+
+// A computed argument outside a message value: the guard cannot know what the shell will pass.
+function computedArg(entry) {
+  return entry.argDyn.some((d, i) => d && !MSG_FLAGS.has(entry.args[i - 1]) && !/^--(message|body|title|trailer|notes)=/.test(entry.args[i]));
+}
+
+function claudeDirtyAt(cwd) {
+  const r = spawnSync('git', ['status', '--porcelain', '--', '.claude'], { cwd, encoding: 'utf8' });
+  return r.status === 0 && r.stdout.trim() !== '';
+}
+
+export function gitDecision(entry, git, ctx) {
+  const { sub, rest } = git;
+  for (const e of entry.env) {
+    if (/^GIT_CONFIG_(GLOBAL|SYSTEM)=/.test(e)) return deny('pointing git at another configuration file (D-186)');
+    if (/^(HOME|XDG_CONFIG_HOME|GIT_DIR|GIT_WORK_TREE|GIT_SSH|GIT_SSH_COMMAND|GIT_ASKPASS|GIT_EXEC_PATH|GIT_PAGER|GIT_EDITOR|GIT_SEQUENCE_EDITOR)=/.test(e)) return ask('git with an environment that changes its configuration or runs a program');
+  }
+  for (const [opt, val] of git.global) {
+    const key = val.split('=')[0];
+    if ((opt === '-c' || opt === '--config-env') && !IDENTITY_KEY.test(key) && DANGEROUS_CONFIG.test(key)) return deny(`git -c ${key} runs a program, moves where git pushes or changes hooks`);
+  }
+  const id = identityDecision(entry, git);
+  if (id) return id;
+  if (git.global.some(([o]) => o === '-c' || o === '--config-env')) return ask('git with -c configuration the guard does not approve by itself');
+  if (entry.programDyn) return ask('git run through a computed program name');
+  if (['filter-branch', 'filter-repo', 'replace'].includes(sub) || (sub === 'reflog' && rest[0] === 'expire')) return deny('rewriting history');
+  if (sub === 'credential' || /^credential-/.test(sub)) return deny('reading git credentials (the GitHub token)');
+  if (['commit', 'merge', 'cherry-pick', 'rebase', 'revert', 'am', 'pull'].includes(sub) && rest.some((t) => /^-[a-zA-Z]*n[a-zA-Z]*$/.test(t) && sub === 'commit')) return deny('git commit -n skips hooks');
+  if (sub === 'rebase' && rest.some((t) => /^(-x|--exec)(=|$)/.test(t) || /^-[a-zA-Z]*x/.test(t))) return ask('git rebase --exec runs a shell command for every commit');
+  if (rest.some((t) => /^--upload-pack(=|$)/.test(t) || /^--receive-pack(=|$)/.test(t))) return ask('a git option that runs a program on the remote side');
+  if ((sub === 'bisect' && rest[0] === 'run') || (sub === 'submodule' && rest.includes('foreach')) || (sub === 'difftool' && rest.some((t) => /^(-x|--extcmd)(=|$)/.test(t))) || (sub === 'grep' && rest.some((t) => /^(-O|--open-files-in-pager)/.test(t)))) {
+    return ask('a git command that runs another program');
+  }
+  if (sub === 'remote') {
+    const pos = rest.filter((t) => !t.startsWith('-'));
+    if (['set-url', 'rename', 'remove', 'rm'].includes(pos[0]) && pos[1] === 'origin') return deny('changing the origin remote (pushes would go elsewhere)');
+    if (['set-url', 'rename', 'remove', 'rm', 'add', 'set-head', 'prune'].includes(pos[0])) return ask('changing git remotes');
+  }
+  if (sub === 'config') {
+    if (rest.some((t) => ['--remove-section', '--rename-section', 'remove-section', 'rename-section'].includes(t))) return deny('removing or renaming a git configuration section');
+    const pos = rest.filter((t) => !t.startsWith('-') && !isRedirect(t));
+    const keyAt = ['set', 'unset'].includes(pos[0]) ? 1 : 0;
+    const key = pos[keyAt] ?? '';
+    const writes = pos.length > keyAt + 1 || pos[0] === 'unset' || rest.some((t) => /^--(unset|unset-all|add|replace-all|edit)$/.test(t));
+    if (writes && DANGEROUS_CONFIG.test(key)) return deny(`setting ${key}: it runs a program, moves where git pushes or changes hooks`);
+  }
+  // Commands that rewrite files in the working tree: never onto the guardrails.
+  const dd = rest.indexOf('--');
+  const positional = rest.filter((t, i) => !t.startsWith('-') && (dd < 0 || i !== dd));
+  if (sub === 'checkout' || sub === 'restore') {
+    const paths = dd >= 0 ? rest.slice(dd + 1) : sub === 'restore' ? positional : positional.filter((p) => COVERS_CLAUDE(p));
+    const source = sub === 'restore' ? rest.some((t) => /^(-s|--source)(=|$)/.test(t)) : dd > 0 && rest.slice(0, dd).some((t) => !t.startsWith('-'));
+    if (paths.some((p) => /\.claude/i.test(p))) return deny('checking out or restoring the guardrail files (D-169)');
+    if (paths.some(COVERS_CLAUDE) && (source || ctx.claudeDirty())) return deny('a checkout or restore that would replace the guardrail files (D-169)');
+  }
+  if (sub === 'stash' && (rest.length === 0 || ['push', 'save', '-u', '--include-untracked', '-a', '--all', '-k', '--keep-index'].includes(rest[0])) && ctx.claudeDirty()) {
+    return deny('stashing would undo Gordon’s uncommitted guardrail edits (D-169)');
+  }
+  if (sub === 'reset' && rest.some((t) => ['--hard', '--merge', '--keep'].includes(t))) {
+    if (positional.length > 0) return ask('git reset --hard to another commit (it can bring back older guardrail files)');
+    if (ctx.claudeDirty()) return deny('git reset --hard would undo Gordon’s uncommitted guardrail edits (D-169)');
+  }
+  if ((sub === 'apply' || sub === 'am') && !rest.some((t) => /^--(check|stat|numstat|summary)$/.test(t))) return ask('applying a patch (it can change any file, the guardrails included)');
+  if (computedArg(entry) && sub !== 'push') return ask('a git command with values the shell computes');
+  return null;
+}
+
+// The original whole-line push scan, kept as a backstop: it reads `git … push` anywhere in the line, also inside
+// quoted strings handed to other programs.
+const LEGACY_PUSH = /\bgit['")`]*((?:\s+-[Cc]\s+\S+)*)\s+push\b([^;&|\n]*)/g;
+const clean = (t) => t.replace(/^['"(]+|['")`]+$/g, '');
+function legacyPushDecision(cmd, currentBranch) {
+  const switches = /\bgit\s+(switch|checkout)\b/.test(cmd);
+  let worst = null;
+  for (const m of cmd.matchAll(LEGACY_PUSH)) {
+    const toks = m[2].trim().split(/\s+/).map(clean).filter(Boolean);
+    const d = pushDecision(toks, currentBranch, !switches, false);
+    if (d === FREE) continue;
+    if (d.decision === 'deny') return d;
+    worst = worst ?? d;
+  }
+  return worst;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// gh
+
+const GH_SETTINGS = /(environments|branches\/[^\s/]+\/(protection|rename)|rulesets|actions\/(secrets|permissions|variables|runners)|dependabot\/secrets|codespaces\/secrets|\/hooks\b|collaborators|\/keys\b|\/invitations\b|\/pages\b|\/deployments\b|pending_deployments|tags\/protection|\/transfer\b)/;
+const GH_REPO_ROOT = /^(repos\/[^/]+\/[^/]+|repositories\/\d+)\/?$/;
+const GH_PROTECTED_REF = /git\/refs\/heads\/(main|develop)\b/i;
+const GH_COMMENT = /^repos\/(\{owner\}\/\{repo\}|Gilles00\/veryheard)\/((pulls|issues)\/\d+\/comments|pulls\/\d+\/reviews|pulls\/\d+\/comments\/\d+\/replies|pulls\/comments\/\d+\/replies|(issues|pulls)\/comments\/\d+\/reactions|issues\/\d+\/reactions)$/;
+const GQL_NEVER = /\b(deleteRef|updateRefs?|(create|update|delete)BranchProtectionRule|(create|update|delete)RepositoryRuleset|updateRepository|archiveRepository|unarchiveRepository|deleteRepository|transferRepository|(create|update|delete)Environment|(add|remove|update)(Collaborator|DeployKey)|createDeployment|approveDeployments)\b/;
+const API_VALUE_SHORT = new Set(['X', 'f', 'F', 'H', 'q', 't', 'p']);
+const API_VALUE_LONG = new Set(['--method', '--field', '--raw-field', '--header', '--jq', '--template', '--input', '--hostname', '--cache', '--preview']);
+const API_BOOL_LONG = new Set(['--include', '--paginate', '--silent', '--verbose', '--slurp']);
+
+// Returns a decision, FREE (a read or a reply the guard understands), or null.
+export function ghApiDecision(args, dynamic = false) {
+  let method = null, fields = false, input = false, fileField = false, odd = dynamic, endpoint = null, host = false;
+  const values = [];
+  const take = (name, v) => {
+    if (name === '-X' || name === '--method') method = String(v ?? '').toUpperCase();
+    else if (['-f', '-F', '--field', '--raw-field'].includes(name)) {
+      fields = true;
+      values.push(v ?? '');
+      if ((name === '-F' || name === '--field') && /=@/.test(v ?? '')) fileField = true;
+    } else if (name === '--input') input = true;
+    else if (name === '--hostname') host = true;
+  };
+  for (let i = 0; i < args.length; i++) {
+    const t = args[i];
+    if (isRedirect(t)) { if (/^\d*(>>?|<|&>)$/.test(t)) i++; continue; }
+    if (t.startsWith('--')) {
+      const eq = t.indexOf('=');
+      const name = eq > 0 ? t.slice(0, eq) : t;
+      if (API_VALUE_LONG.has(name)) take(name, eq > 0 ? t.slice(eq + 1) : args[++i]);
+      else if (!API_BOOL_LONG.has(name)) odd = true;
+      continue;
+    }
+    if (t.startsWith('-') && t.length > 1) {
+      // Short flags combine like gh reads them: `-iXDELETE` is -i, then -X DELETE.
+      for (let k = 1; k < t.length; k++) {
+        const ch = t[k];
+        if (ch === 'i') continue;
+        if (API_VALUE_SHORT.has(ch)) { const rest = t.slice(k + 1); take(`-${ch}`, rest !== '' ? rest : args[++i]); break; }
+        odd = true;
+        break;
+      }
+      continue;
+    }
+    if (endpoint === null) endpoint = t; else odd = true;
+  }
+  if (!method) method = fields || input ? 'POST' : 'GET';
+  const rawEp = String(endpoint ?? '');
+  let ep = rawEp.replace(/^https?:\/\/[^/]+\//, '').replace(/^\//, '').split('?')[0];
+  try { ep = decodeURIComponent(ep); } catch { odd = true; }
+  const external = /^https?:\/\//i.test(rawEp) || host;
+
+  if (ep === 'graphql') {
+    const query = values.join(' ');
+    if (GQL_NEVER.test(query)) return deny('changing GitHub settings, refs, deployments or the repository through GraphQL');
+    if (input || fileField || odd || external) return ask('a GraphQL call the guard cannot read');
+    return /\bmutation\b/i.test(query) ? ask('a GraphQL mutation') : FREE;
+  }
+  if (method !== 'GET' && method !== 'HEAD') {
+    if (GH_SETTINGS.test(ep)) return deny('changing GitHub settings, secrets, access or deployments through the API');
+    if (GH_REPO_ROOT.test(ep)) return deny('changing, renaming, archiving, making public or deleting the repository through the API');
+    if (GH_PROTECTED_REF.test(ep)) return deny('moving or deleting main or develop through the API');
+  }
+  if (external) return ask('a gh api call to another host');
+  if (fileField || input) return ask('a gh api call that sends a local file');
+  if (method === 'GET' || method === 'HEAD') return odd ? ask('a gh api call the guard cannot read') : FREE;
+  if (/\/reviews$/.test(ep) && values.some((v) => /^event=(APPROVE|REQUEST_CHANGES)$/i.test(v))) return ask('approving or rejecting a pull request under Gordon’s account');
+  if (method === 'POST' && GH_COMMENT.test(ep) && !odd) return FREE;
+  return ask(`a ${method} through the GitHub API`);
+}
+
+// The original whole-line gh api scan, kept as a backstop.
+const LEGACY_GH_SETTINGS = /(environments|branches\/[^\s/]+\/protection|rulesets|actions\/(secrets|permissions|variables)|dependabot\/secrets|codespaces\/secrets|\/hooks\b|collaborators|\/keys\b|\/invitations\b|\/pages\b)/;
+const LEGACY_GH_COMMENT = /(pulls|issues)\/\d+\/(comments|reviews)\b|pulls\/comments\/\d+\/replies\b|\/reactions\b/;
+function legacyGhApiDecision(cmd) {
+  for (const m of cmd.matchAll(/\bgh\s+api\b([^;&|\n]*)/g)) {
     const args = m[1];
     const explicit = /(?:^|\s)(?:-X|--method)[\s=]*['"]?([A-Za-z]+)/.exec(args);
     let method = explicit ? explicit[1].toUpperCase()
       : /(?:^|\s)(-f|-F|--field|--raw-field|--input)\b/.test(args) ? 'POST' : 'GET';
     if (/(^|\s)['"]?graphql\b/.test(args)) method = /\bmutation\b/i.test(args) ? 'POST' : 'GET';
     if (method === 'GET' || method === 'HEAD') continue;
-    if (GH_SETTINGS.test(args)) return deny('changing GitHub settings, secrets or access through the API');
-    if (method === 'POST' && GH_COMMENT.test(args)) continue;
+    if (LEGACY_GH_SETTINGS.test(args)) return deny('changing GitHub settings, secrets or access through the API');
+    if (method === 'POST' && LEGACY_GH_COMMENT.test(args)) continue;
     return ask(`a ${method} through the GitHub API`);
   }
   return null;
 }
 
+function shortFlags(tokens) {
+  const flags = new Set();
+  for (const t of tokens) {
+    if (t.startsWith('--')) flags.add(t.split('=')[0]);
+    else if (/^-[a-zA-Z]{2,}$/.test(t)) for (const ch of t.slice(1)) flags.add(`-${ch}`);
+    else if (t.startsWith('-')) flags.add(t.split('=')[0]);
+  }
+  return flags;
+}
+
+function ghDecision(entry) {
+  const args = [];
+  for (let i = 0; i < entry.args.length; i++) {
+    const t = entry.args[i];
+    if (t === '-R' || t === '--repo') { i++; continue; }
+    if (/^(-R.|--repo=)/.test(t)) continue;
+    args.push(t);
+  }
+  const group = args[0] ?? '';
+  const rest = args.slice(1);
+  if (entry.programDyn) return ask('gh run through a computed program name');
+  if (group !== 'api' && computedArg(entry)) return ask('a gh command with values the shell computes');
+  const sub = rest.find((t) => !t.startsWith('-')) ?? '';
+  const flags = shortFlags(rest);
+  switch (group) {
+    case 'api': return ghApiDecision(rest, entry.dynamic);
+    case 'secret': return deny('GitHub secrets are set by Gordon (D-055)');
+    case 'auth':
+      if (['token', 'logout', 'refresh', 'login', 'setup-git', 'git-credential', 'switch'].includes(sub)) return deny('GitHub credentials');
+      if (sub === 'status' && (flags.has('-t') || flags.has('--show-token'))) return deny('printing the GitHub token');
+      return null;
+    case 'ruleset': return ['list', 'view', 'check', ''].includes(sub) ? null : deny('changing branch rules');
+    case 'config':
+      if (rest.some((t) => /oauth_token|token/i.test(t))) return deny('reading the GitHub token from gh config');
+      return sub === 'set' ? ask('changing gh configuration') : null;
+    case 'repo':
+      if (['delete', 'rename', 'archive', 'unarchive', 'deploy-key'].includes(sub)) return deny('deleting, renaming or archiving the repository, or changing its deploy keys');
+      if (sub === 'edit' && (flags.has('--visibility') || flags.has('--accept-visibility-change-consequences'))) return deny('changing the repository’s visibility');
+      if (['edit', 'create', 'fork', 'deploy-key', 'sync'].includes(sub)) return ask('changing repository settings or creating a repository');
+      return null;
+    case 'pr':
+      if (sub === 'merge') return ask('merging a pull request (D-051: Gordon approves every merge)');
+      if (sub === 'close' && (flags.has('-d') || flags.has('--delete-branch'))) return ask('closing a pull request and deleting its branch');
+      if (sub === 'review' && (flags.has('-a') || flags.has('--approve') || flags.has('-r') || flags.has('--request-changes'))) return ask('approving or rejecting a pull request under Gordon’s account');
+      if (['delete', 'transfer'].includes(sub)) return ask('deleting or transferring a pull request');
+      return null;
+    case 'issue': return ['delete', 'transfer'].includes(sub) ? ask('deleting or transferring an issue') : null;
+    case 'run':
+      if (sub === 'rerun') return ask('re-running a workflow run (a `ci` run on develop or main includes the deploy jobs, D-055)');
+      if (sub === 'delete') return ask('deleting a workflow run');
+      return null;
+    case 'workflow': return ['run', 'enable', 'disable'].includes(sub) ? ask('running a workflow or switching one on or off (deploys are CI’s, D-055)') : null;
+    case 'release': return ['create', 'edit', 'delete', 'upload', 'delete-asset'].includes(sub) ? ask('changing a release') : null;
+    case 'variable': return ['set', 'delete'].includes(sub) ? ask('changing a GitHub Actions variable') : null;
+    case 'cache': return sub === 'delete' ? ask('deleting Actions caches') : null;
+    case 'gist': return ['create', 'edit', 'delete'].includes(sub) ? ask('changing a gist') : null;
+    case 'extension': return ['install', 'upgrade', 'exec'].includes(sub) ? ask('installing or running a gh extension') : null;
+    default: return null;
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // Vercel CLI: only read-only subcommands. A bare `vercel` deploys a preview; `vercel pull` downloads secrets.
+
 const VERCEL_READ = new Set(['ls', 'list', 'logs', 'inspect', 'whoami', 'help', 'link', '--version', '-v', '--help', '-h']);
+const VERCEL_NAME = /^(vercel|vc)(@[\w.^~<>=-]+)?$/;
+const vercelSub = (args) => {
+  const sub = args.find((a) => !a.startsWith('-') || VERCEL_READ.has(a));
+  return !sub || !VERCEL_READ.has(sub) ? `vercel ${sub ?? '(deploy)'}: Vercel deploys, promotions and env changes happen only in CI (D-055)` : null;
+};
+
+// Backstop on the raw line: the CLI followed by a subcommand that deploys, changes settings or downloads secrets.
+// The tokenised check (vercelEntry) catches every other form, including a bare `vercel` and `vc`.
 export function vercelViolation(cmd) {
-  // Also the CLI called by path: ./node_modules/.bin/vercel, "$PWD/.github/deploy-tools/node_modules/.bin/vercel".
-  const re = /(?:^|[\s;&|(`$'"])(?:npx\s+|pnpm\s+(?:exec\s+|dlx\s+)?)?(?:[\w.~${}\/-]*\/)?vercel(?=\s|$|[;&|)'"])([^;&|\n]*)/g;
-  let m;
-  while ((m = re.exec(cmd)) !== null) {
-    const args = m[1].trim().split(/\s+/).map((a) => a.replace(/^['"]+|['"]+$/g, '')).filter(Boolean);
-    const sub = args.find((a) => !a.startsWith('-') || VERCEL_READ.has(a));
-    if (!sub || !VERCEL_READ.has(sub)) return `vercel ${sub ?? '(deploy)'}: Vercel deploys, promotions and env changes happen only in CI (D-055)`;
+  const m = /(?:^|[\s;&|(`$])(?:[\w.~${}\/-]*\/)?vercel(?:@[\w.^~-]+)?\s+(deploy|redeploy|promote|rollback|pull|env|alias|remove|rm|domains|dns|certs|secrets|projects?|teams|switch|integration|git|build|--prod|--yes)\b/.exec(cmd);
+  return m ? `vercel ${m[1]}: Vercel deploys, promotions and env changes happen only in CI (D-055)` : null;
+}
+
+function vercelEntry(entry) {
+  if (VERCEL_NAME.test(entry.program)) return vercelSub(entry.args);
+  if (entry.program === 'node' && entry.args.some((a) => VERCEL_NAME.test(base(a)) || /(^|\/)vercel\//.test(a))) {
+    return 'running the Vercel CLI through node: deploys happen only in CI (D-055)';
   }
   return null;
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Guardrail files: only reading them through Bash is allowed.
+
+// Any argument naming .claude (any case, any spelling of the path) except the editable agents/ and worktrees/.
+const norm = (p) => String(p).toLowerCase().replace(/\/+/g, '/').replace(/\/(\.\/)+/g, '/').replace(/^(\.\/)+/, '');
+const GUARDRAIL_PATHS = ['.claude', '.claude/settings.json', '.claude/settings.local.json', '.claude/hooks', '.claude/hooks/guard.mjs', '.claude/hooks/guard.test.mjs'];
+const globRe = (g) => new RegExp(`(^|/)${g.replace(/[.+^${}()|\\]/g, '\\$&').replace(/\*/g, '[^/]*').replace(/\?/g, '[^/]').replace(/\\\[/g, '[').replace(/\\\]/g, ']')}(/|$)`);
+const TOUCHES_GUARDRAIL = (a) => {
+  const n = norm(a);
+  if (/\.claude/.test(n) && !/\.claude\/(agents|worktrees)\//.test(n)) return true;
+  if (!/[*?[]/.test(n)) return false;
+  try { const re = globRe(n); return GUARDRAIL_PATHS.some((g) => re.test(g)); } catch { return true; }
+};
+const READERS = new Set(['cat', 'less', 'more', 'head', 'tail', 'grep', 'egrep', 'fgrep', 'rg', 'wc', 'diff', 'cmp', 'file', 'stat', 'ls', 'bat', 'jq', 'sha256sum', 'shasum', 'md5']);
+const GIT_READERS = new Set(['add', 'diff', 'log', 'show', 'status', 'commit', 'blame', 'ls-files', 'check-ignore', 'grep', 'cat-file']);
+const WRITES_TO = /^(--output|--test-reporter-destination|-o)(=|$)/;
+
+function guardrailWrite(entry) {
+  if (![entry.programPath, ...entry.args].some(TOUCHES_GUARDRAIL)) return null;
+  const no = deny('changing agent guardrails (D-169)');
+  for (let i = 0; i < entry.args.length; i++) {
+    const a = entry.args[i];
+    if (/^\d*(>>?|&>)/.test(a) && (TOUCHES_GUARDRAIL(a) || TOUCHES_GUARDRAIL(entry.args[i + 1] ?? ''))) return no;
+    if (WRITES_TO.test(a) && entry.program !== 'grep' && entry.program !== 'rg') return no; // e.g. git log --output=…, node --test --test-reporter-destination=…
+  }
+  const p = entry.program;
+  if (READERS.has(p)) return null;
+  if (entry.wrapped) return no;
+  if (p === 'git' && GIT_READERS.has(parseGit(entry.args).sub) && parseGit(entry.args).global.length === 0) return null;
+  if (p === 'node' && entry.args[0] === '--test') return null;
+  return no;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 
 const WRITE_VERBS = /\b(sed\s+-i|tee|cp|mv|rm|chmod|truncate|cat\s*>|echo[^|]*>|printf[^|]*>)\b|>>?\s*\S*\.claude\//;
 
@@ -201,39 +849,106 @@ function gitCurrentBranch(cwd) {
   };
 }
 
-// Returns { decision: 'deny' | 'ask', reason } or null (no objection).
-export function decide(input, { currentBranch } = {}) {
+// Before approving a push by itself: origin must be this repository on GitHub, with no push rewrites in git config.
+function originSafeAt(cwd) {
+  const url = spawnSync('git', ['config', '--get', 'remote.origin.url'], { cwd, encoding: 'utf8' });
+  if (url.status !== 0 || !/^(https:\/\/github\.com\/|git@github\.com:)Gilles00\/veryheard(\.git)?$/.test(url.stdout.trim())) return false;
+  const risky = spawnSync('git', ['config', '--get-regexp', '^(remote\\.origin\\.(push|pushurl|mirror|receivepack)|url\\..*insteadof|push\\.default|branch\\..*\\.pushremote|remote\\.pushdefault)$'], { cwd, encoding: 'utf8' });
+  return risky.status === 1 && risky.stdout.trim() === ''; // exit 1: no such keys
+}
+
+function bashDecision(cmd, currentBranch, ctx) {
+  for (const line of new Set([cmd, cmd.replace(/\\\n/g, '')])) {
+    const v = vercelViolation(line);
+    if (v) return deny(v);
+    for (const [re, why] of DENY_RULES) {
+      if (why === null) {
+        if (re.test(line) && WRITE_VERBS.test(line)) return deny('changing agent guardrails (D-169)');
+        continue;
+      }
+      if (re.test(line)) return deny(why);
+    }
+  }
+
+  const cmds = simpleCommands(cmd);
+  // The branch a bare push targets is only known when nothing in the line moves to another branch or directory.
+  const moves = cmds.some((c) => ['cd', 'pushd', 'popd'].includes(c.program)
+    || (c.program === 'git' && ['switch', 'checkout', 'worktree'].includes(parseGit(c.args).sub)));
+  const found = [];
+  let free = 0;
+  // The Vercel CLI behind a computed path: `node $(which vercel)`, `sh -c "$(which vercel)"`, `$(which vc) --prod`.
+  const namesVercel = /(^|[^\w.-])(vercel|vc)([^\w.-]|$)/.test(cmd);
+  for (const c of cmds) {
+    const ve = vercelEntry(c);
+    if (ve) return deny(ve);
+    if (namesVercel && (c.programDyn || (['node', 'eval', ...SHELLS].includes(c.program) && c.dynamic))) {
+      return deny('the Vercel CLI behind a computed path: deploys happen only in CI (D-055)');
+    }
+    const gw = guardrailWrite(c);
+    if (gw) return gw;
+    let d = null;
+    if (c.program === 'git') {
+      const git = parseGit(c.args);
+      d = gitDecision(c, git, ctx);
+      if (!d && git.sub === 'push') {
+        const elsewhere = git.global.length > 0 || c.env.length > 0;
+        d = pushDecision(git.rest, currentBranch, !moves && !elsewhere && !c.dynamic);
+        if (d === FREE && (elsewhere || c.programPath !== 'git')) d = ask('a git push with git options, environment or a program path the guard does not approve by itself');
+        if (d === FREE && c.dynamic) d = ask('a git push with values the shell computes ($…, `…`, {a,b})');
+      }
+    } else if (c.program === 'gh') {
+      d = ghDecision(c);
+      if (d === FREE && (c.programPath !== 'gh' || c.env.length > 0)) d = ask('a gh call with environment or a program path the guard does not approve by itself');
+    } else if (SHELLS.has(c.program) && c.stdinScript && c.piped) {
+      d = ask('commands piped into a shell');
+    }
+    if (d === FREE) { free++; continue; }
+    if (d) found.push(d);
+  }
+  // D-187 across the line: a trailer in any heredoc feeding a commit (`cat <<'EOF' | git commit -F -`).
+  const commits = cmds.some((c) => c.program === 'git' && ['commit', 'merge', 'cherry-pick', 'rebase', 'revert', 'am'].includes(parseGit(c.args).sub));
+  if (commits && cmds.some((c) => /^\s*co-authored-by\s*:/im.test(c.heredoc))) return deny('no Co-Authored-By trailer for agents (D-187)');
+  // A computed message (printf, $(…)) on a line that names the trailer: the guard cannot see the result.
+  if (commits && /co-authored-by/i.test(cmd) && cmds.some((c) => c.dynamic)) return deny('no Co-Authored-By trailer for agents (D-187)');
+  // Backstops on the whole line: they can only make the result stricter.
+  for (const line of new Set([cmd, cmd.replace(/\\\n/g, '')])) {
+    const lp = legacyPushDecision(line, currentBranch);
+    if (lp) found.push(lp);
+    const lg = legacyGhApiDecision(line);
+    if (lg) found.push(lg);
+  }
+  found.push(...ASK_RULES.filter(([re]) => re.test(cmd)).map(([, why]) => ask(why)));
+  const worst = found.find((d) => d.decision === 'deny') ?? found[0];
+  if (worst) return worst;
+  // Approve by itself only one routine line written in plain words (ALLOW_LINES); everything else gets the prompt.
+  if (free === 1 && cmds.length === 1 && ALLOW_LINES.some((re) => re.test(cmd)) && (!/^git push /.test(cmd) || ctx.originSafe())) {
+    return allow('a routine push to a feature branch, or a read of or reply on this repository’s pull requests and issues');
+  }
+  return null;
+}
+
+// Returns { decision: 'deny' | 'ask' | 'allow', reason } or null (no objection).
+export function decide(input, { currentBranch, originSafe, claudeDirty } = {}) {
   const tool = input.tool_name ?? '';
   const ti = input.tool_input ?? {};
   const root = process.env.CLAUDE_PROJECT_DIR ?? input.cwd ?? process.cwd();
 
   if (tool === 'Bash') {
-    const cmd = String(ti.command ?? '').replace(/\\\n/g, ' ');
-    const v = vercelViolation(cmd);
-    if (v) return deny(v);
-    for (const [re, why] of DENY_RULES) {
-      if (why === null) {
-        if (re.test(cmd) && WRITE_VERBS.test(cmd)) return deny('changing agent guardrails (D-169)');
-        continue;
-      }
-      if (re.test(cmd)) return deny(why);
-    }
-    const found = [
-      gitPushDecision(cmd, currentBranch ?? gitCurrentBranch(input.cwd ?? root)),
-      ghApiDecision(cmd),
-      ...ASK_RULES.filter(([re]) => re.test(cmd)).map(([, why]) => ask(why)),
-    ].filter(Boolean);
-    return found.find((d) => d.decision === 'deny') ?? found[0] ?? null;
+    const cmd = String(ti.command ?? '');
+    const cwd = input.cwd ?? root;
+    const memo = (f) => { let v; return () => (v === undefined ? (v = f()) : v); };
+    const ctx = { originSafe: originSafe ?? memo(() => originSafeAt(cwd)), claudeDirty: claudeDirty ?? memo(() => claudeDirtyAt(cwd)) };
+    return bashDecision(cmd, currentBranch ?? gitCurrentBranch(cwd), ctx);
   }
 
   const file = ti.file_path ?? ti.notebook_path ?? ti.path;
   if (file && ['Edit', 'Write', 'MultiEdit', 'NotebookEdit'].includes(tool)) {
-    const rel = path.relative(root, path.resolve(root, String(file))).split(path.sep).join('/');
+    const rel = norm(path.relative(root, path.resolve(root, String(file))).split(path.sep).join('/'));
     for (const [re, why] of PATH_RULES) if (re.test(rel)) return deny(why);
     return null;
   }
   if (file && tool === 'Read') {
-    const rel = path.relative(root, path.resolve(root, String(file))).split(path.sep).join('/');
+    const rel = norm(path.relative(root, path.resolve(root, String(file))).split(path.sep).join('/'));
     for (const [re, why] of READ_RULES) if (re.test(rel)) return deny(why);
     return null;
   }
@@ -268,12 +983,14 @@ function main() {
     process.stderr.write(`Blocked by .claude/hooks/guard.mjs${who}: ${d.reason} needs Gordon's approval, and only the main session asks him. Stop and hand this step back to the main session (D-188).\n`);
     process.exit(2);
   }
-  if (d.decision === 'ask') {
+  if (d.decision === 'ask' || d.decision === 'allow') {
     process.stdout.write(JSON.stringify({
       hookSpecificOutput: {
         hookEventName: 'PreToolUse',
-        permissionDecision: 'ask',
-        permissionDecisionReason: `Veryheard guard (D-188): ${d.reason}. Approve only if you expected this step.`,
+        permissionDecision: d.decision,
+        permissionDecisionReason: d.decision === 'ask'
+          ? `Veryheard guard (D-188): ${d.reason}. Approve only if you expected this step.`
+          : `Veryheard guard (D-188): ${d.reason}.`,
       },
     }));
     process.exit(0);

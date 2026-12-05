@@ -21,8 +21,6 @@
       "Bash(git worktree *)",
       "Bash(vercel logs *)",
       "Bash(vercel inspect *)",
-      "Bash(git push)",
-      "Bash(git push *)",
       "Bash(git pull *)",
       "Bash(git rebase *)",
       "Bash(git merge *)",
@@ -46,8 +44,7 @@
       "Bash(gh release view *)",
       "Bash(gh search *)",
       "Bash(gh status *)",
-      "Bash(gh auth status *)",
-      "Bash(gh api *)"
+      "Bash(gh auth status *)"
     ],
     "ask": [
       "Bash(git push origin main *)",
@@ -106,7 +103,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/guard.mjs\""
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/guard.mjs\" || exit 2"
           }
         ]
       }
