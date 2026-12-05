@@ -16,7 +16,7 @@
 | `secrets-and-rotation.md` | Secret inventory, owners, rotation steps |
 | `incident-response.md` | Severity, first steps per alert, personal-data breach |
 | `backups-and-restore.md` | PITR, R2 backups, restore drill |
-| `code-review.md` | The review loop with the `reviewer` subagent, Codex or both (D-168) |
-| `codex-review.md` | Setting up Codex code review (optional, D-168) |
-| `agents.md` | Claude Code subagents, the order they work in, and the enforced guardrails (D-169) |
+| `code-review.md` | The review loop with the `reviewer` and `security-reviewer` subagents (D-168, D-191) |
+| `codex-review.md` | Codex code review: not in use since D-191; kept in case it comes back |
+| `agents.md` | The main session, the two review subagents, model and effort, keeping cost down, and the enforced guardrails (D-169, D-191) |
 | `dependency-updates.md` | Milestone version checks, Dependabot, security exceptions |

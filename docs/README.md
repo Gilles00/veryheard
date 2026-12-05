@@ -1,6 +1,6 @@
 # Veryheard documentation
 
-This documentation is the exact rule set Claude Code (and its subagents) and Codex follow to build Veryheard. Decisions in
+This documentation is the exact rule set Claude Code (and its review subagents) follows to build Veryheard. Decisions in
 `architecture/decisions/` override everything else.
 
 ## I'm working on X → start here
@@ -40,7 +40,7 @@ This documentation is the exact rule set Claude Code (and its subagents) and Cod
 | Secrets, environments, domains | `architecture/environments-and-config.md` | `delivery/runbooks/secrets-and-rotation.md`, `delivery/runbooks/cloudflare.md` |
 | Something broke in production | `delivery/runbooks/incident-response.md` | `architecture/observability.md`, `delivery/runbooks/rollback.md` |
 | Security overview (testing, governance, observability, rollback, guardrails) | `architecture/security-architecture.md` §9 | The documents it lists |
-| Claude Code subagents, review with or without Codex | `delivery/runbooks/agents.md` | `delivery/runbooks/code-review.md`, `../CLAUDE.md` |
+| Claude Code agents and code review (D-191) | `delivery/runbooks/agents.md` | `delivery/runbooks/code-review.md`, `../CLAUDE.md` |
 
 ## The folders
 

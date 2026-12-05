@@ -26,7 +26,7 @@ Launch: global markets first (D-117). Security and privacy are the first require
 | Payments | Stripe Billing, Checkout, Customer Portal, Tax, Meters |
 | Maps | Google Maps Platform (Places API (New), Geocoding, Maps SDKs) |
 | Edge security | Cloudflare (DNS, DNSSEC, Turnstile, Access, R2 backups) + Vercel Firewall |
-| Delivery | GitHub Actions, Vercel, Supabase CLI; Claude Code builds, Codex reviews |
+| Delivery | GitHub Actions, Vercel, Supabase CLI; Claude Code builds, its `reviewer` subagents review, Gordon merges (D-191) |
 
 ## Start here
 

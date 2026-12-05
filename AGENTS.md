@@ -5,10 +5,10 @@ Veryheard (`veryheard.com`) is a customer resolution network: a free customer ap
 paid workspace where companies turn conversations into owned, measured cases. It launches in global
 markets first (D-117). **Security and privacy come before features.**
 
-These instructions bind every agent working here: **Claude Code builds and debugs; a reviewer that did not
-write the change reviews every pull request (the Claude Code `reviewer` subagent, Codex, or both); a human
-merges** (D-123, D-168). Claude Code's subagents in `.claude/agents/` follow this file too (D-169). `CLAUDE.md`
-imports this file.
+These instructions bind every agent working here: **Claude Code builds and debugs in its main session; a
+reviewer that did not write the change reviews every code pull request (the Claude Code `reviewer` subagent, plus
+`security-reviewer` for high-risk changes); a human merges** (D-168, D-191). Claude Code's subagents in
+`.claude/agents/` follow this file too (D-169). `CLAUDE.md` imports this file.
 
 ## 1. Where the truth lives (in this order)
 
@@ -22,7 +22,9 @@ imports this file.
 6. `docs/delivery/` — roadmap (`m0.md` … `m24.md`), work items, testing, runbooks.
 
 Start every task at `docs/README.md` (task index) and the work item you were given. Read the documents it
-links, not the whole tree.
+links, not the whole tree. Find a decision by ID (`grep -n "D-161" docs/architecture/decisions/*.md`) and read only
+that row and the rows it names (extends / amended by / superseded by); never read a decisions file whole unless the
+work item says so.
 
 ## 2. Rules that are never broken
 
@@ -72,7 +74,8 @@ links, not the whole tree.
 ## 3. How work flows
 
 - One work item per session (`docs/delivery/work-items/`). Before coding, list the steps, the documents
-  you read and your questions; then build.
+  you read and your questions; then build in order contract → security tests from the contract (committed before the
+  implementation) → migration → API → UI (D-191).
 - Branch from `develop`: `<type>/m<N>-<short-name>`. Conventional Commits with `Refs: M<N>.<n>`.
 - **Every commit's author and committer is `Gordon <gmatsiko@byanyuma.com>`** (D-186), for Claude Code, its subagents,
   Codex and every other agent. Check `git config user.name` and `git config user.email` before the first commit of a
@@ -80,10 +83,11 @@ links, not the whole tree.
   `GIT_AUTHOR_*` or `GIT_COMMITTER_*`. Never add a `Co-Authored-By:` line for Claude, Codex or any agent (D-187).
   **Every migration, RLS change and command function is its own PR** (D-052). Keep PRs under ~400 changed
   lines where possible.
-- Review before opening: run the `reviewer` subagent (and `security-reviewer` for auth, RLS, billing, AI safety,
-  webhooks, uploads or CI) and fix every P0 and P1. Open the PR with `gh pr create` using
-  `.github/pull_request_template.md`, post the review report as a comment, then stop. If Codex is connected it
-  also reviews; fix every P0 and P1 finding (or explain in a reply why it is wrong), push, and stop again
+- Review before opening (D-191): run the `reviewer` subagent on every code PR (and `security-reviewer` too for
+  auth, two-step sign-in, RLS, command functions, billing, AI safety, webhooks, uploads, secrets or CI; no review
+  agent for docs-only PRs) and fix every P0 and P1. Open the PR with `gh pr create` using
+  `.github/pull_request_template.md`, post the review report as a comment, then stop. After Gordon's review, fix every
+  P0 and P1 finding (or explain in a reply why it is wrong), push, re-check the fix commits, and stop again
   (`docs/delivery/runbooks/code-review.md`). Never merge without Gordon's approval; on a branch under review add
   commits rather than rewriting them (`--force-with-lease` on your own branch is allowed, D-188); never deploy staging
   or production yourself (deploys start only from a merge; dispatching the deploy workflow is blocked, and re-running
@@ -128,8 +132,8 @@ Filled in by M0 with the real script names: `pnpm install`, `pnpm dev`, `pnpm li
 
 ## Code Review Rules
 
-These rules are for every reviewer: Codex, and the Claude Code `reviewer` and `security-reviewer` subagents
-(D-168). Reviewers report P0 and P1 only; the lines below say what counts as P1 here. Cite the rule (for example "AGENTS.md › Tenant isolation") in each
+These rules are for every reviewer, the Claude Code `reviewer` and `security-reviewer` subagents (D-168, D-191),
+and for the main session, which builds to them. Reviewers report P0 and P1 only; the lines below say what counts as P1 here. Cite the rule (for example "AGENTS.md › Tenant isolation") in each
 finding. Docs: `docs/delivery/testing/README.md` lists the tests each kind of change needs.
 
 ### Severity

@@ -45,7 +45,7 @@ One or two sentences: what this delivers and for whom.
 ## Done when
 
 - [ ] …
-- [ ] `ci-ok` green; review report (reviewer subagent and/or Codex, D-168) has no open P0/P1
+- [ ] `ci-ok` green; review report (reviewer subagent, D-191) has no open P0/P1
 - [ ] Docs and decisions updated if behaviour changed
 
 ## Open questions
