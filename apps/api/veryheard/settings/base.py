@@ -22,7 +22,7 @@ MIDDLEWARE = [
     "veryheard.core.headers.RequestContextMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "veryheard.core.headers.ApiHeadersMiddleware",
-    "veryheard.core.headers.BodyLimitMiddleware",
+    "veryheard.core.headers.RequestGuardMiddleware",
 ]
 
 ROOT_URLCONF = "veryheard.urls"
@@ -52,6 +52,12 @@ SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin"
 
+# `manage.py check --deploy` warnings that do not apply to this API:
+# - security.W002: X-Frame-Options is set by ApiHeadersMiddleware (DENY), with frame-ancestors 'none' in the CSP.
+# - security.W003: no CSRF middleware because the API takes bearer tokens only, never cookies (security-architecture §3).
+# - security.W008: Vercel redirects HTTP to HTTPS at the edge and HSTS is sent; the API never sees plain HTTP.
+SILENCED_SYSTEM_CHECKS = ["security.W002", "security.W003", "security.W008"]
+
 # The request's own address; prod.py replaces it with the header Vercel overwrites on every request.
 CLIENT_IP_META_KEY = "REMOTE_ADDR"
 
@@ -60,11 +66,12 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
-    "DEFAULT_CONTENT_NEGOTIATION_CLASS": "veryheard.core.views.JSONOnlyNegotiation",
+    "DEFAULT_CONTENT_NEGOTIATION_CLASS": "veryheard.core.negotiation.JSONOnlyNegotiation",
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "EXCEPTION_HANDLER": "veryheard.core.errors.exception_handler",
     "UNAUTHENTICATED_USER": None,
-    "UNAUTHENTICATED_TOKEN": None,
+    # A DRF setting, not a password.
+    "UNAUTHENTICATED_TOKEN": None,  # nosec B105
     "TEST_REQUEST_DEFAULT_FORMAT": "json",
 }
 

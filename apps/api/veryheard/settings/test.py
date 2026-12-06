@@ -9,14 +9,15 @@ from veryheard.settings.base import *  # noqa: F403
 
 DEBUG = False
 ALLOWED_HOSTS = ["testserver", "api.veryheard.test"]
-SECRET_KEY = "test-only-key-not-used-anywhere-else-0123456789-abcdefghijklmnop"  # noqa: S105
+SECRET_KEY = "test-only-key-not-used-anywhere-else-0123456789-abcdefghijklmnop"  # noqa: S105  # nosec B105
 
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",
         "NAME": "postgres",
         "USER": "veryheard_api",
-        "PASSWORD": "",  # set by tests/conftest.py for the run
+        # Set by tests/conftest.py for the run.
+        "PASSWORD": "",  # nosec B105
         "HOST": "127.0.0.1",
         "PORT": "54322",
         "CONN_MAX_AGE": 0,
