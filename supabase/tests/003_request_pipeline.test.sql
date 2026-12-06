@@ -154,19 +154,19 @@ select throws_ok(
 );
 
 -- Limiter: an exact rolling window (D-199) ------------------------------------------------------------------------
--- Each result reads allowed/retry_after_seconds.
+-- Each result reads allowed/retry_after_seconds (format prints booleans as t and f).
 
 select tests.as_user('11111111-1111-4111-8111-111111111111');
-select is(pg_catalog.format('%s/%s', allowed, retry_after_seconds), 'true/0', 'hit 1 of 3 is allowed')
+select is(pg_catalog.format('%s/%s', allowed, retry_after_seconds), 't/0', 'hit 1 of 3 is allowed')
 from private.rate_limit_hit('test_scope:a', 3, 60);
-select is(pg_catalog.format('%s/%s', allowed, retry_after_seconds), 'true/0', 'hit 2 of 3 is allowed')
+select is(pg_catalog.format('%s/%s', allowed, retry_after_seconds), 't/0', 'hit 2 of 3 is allowed')
 from private.rate_limit_hit('test_scope:a', 3, 60);
-select is(pg_catalog.format('%s/%s', allowed, retry_after_seconds), 'true/0', 'hit 3 of 3 is allowed')
+select is(pg_catalog.format('%s/%s', allowed, retry_after_seconds), 't/0', 'hit 3 of 3 is allowed')
 from private.rate_limit_hit('test_scope:a', 3, 60);
-select is(pg_catalog.format('%s/%s', allowed, retry_after_seconds), 'false/60',
+select is(pg_catalog.format('%s/%s', allowed, retry_after_seconds), 'f/60',
   'hit 4 within the window is refused; retry when the oldest leaves the window')
 from private.rate_limit_hit('test_scope:a', 3, 60);
-select is(pg_catalog.format('%s/%s', allowed, retry_after_seconds), 'true/0', 'another key is counted on its own')
+select is(pg_catalog.format('%s/%s', allowed, retry_after_seconds), 't/0', 'another key is counted on its own')
 from private.rate_limit_hit('test_scope:b', 3, 60);
 
 select tests.clear_auth();
@@ -180,7 +180,7 @@ update private.rate_limit_buckets
 set hits = array[now() - interval '20 seconds', now() - interval '20 seconds', now() - interval '20 seconds']
 where key = 'test_scope:a';
 select tests.as_user('11111111-1111-4111-8111-111111111111');
-select is(pg_catalog.format('%s/%s', allowed, retry_after_seconds), 'false/40',
+select is(pg_catalog.format('%s/%s', allowed, retry_after_seconds), 'f/40',
   'after a burst, nothing more is allowed until the burst leaves the window')
 from private.rate_limit_hit('test_scope:a', 3, 60);
 
@@ -190,7 +190,7 @@ update private.rate_limit_buckets
 set hits = array[now() - interval '50 seconds', now() - interval '30 seconds', now() - interval '10 seconds']
 where key = 'test_scope:a';
 select tests.as_user('11111111-1111-4111-8111-111111111111');
-select is(pg_catalog.format('%s/%s', allowed, retry_after_seconds), 'false/10',
+select is(pg_catalog.format('%s/%s', allowed, retry_after_seconds), 'f/10',
   'three requests in the last 60 seconds: refused until the oldest is 60 seconds old')
 from private.rate_limit_hit('test_scope:a', 3, 60);
 select tests.clear_auth();
@@ -198,10 +198,10 @@ update private.rate_limit_buckets
 set hits = array[now() - interval '60 seconds', now() - interval '30 seconds', now() - interval '10 seconds']
 where key = 'test_scope:a';
 select tests.as_user('11111111-1111-4111-8111-111111111111');
-select is(pg_catalog.format('%s/%s', allowed, retry_after_seconds), 'true/0',
+select is(pg_catalog.format('%s/%s', allowed, retry_after_seconds), 't/0',
   'a request exactly one window old no longer counts')
 from private.rate_limit_hit('test_scope:a', 3, 60);
-select is(pg_catalog.format('%s/%s', allowed, retry_after_seconds), 'false/30',
+select is(pg_catalog.format('%s/%s', allowed, retry_after_seconds), 'f/30',
   'and the next is refused until the request of 30 seconds ago leaves')
 from private.rate_limit_hit('test_scope:a', 3, 60);
 
@@ -211,13 +211,13 @@ update private.rate_limit_buckets
 set hits = array[now() - interval '1 hour', now() - interval '1 hour', now() - interval '1 hour']
 where key = 'test_scope:a';
 select tests.as_user('11111111-1111-4111-8111-111111111111');
-select is(pg_catalog.format('%s/%s', allowed, retry_after_seconds), 'true/0', 'after a long pause hit 1 is allowed')
+select is(pg_catalog.format('%s/%s', allowed, retry_after_seconds), 't/0', 'after a long pause hit 1 is allowed')
 from private.rate_limit_hit('test_scope:a', 3, 60);
-select is(pg_catalog.format('%s/%s', allowed, retry_after_seconds), 'true/0', 'after a long pause hit 2 is allowed')
+select is(pg_catalog.format('%s/%s', allowed, retry_after_seconds), 't/0', 'after a long pause hit 2 is allowed')
 from private.rate_limit_hit('test_scope:a', 3, 60);
-select is(pg_catalog.format('%s/%s', allowed, retry_after_seconds), 'true/0', 'after a long pause hit 3 is allowed')
+select is(pg_catalog.format('%s/%s', allowed, retry_after_seconds), 't/0', 'after a long pause hit 3 is allowed')
 from private.rate_limit_hit('test_scope:a', 3, 60);
-select is(pg_catalog.format('%s/%s', allowed, retry_after_seconds), 'false/60',
+select is(pg_catalog.format('%s/%s', allowed, retry_after_seconds), 'f/60',
   'after a long pause hit 4 is refused: never more than p_limit in a window')
 from private.rate_limit_hit('test_scope:a', 3, 60);
 
