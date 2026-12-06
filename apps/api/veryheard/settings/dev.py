@@ -17,6 +17,12 @@ ALLOWED_HOSTS = ["127.0.0.1", "localhost"]
 SECRET_KEY = env.text("DJANGO_SECRET_KEY", secrets.token_urlsafe(50))
 DATABASES = {"default": database_from_url(env, "DATABASE_URL", pool_max_size=2)}
 
+# Fresh per run unless set: nothing outside this machine uses them.
+RATE_LIMIT_SUBJECT_PEPPER = env.text("RATE_LIMIT_SUBJECT_PEPPER", secrets.token_hex(32))
+INTERNAL_JOBS_HMAC_SECRET = env.text("INTERNAL_JOBS_HMAC_SECRET", secrets.token_hex(32))
+TURNSTILE_SECRET_KEY = env.text("TURNSTILE_SECRET_KEY", "")
+CORS_ALLOWED_ORIGINS = env.items("CORS_ALLOWED_ORIGINS", [])
+
 SUPABASE_URL = env.url("SUPABASE_URL")
 SUPABASE_JWKS_URL = env.url("SUPABASE_JWKS_URL")
 SUPABASE_JWT_ISSUER = env.url("SUPABASE_JWT_ISSUER")

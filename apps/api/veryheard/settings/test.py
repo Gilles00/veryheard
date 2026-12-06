@@ -5,6 +5,8 @@ veryheard_api like production; tests/conftest.py gives that role a fresh passwor
 keys the tests make, served from an in-memory key set, never Supabase's.
 """
 
+import secrets
+
 from veryheard.settings.base import *  # noqa: F403
 
 DEBUG = False
@@ -40,3 +42,9 @@ SUPABASE_JWKS_URL = "https://auth.veryheard.test/auth/v1/.well-known/jwks.json"
 SUPABASE_JWT_ISSUER = "https://auth.veryheard.test/auth/v1"
 
 APP_VERSION = "test"
+
+# Off in tests; tests/test_throttles.py and the throttle cases elsewhere switch them on.
+THROTTLES_ENABLED = False
+# Made at start-up, so no value in the repository looks like a secret.
+RATE_LIMIT_SUBJECT_PEPPER = secrets.token_hex(32)
+INTERNAL_JOBS_HMAC_SECRET = secrets.token_hex(32)

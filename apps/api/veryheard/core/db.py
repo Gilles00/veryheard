@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import functools
 import json
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any
@@ -40,18 +40,26 @@ _SET_TRANSACTION_CONTEXT = (
 _in_system_task: ContextVar[bool] = ContextVar("veryheard_in_system_task", default=False)
 
 
-def _begin(role: str, claims: Mapping[str, Any], statement_timeout: str) -> None:
-    # psycopg's own cursor binds on the server, so the claims (email, phone, names) travel as a bind parameter and never
-    # appear in the statement text that pg_stat_activity and the server's error log show. Django's cursors bind on the
-    # client. No statement is prepared (prepare_threshold is None), which transaction pooling needs.
+def execute_bound(sql: str, params: Sequence[Any]) -> list[tuple[Any, ...]]:
+    """Run one statement with its parameters bound on the server and return its rows.
+
+    psycopg's own cursor binds on the server, so values that can be personal data (the claims, a stored response)
+    travel as bind parameters and never appear in the statement text that pg_stat_activity and the server's error log
+    show; Django's cursors bind on the client. No statement is prepared (prepare_threshold is None), which transaction
+    pooling needs. wrap_database_errors turns psycopg's errors into Django's, as Django's own cursors do, so a dropped
+    or stale connection is a 503 UPSTREAM_UNAVAILABLE like any other database failure, not a 500.
+    """
     connection.ensure_connection()
-    # wrap_database_errors turns psycopg's errors into Django's, as Django's own cursors do, so a dropped or stale
-    # connection is a 503 UPSTREAM_UNAVAILABLE like any other database failure, not a 500.
     with connection.wrap_database_errors, psycopg.Cursor(connection.connection) as cursor:
-        cursor.execute(
-            _SET_TRANSACTION_CONTEXT,
-            (role, json.dumps(dict(claims), separators=(",", ":"), default=str), statement_timeout),
-        )
+        cursor.execute(sql, params)
+        return cursor.fetchall() if cursor.description else []
+
+
+def _begin(role: str, claims: Mapping[str, Any], statement_timeout: str) -> None:
+    execute_bound(
+        _SET_TRANSACTION_CONTEXT,
+        (role, json.dumps(dict(claims), separators=(",", ":"), default=str), statement_timeout),
+    )
 
 
 @contextmanager

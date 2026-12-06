@@ -13,6 +13,7 @@ DEBUG = False
 ALLOWED_HOSTS: list[str] = []
 
 INSTALLED_APPS = [
+    "corsheaders",
     "rest_framework",
     "drf_spectacular",
     "veryheard.core",
@@ -20,6 +21,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "veryheard.core.headers.RequestContextMiddleware",
+    "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "veryheard.core.headers.ApiHeadersMiddleware",
     "veryheard.core.headers.RequestGuardMiddleware",
@@ -81,6 +83,39 @@ SPECTACULAR_SETTINGS = {
     "TITLE": "Veryheard API",
     "VERSION": "1.0.0-draft",
     "SERVE_INCLUDE_SCHEMA": False,
+}
+
+# CORS (D-129): our own origins only, on /v1 only, never with credentials (bearer tokens, no cookies). Each environment
+# lists its web apps' origins in CORS_ALLOWED_ORIGINS; the widget's registered domains join for /v1/widget/* in M11.
+CORS_ALLOWED_ORIGINS: list[str] = []
+CORS_URLS_REGEX = r"^/v1/"
+CORS_ALLOW_CREDENTIALS = False
+CORS_ALLOW_HEADERS = ["authorization", "content-type", "idempotency-key", "cf-turnstile-token", "x-request-id"]
+CORS_EXPOSE_HEADERS = ["retry-after", "x-request-id", "etag"]
+CORS_PREFLIGHT_MAX_AGE = 600
+
+# Throttles (D-131, D-199): scope -> [(subject, count, window_seconds)]. DEFAULT values from
+# docs/features/trust-and-safety/README.md › Rate limits; each work item adds the scopes its endpoints use.
+THROTTLES_ENABLED = True
+THROTTLE_SCOPES: dict[str, list[tuple[str, int, int]]] = {
+    "public_ip": [("ip", 60, 60)],
+}
+# HMAC key for personal-data throttle subjects (D-199 point 3, D-202 point 5); set by each environment module.
+RATE_LIMIT_SUBJECT_PEPPER = ""
+
+# /internal/* signature (internal.md, D-199 point 4); the previous secret is accepted during a rotation only.
+INTERNAL_JOBS_HMAC_SECRET = ""  # nosec B105
+INTERNAL_JOBS_HMAC_SECRET_PREVIOUS = ""  # nosec B105
+
+# Cloudflare Turnstile (D-120); endpoints marked for it fail closed without the secret.
+TURNSTILE_SECRET_KEY = ""  # nosec B105
+
+# GET /v1/public/app-config in M0 (stub values); from M1 the console edits them in app.app_config.
+APP_CONFIG: dict[str, object] = {
+    "min_app_version_android": "0.0.0",
+    "min_app_version_ios": "0.0.0",
+    "maintenance_message": None,
+    "flags": {},
 }
 
 # The Supabase project this API trusts (D-128); set by each environment module.
