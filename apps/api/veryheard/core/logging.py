@@ -14,6 +14,7 @@ import traceback
 from collections.abc import Callable, MutableMapping
 from typing import Any, cast
 
+import sentry_sdk
 import structlog
 from structlog.contextvars import get_contextvars
 
@@ -146,10 +147,37 @@ _SHARED: list[Callable[..., Any]] = [
 ]
 
 
+_SENTRY_LEVELS = frozenset({"error", "critical", "exception", "fatal"})
+# django.request repeats, as a status line, a crash that is already an event of its own.
+_NOT_SENT = ("django.request",)
+
+
+def send_errors_to_sentry(_logger: Any, method: str, event_dict: MutableMapping[str, Any]) -> MutableMapping[str, Any]:
+    """structlog processor: every error-level line becomes one Sentry event (D-207). With an exception, the event
+    carries its type, message and stack; without one, the line's event name is the message, so repeats group into one
+    issue. The line's other fields ride along as context, scrubbed. Runs while the exception is still an object, before
+    format_exception turns it into text, and before the log record exists."""
+    if method not in _SENTRY_LEVELS or str(event_dict.get("logger", "")).startswith(_NOT_SENT):
+        return event_dict
+    if not sentry_sdk.get_client().is_active():
+        return event_dict
+    exc = _exception(event_dict.get("exc_info"))
+    fields = {key: value for key, value in event_dict.items() if not key.startswith("_") and key not in {"exc_info"}}
+    context = scrub(None, method, fields)
+    with sentry_sdk.new_scope() as scope:
+        scope.set_tag("log_event", redact(str(event_dict.get("event", ""))))
+        scope.set_context("log", dict(context))
+        if exc is not None:
+            sentry_sdk.capture_exception(exc)
+        else:
+            sentry_sdk.capture_message(redact(str(event_dict.get("event", ""))), level="error")
+    return event_dict
+
+
 def json_formatter() -> logging.Formatter:
     """One JSON object per line, for structlog and standard-library records alike, scrubbed last."""
     return structlog.stdlib.ProcessorFormatter(
-        foreign_pre_chain=_SHARED,
+        foreign_pre_chain=[*_SHARED, send_errors_to_sentry],
         processors=[
             structlog.stdlib.ProcessorFormatter.remove_processors_meta,
             format_exception,
@@ -161,8 +189,16 @@ def json_formatter() -> logging.Formatter:
 
 def configure_logging(level: int = logging.INFO) -> None:
     structlog.configure(
-        # Scrubbed before the record exists, so Sentry's breadcrumbs, which read records, see clean events too.
-        processors=[*_SHARED, scrub, structlog.stdlib.ProcessorFormatter.wrap_for_formatter],
+        # Errors go to Sentry first, while the exception is still an object; then it becomes text (database errors
+        # cut to their first line) and everything is scrubbed, all before the log record exists, so the breadcrumbs
+        # Sentry builds from records see only clean text (D-207).
+        processors=[
+            *_SHARED,
+            send_errors_to_sentry,
+            format_exception,
+            scrub,
+            structlog.stdlib.ProcessorFormatter.wrap_for_formatter,
+        ],
         logger_factory=structlog.stdlib.LoggerFactory(),
         wrapper_class=structlog.stdlib.BoundLogger,
         cache_logger_on_first_use=True,
@@ -238,9 +274,9 @@ def init_sentry(dsn: str, *, environment: str, release: str) -> None:
 
     sentry_sdk.init(
         dsn=dsn,
-        # Crashes reach Sentry through capture_exception, with their message and stack (D-207). Log lines from INFO up
-        # ride along as breadcrumbs (scrubbed before the record exists); they create no events of their own, so a
-        # crash is reported once, and Sentry's separate Logs product stays off.
+        # Error-level lines become events through send_errors_to_sentry (one per line, crashes with their stack).
+        # Sentry's own integration adds the INFO-and-up lines before them as breadcrumbs only: its events would carry
+        # the whole structlog dict as their title, so nothing would group. Sentry's separate Logs product stays off.
         integrations=[LoggingIntegration(level=None, breadcrumb_level=logging.INFO, event_level=None)],
         environment=environment,
         release=release,

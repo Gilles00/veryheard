@@ -12,10 +12,12 @@ from typing import Any
 import psycopg
 import pytest
 import sentry_sdk
+import structlog
 from django.test import Client
 from sentry_sdk.transport import Transport
 
 from tests.conftest import TokenFactory, bearer
+from veryheard.core.errors import to_api_error
 from veryheard.core.logging import exception_message, init_sentry, json_formatter, scrub, scrub_sentry_event
 
 pytestmark = pytest.mark.urls("tests.probe_urls")
@@ -214,3 +216,70 @@ def test_database_errors_keep_their_first_line_only() -> None:
     assert cleaned is not None
     assert "maya-chen" not in json.dumps(cleaned)
     assert "profiles_handle_key" in json.dumps(cleaned)
+
+
+def sentry_events(transport: CapturingTransport) -> list[dict[str, Any]]:
+    return [payload for payload in transport.payloads if isinstance(payload, dict) and "event_id" in payload]
+
+
+def test_a_crash_is_exactly_one_sentry_event_with_its_stack(
+    client: Client, make_token: TokenFactory, sentry: CapturingTransport
+) -> None:
+    client.post(
+        "/probe/crash", data={"email": EMAIL}, content_type="application/json", secure=True, **bearer(make_token())
+    )
+    sentry_sdk.flush()
+    events = sentry_events(sentry)
+    assert len(events) == 1
+    exception = events[0]["exception"]["values"][-1]
+    assert exception["type"] == "RuntimeError"
+    assert exception["value"] == "failed for [email] at step 3"
+    assert exception["stacktrace"]["frames"]
+
+
+def test_an_error_line_without_an_exception_is_a_message_event(sentry: CapturingTransport) -> None:
+    structlog.get_logger("veryheard.test").error(
+        "database_unavailable", error="OperationalError", email=EMAIL, note=f"while serving {EMAIL}"
+    )
+    sentry_sdk.flush()
+    events = sentry_events(sentry)
+    assert len(events) == 1
+    event = events[0]
+    assert event["level"] == "error"
+    assert event["message"] == "database_unavailable" or event["logentry"]["message"] == "database_unavailable"
+    assert event["contexts"]["log"]["error"] == "OperationalError"
+    assert EMAIL not in json.dumps(event, default=str)
+
+
+def test_warnings_and_info_lines_send_no_event(sentry: CapturingTransport) -> None:
+    log = structlog.get_logger("veryheard.test")
+    log.warning("sql_statement_timeout")
+    log.info("request", status=200)
+    sentry_sdk.flush()
+    assert sentry_events(sentry) == []
+
+
+def test_another_librarys_error_log_is_an_event_too_redacted(sentry: CapturingTransport) -> None:
+    logging.getLogger("psycopg.pool").error("connection failed for %s", EMAIL)
+    sentry_sdk.flush()
+    events = sentry_events(sentry)
+    assert len(events) == 1
+    assert EMAIL not in json.dumps(events[0], default=str)
+    assert "connection failed for [email]" in json.dumps(events[0], default=str)
+
+
+def test_database_detail_lines_reach_sentry_nowhere(sentry: CapturingTransport) -> None:
+    """Postgres DETAIL lines quote row values: not in the event, not in the breadcrumbs before it (D-207)."""
+    detail_error = psycopg.errors.UniqueViolation(
+        'duplicate key value violates unique constraint "orgs_name_key"'
+        "\nDETAIL:  Key (name)=(Maya Chen) already exists."
+    )
+    structlog.get_logger("veryheard.test").info("retrying", exc_info=detail_error)  # becomes a breadcrumb
+    to_api_error(detail_error)  # unwrapped: the unhandled-exception branch logs it at error level
+    sentry_sdk.flush()
+    events = sentry_events(sentry)
+    assert len(events) == 1
+    sent = json.dumps(sentry.payloads, default=str)
+    assert "Maya Chen" not in sent
+    assert "orgs_name_key" in sent
+    assert events[0].get("breadcrumbs"), "the earlier line must ride along as a breadcrumb"

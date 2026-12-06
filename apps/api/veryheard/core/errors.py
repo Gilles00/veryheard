@@ -12,7 +12,6 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
-import sentry_sdk
 import structlog
 from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
 from django.core.exceptions import RequestDataTooBig, SuspiciousOperation
@@ -222,8 +221,8 @@ def _from_database(exc: DatabaseError) -> ApiError:
     if sqlstate is None or str(sqlstate).startswith("08"):  # no server answer, or a connection failure
         log.error("database_unavailable", error=type(cause or exc).__name__)
         return ApiError("UPSTREAM_UNAVAILABLE")
-    # Postgres messages can quote the values of a row, so only the state and the object names are logged; Sentry
-    # receives the stack with the message blanked (veryheard.core.logging.scrub_sentry_event).
+    # Logged with the exception, which is also the Sentry event (veryheard.core.logging.send_errors_to_sentry). Postgres
+    # DETAIL lines quote a row's values, so the message keeps its first line only, in logs and Sentry (D-207).
     diag = getattr(cause, "diag", None)
     log.error(
         "sql_error",
@@ -231,8 +230,8 @@ def _from_database(exc: DatabaseError) -> ApiError:
         error=type(cause).__name__,
         table=getattr(diag, "table_name", None),
         constraint=getattr(diag, "constraint_name", None),
+        exc_info=exc,
     )
-    sentry_sdk.capture_exception(exc)
     return ApiError("INTERNAL")
 
 
@@ -269,8 +268,7 @@ def to_api_error(exc: BaseException, view: Any = None) -> ApiError:  # noqa: PLR
         case DatabaseError():
             return _from_database(exc)
         case _:
-            log.error("unhandled_exception", error=type(exc).__name__, exc_info=exc)
-            sentry_sdk.capture_exception(exc)
+            log.error("unhandled_exception", error=type(exc).__name__, exc_info=exc)  # also the Sentry event
             return ApiError("INTERNAL")
 
 
