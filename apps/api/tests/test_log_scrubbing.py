@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import sysconfig
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -392,6 +393,13 @@ def _library_raiser() -> Callable[[], None]:
     return namespace["run"]  # type: ignore[no-any-return]
 
 
+@pytest.fixture
+def tests_count_as_our_code(monkeypatch: pytest.MonkeyPatch) -> None:
+    """In production our code is the veryheard package; these tests stand in for it from tests/."""
+    monkeypatch.setattr(veryheard_logging, "OUR_CODE_ROOTS", (*veryheard_logging.OUR_CODE_ROOTS, Path(__file__).parent))
+
+
+@pytest.mark.usefixtures("tests_count_as_our_code")
 def test_errors_raised_inside_a_library_are_told_apart_by_our_call_site(sentry: CapturingTransport) -> None:
     run = _library_raiser()
 
@@ -422,3 +430,34 @@ def test_sql_errors_are_told_apart_by_state_and_constraint() -> None:
     assert veryheard_logging._sentry_key({**base, "sqlstate": "23503"}, None) != veryheard_logging._sentry_key(
         base, None
     )
+
+
+@pytest.mark.usefixtures("tests_count_as_our_code")
+def test_errors_from_frozen_standard_library_modules_are_told_apart(sentry: CapturingTransport) -> None:
+    """os.environ raises from "<frozen os>", a pseudo-file: never taken for our code."""
+
+    def setting_a() -> None:
+        try:
+            os.environ["VERYHEARD_TEST_UNSET_A"]
+        except KeyError as exc:
+            to_api_error(exc)
+
+    def setting_b() -> None:
+        try:
+            os.environ["VERYHEARD_TEST_UNSET_B"]
+        except KeyError as exc:
+            to_api_error(exc)
+
+    setting_a()
+    setting_b()
+    sentry_sdk.flush()
+    assert len(sentry_events(sentry)) == 2
+
+
+def test_our_code_is_the_veryheard_package_only() -> None:
+    package = veryheard_logging.OUR_CODE_ROOTS[0]
+    assert package.name == "veryheard"
+    assert veryheard_logging._is_ours(str(package / "core" / "errors.py"))
+    assert not veryheard_logging._is_ours("<frozen os>")
+    assert not veryheard_logging._is_ours(psycopg.__file__)
+    assert not veryheard_logging._is_ours(__file__)

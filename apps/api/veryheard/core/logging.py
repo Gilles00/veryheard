@@ -10,7 +10,6 @@ from __future__ import annotations
 import logging
 import re
 import sys
-import sysconfig
 import threading
 import time
 import traceback
@@ -187,22 +186,27 @@ class RepeatLimiter:
 sentry_repeats = RepeatLimiter()
 
 
-# Library and standard-library code: a crash's place is the innermost frame outside these.
-_LIBRARY_PATHS = tuple(
-    str(Path(path).resolve())
-    for key, path in sysconfig.get_paths().items()
-    if key in {"stdlib", "platstdlib", "purelib", "platlib"}
-)
+# Our code: the API's own package. Tested positively, so the answer does not depend on where the deployment keeps its
+# libraries; pseudo-files such as "<frozen os>" are never ours.
+OUR_CODE_ROOTS: tuple[Path, ...] = (Path(__file__).resolve().parents[1],)
 # Fields of an error line that name objects (never data) and tell one database error from another.
 _KEY_FIELDS = ("sqlstate", "constraint", "table")
 
 
+def _is_ours(filename: str) -> bool:
+    if filename.startswith("<"):
+        return False
+    path = Path(filename).resolve()
+    return any(path.is_relative_to(root) for root in OUR_CODE_ROOTS)
+
+
 def _our_frame(exc: BaseException) -> str:
-    """Where in our code the exception passed last: a library raises from the same line for every caller (psycopg
-    re-raises every SQL error from one line), so its frames cannot tell two crashes apart."""
+    """The innermost place in our code the exception passed: a library raises from the same line for every caller
+    (psycopg re-raises every SQL error from one line), so its frames cannot tell two crashes apart. Falls back to the
+    innermost frame when the exception never passed through our code."""
     frames = traceback.extract_tb(exc.__traceback__)
     for frame in reversed(frames):
-        if not str(Path(frame.filename).resolve()).startswith(_LIBRARY_PATHS):
+        if _is_ours(frame.filename):
             return f"{frame.filename}:{frame.lineno}"
     return f"{frames[-1].filename}:{frames[-1].lineno}" if frames else ""
 
