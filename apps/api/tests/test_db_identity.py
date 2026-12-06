@@ -141,6 +141,7 @@ def test_a_session_level_claim_left_on_a_connection_cannot_change_the_caller(
     try:
         for raw in poisoned:
             raw.execute("select set_config('request.jwt.claim.sub', %s, false)", (str(database.a),))
+            raw.execute("select set_config('request.jwt.claim', %s, false)", (json.dumps({"sub": str(database.a)}),))
     finally:
         for raw in poisoned:
             pool.putconn(raw)
@@ -148,11 +149,30 @@ def test_a_session_level_claim_left_on_a_connection_cannot_change_the_caller(
         user_id = uuid.uuid4()
         body = get(client, "/probe/whoami", **bearer(make_token(sub=str(user_id)))).json()
         assert body["uid"] == str(user_id)
+        assert body["jwt_sub"] == str(user_id), "auth.jwt() must read this request's claims"
         assert get(client, "/probe/rows", **bearer(make_token(sub=str(user_id)))).json() == {"labels": []}
     finally:
         # Throw the poisoned connections away so no later test inherits them.
         connections["default"].close()
         connections["default"].close_pool()
+
+
+def test_a_broken_connection_at_the_first_statement_is_503_not_500(
+    client: Client, make_token: TokenFactory, database: ProbeUsers, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A stale or dropped pooled connection fails on the request's first statement: 503, like any database outage."""
+
+    class Broken(psycopg.Cursor):  # type: ignore[type-arg]
+        def execute(self, *args: Any, **kwargs: Any) -> Any:
+            raise psycopg.OperationalError("server closed the connection unexpectedly")
+
+    monkeypatch.setattr(db.psycopg, "Cursor", Broken)
+    response = get(client, "/probe/whoami", **bearer(make_token()))
+    assert response.status_code == 503
+    assert response.json()["code"] == "UPSTREAM_UNAVAILABLE"
+    health = client.get("/v1/health", secure=True)
+    assert health.status_code == 503
+    assert health.json()["detail"] == "Unavailable: db, queues"
 
 
 def test_nothing_is_left_on_the_pooled_connection(

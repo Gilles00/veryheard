@@ -108,6 +108,23 @@ def test_malformed_json_is_bad_request(client: Client, make_token: TokenFactory)
     assert_problem(response, 400, "BAD_REQUEST")
 
 
+@pytest.mark.parametrize("depth", [65, 1_000, 100_000])
+def test_json_nested_beyond_the_limit_is_bad_request(client: Client, make_token: TokenFactory, depth: int) -> None:
+    body = "[" * depth + "]" * depth
+    response = client.post(
+        "/probe/body", data=body, content_type="application/json", secure=True, **bearer(make_token())
+    )
+    assert_problem(response, 400, "BAD_REQUEST")
+
+
+def test_json_within_the_limit_and_brackets_inside_strings_are_fine(client: Client, make_token: TokenFactory) -> None:
+    body = "[" * 64 + '"[[[[{{{{ \\\\ ]]"' + "]" * 64  # brackets and an escaped backslash inside a string
+    response = client.post(
+        "/probe/body", data=body, content_type="application/json", secure=True, **bearer(make_token())
+    )
+    assert response.status_code == 200, response.content
+
+
 def test_deeply_nested_json_is_bad_request_not_an_error(
     client: Client, make_token: TokenFactory, caplog: pytest.LogCaptureFixture
 ) -> None:

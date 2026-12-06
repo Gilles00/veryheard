@@ -27,12 +27,12 @@ def _identity() -> dict[str, Any]:
     with connection.cursor() as cursor:
         cursor.execute(
             "select current_user, auth.uid()::text, nullif(current_setting('request.jwt.claims', true), '')::jsonb,"
-            " current_setting('statement_timeout')"
+            " current_setting('statement_timeout'), auth.jwt() ->> 'sub'"
         )
-        user, uid, claims, timeout = cursor.fetchone()
+        user, uid, claims, timeout, jwt_sub = cursor.fetchone()
     # Django loads jsonb as text (its JSONField decodes it), so decode here.
     claims = json.loads(claims) if isinstance(claims, str) else claims
-    return {"current_user": user, "uid": uid, "claims": claims, "statement_timeout": timeout}
+    return {"current_user": user, "uid": uid, "claims": claims, "statement_timeout": timeout, "jwt_sub": jwt_sub}
 
 
 def _rows() -> list[str]:
