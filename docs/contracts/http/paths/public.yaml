@@ -5,6 +5,7 @@ health:
     summary: Liveness and dependency check for uptime monitors.
     security: []
     x-milestone: M0
+    x-throttle: public_ip
     responses:
       '200':
         description: Healthy.
@@ -23,6 +24,8 @@ health:
                   type: string
                 version:
                   type: string
+      '429':
+        $ref: ../components/errors.yaml#/TooManyRequests
       '503':
         $ref: ../components/errors.yaml#/ServiceUnavailable
 app_config:
