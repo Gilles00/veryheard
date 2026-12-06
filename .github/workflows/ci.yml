@@ -127,9 +127,10 @@ jobs:
             [ -f apps/api/pyproject.toml ] && echo "has_api=true" || echo "has_api=false"
             [ -f apps/mobile/pubspec.yaml ] && echo "has_mobile=true" || echo "has_mobile=false"
             # `pnpm contracts:check` is a placeholder that exits 1 until M0.5 brings the real check; the job turns on
-            # by itself once the script no longer calls scripts/not-yet.mjs.
-            grep -q '"contracts:check": "node scripts/not-yet.mjs' package.json \
-              && echo "has_contracts_check=false" || echo "has_contracts_check=true"
+            # by itself once scripts["contracts:check"] no longer calls scripts/not-yet.mjs (D-196). Only that value
+            # counts, and anything unreadable turns the job on.
+            placeholder=$(node -p "String(require('./package.json').scripts?.['contracts:check'] ?? '').startsWith('node scripts/not-yet.mjs ')" 2>/dev/null || echo false)
+            [ "$placeholder" = true ] && echo "has_contracts_check=false" || echo "has_contracts_check=true"
           } >> "$GITHUB_OUTPUT"
 
   docs:

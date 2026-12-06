@@ -5,7 +5,7 @@
 begin;
 \ir _helpers.psql
 
-select plan(35);
+select plan(40);
 
 -- Spike (a) test 4: the server and the three grants as this database records them (printed for the PR).
 select diag('server: ' || pg_catalog.version());
@@ -63,6 +63,25 @@ select ok(not pg_catalog.pg_has_role('veryheard_api', 'service_role', 'SET'), 'v
 select ok(not pg_catalog.pg_has_role('veryheard_api', 'postgres', 'SET'), 'veryheard_api may not set role postgres');
 select ok(not pg_catalog.pg_has_role('veryheard_api', 'authenticator', 'SET'), 'veryheard_api may not set role authenticator');
 
+-- The full lists, so a chain of grants to any other role (SET follows chains) is caught too.
+select is(
+  (select pg_catalog.array_agg(rolname::text collate "default" order by rolname::text collate "default")
+   from pg_catalog.pg_roles where pg_catalog.pg_has_role('veryheard_api', oid, 'SET')),
+  array['anon', 'authenticated', 'service_worker', 'veryheard_api'],
+  'veryheard_api can set role to anon, authenticated and service_worker only'
+);
+select is(
+  (select pg_catalog.array_agg(rolname::text collate "default" order by rolname::text collate "default")
+   from pg_catalog.pg_roles where pg_catalog.pg_has_role('veryheard_api', oid, 'USAGE')),
+  array['veryheard_api'],
+  'veryheard_api uses no privileges but its own'
+);
+select is(
+  (select count(*) from pg_catalog.pg_auth_members where member = 'service_worker'::regrole),
+  0::bigint,
+  'service_worker is a member of no role'
+);
+
 select is(
   (select count(*) from pg_catalog.pg_class where relowner = 'veryheard_api'::regrole)
   + (select count(*) from pg_catalog.pg_namespace where nspowner = 'veryheard_api'::regrole)
@@ -84,7 +103,29 @@ select is(
   'no request or API role has usage or create on app, private or audit yet'
 );
 
+-- Schema public stays empty (database-ownership §2): nothing of ours in it (extension members aside).
+select is(
+  (select count(*) from pg_catalog.pg_class c
+   where c.relnamespace = 'public'::regnamespace
+     and not exists (select 1 from pg_catalog.pg_depend d
+                     where d.classid = 'pg_catalog.pg_class'::regclass and d.objid = c.oid and d.deptype = 'e'))
+  + (select count(*) from pg_catalog.pg_proc p
+     where p.pronamespace = 'public'::regnamespace
+       and not exists (select 1 from pg_catalog.pg_depend d
+                       where d.classid = 'pg_catalog.pg_proc'::regclass and d.objid = p.oid and d.deptype = 'e')),
+  0::bigint,
+  'schema public holds no table, view, sequence or function'
+);
+
 -- A new table or function in these schemas reaches nobody (probes live only in this transaction).
+create table public.m0_probe (id int);
+select is(
+  (select count(*)
+   from unnest(array['anon', 'authenticated', 'service_role']) as r(role)
+   where pg_catalog.has_table_privilege(r.role, 'public.m0_probe', 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER')),
+  0::bigint,
+  'a table that lands in public by mistake grants nothing to anon, authenticated or service_role'
+);
 create table app.m0_probe (id int);
 create table private.m0_probe (id int);
 create table audit.m0_probe (id int);

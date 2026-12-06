@@ -59,6 +59,9 @@ finds the failure and approved by Gordon when he merges it).
   `revoke execute … from public, anon`, explicit grants; errors raised as `P0001` with the code as message.
   Since M0.2, `alter default privileges for role postgres revoke execute on functions from public` means a new
   function is executable by nobody until its migration grants it; the per-function revoke stays as a second lock.
+  In schema `public`, the M0.2 migration also removes Supabase's defaults for `anon`, `authenticated` and
+  `service_role` (tables, sequences, functions), and pgTAP checks that `public` holds nothing, so a name written
+  without its schema fails a test instead of reaching request roles.
 - Schemas `app`, `private` and `audit` grant nothing to `public`, `anon` or `authenticated` by default; each
   migration grants `usage` with the first object that needs it.
 - Append-only tables (`case_events`, audit tables, `domain_events`): no update/delete grants plus a
