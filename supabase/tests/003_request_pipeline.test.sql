@@ -222,7 +222,8 @@ select is(pg_catalog.format('%s/%s', allowed, retry_after_seconds), 'f/60',
 from private.rate_limit_hit('test_scope:a', 3, 60);
 
 select tests.as_anon();
-select ok(private.rate_limit_hit('public_ip:9f86d081884c7d659a2feaa0c55ad015', 60, 60), 'anon may use the limiter (D-199)');
+select is(pg_catalog.format('%s/%s', allowed, retry_after_seconds), 't/0', 'anon may use the limiter (D-199)')
+from private.rate_limit_hit('public_ip:9f86d081884c7d659a2feaa0c55ad015', 60, 60);
 
 select tests.as_user('11111111-1111-4111-8111-111111111111');
 select throws_ok($$select private.rate_limit_hit('sign_in:someone@example.com', 5, 3600)$$, 'P0001', 'VALIDATION_FAILED',

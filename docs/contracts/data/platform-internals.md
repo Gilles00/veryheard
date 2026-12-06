@@ -4,7 +4,7 @@ System tables no client and no customer-facing code ever reads. Created in M0–
 
 | Table | Columns | Used by | Retention |
 |---|---|---|---|
-| `private.idempotency_keys` | `actor_id uuid` (from `auth.uid()`), `route text` (method and the path as requested, path parameters included, 1–200 characters), `key uuid`, `request_hash text` (SHA-256 hex of the request), `status_code smallint` (2xx only), `response jsonb`, `created_at`; PK `(actor_id, route, key)`; index `created_at` | API idempotency (D-115, D-199) | 24 hours |
+| `private.idempotency_keys` | `actor_id uuid` (from `private.uid()`), `route text` (method and the path as requested, path parameters included, 1–200 characters), `key uuid`, `request_hash text` (SHA-256 hex of the request), `status_code smallint` (2xx only), `response jsonb`, `created_at`; PK `(actor_id, route, key)`; index `created_at` | API idempotency (D-115, D-199) | 24 hours |
 | `private.rate_limit_buckets` | `key text` PK (`<scope>:<subject>`, below), `hits timestamptz[]` (times of the allowed requests still inside the window, oldest first; at most the limit, never over 1000), `expires_at` (when the newest counted request leaves the window); index `expires_at` | `private.rate_limit_hit` (D-131, D-199) | Swept hourly once expired |
 | `private.request_nonces` | `nonce text` PK (16–256 characters), `seen_at`; index `seen_at` | `/internal/*` replay check (`private.nonce_seen`, D-199) | 15 minutes |
 | `private.provider_inbox` | `provider`, `provider_event_id`, `org_id?`, `payload jsonb`, `received_at`, `processed_at?`, `attempts`, `error?`; unique `(provider, provider_event_id)` | `webhook-ingest`, `jobs.inbox` | 30 days after processing (payload nulled after 7 days) |

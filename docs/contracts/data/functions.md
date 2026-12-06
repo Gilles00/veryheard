@@ -21,7 +21,7 @@ builds each one.
   `(has_perm and in_scope) or grant_allows`.
 - `can_see_conversation(p_id)`, `can_see_case(p_id)`: staff visibility (can_act view + collaborator task rule +
   support access).
-- `is_my_conversation(p_id)`, `is_my_case(p_id)`: customer visibility via `contacts.user_id = auth.uid()`.
+- `is_my_conversation(p_id)`, `is_my_case(p_id)`: customer visibility via `contacts.user_id = private.uid()`.
 - `is_platform(p_role) → bool`, `has_support_access(p_org_id, p_kind, p_id) → bool` (logs the read).
 - `aal2() → bool`: `(auth.jwt() ->> 'aal') = 'aal2'` (M1.1); from M1.4 also true when `private.session_step_ups` has an
   unexpired `step_up` row for the JWT's `session_id` and `sub` (D-164). Never true for a `recovery_setup` row.
@@ -126,7 +126,7 @@ intent of the same kind for the same person raises `CONFLICT` (a sign-out reuses
 | `verify_email_step_up(p_challenge_id, p_code_hmac) → jsonb` (`StepUpResult`) | `authenticated`, same user and session | `NOT_FOUND`, `LINK_EXPIRED`, `CODE_INVALID` (attempts + 1), `RATE_LIMITED` (5 attempts) | `consumed_at`; `session_step_ups` (`email_code`, `step_up`); `security_events` `sign_in` step |
 | `remove_my_two_step_method(p_factor_id) → void` | `authenticated`, `aal2` | `MFA_REQUIRED`, `NOT_FOUND`, `LAST_REQUIRED_METHOD` | `security_events` `method_removed`; audit (staff); event `security.notice`; then admin call: delete the factor |
 | `change_my_password() → void` | `authenticated` with a membership or platform role | `FORBIDDEN` (customer, or no fresh password sign-in), `MFA_REQUIRED` (rules in `PUT /v1/me/password`) | `security_events` `password_changed`; audit per organisation; event `security.notice`; then admin calls: set the password, sign out other sessions |
-| `my_auth_sessions() → jsonb` (`AuthSessionList`), `revoke_my_session(p_session_id)`, `revoke_my_other_sessions()` | `authenticated` | `NOT_FOUND`, `INVALID_STATE` (current session) | Read `auth.sessions` for `auth.uid()`; revoke by deleting the `auth.sessions` row (or the admin call, per M1.4's check); `security_events` `sessions_revoked` |
+| `my_auth_sessions() → jsonb` (`AuthSessionList`), `revoke_my_session(p_session_id)`, `revoke_my_other_sessions()` | `authenticated` | `NOT_FOUND`, `INVALID_STATE` (current session) | Read `auth.sessions` for `private.uid()`; revoke by deleting the `auth.sessions` row (or the admin call, per M1.4's check); `security_events` `sessions_revoked` |
 | `org_update_security_policy(p_org_id, p_two_step_required_for, p_role_keys, p_allowed_methods, p_passkeys_required_for_admins, p_session_idle_hours) → jsonb` | `settings.manage` and `aal2` | `NOT_FOUND`, `MFA_REQUIRED`, `VALIDATION_FAILED` (`METHOD_REQUIRED`, `UNKNOWN_ROLE`) | `org_security_policies`; audit with before and after |
 | `org_preview_security_policy(…same…) → jsonb` | `settings.manage` | as above | Read only |
 | `org_reset_member_two_step(p_membership_id, p_reason) → void` | `team.manage` and `aal2` on the row's org | `NOT_FOUND`, `FORBIDDEN` (yourself; an owner by a non-owner), `MFA_REQUIRED` | Deletes the member's backup codes and step-ups; `security_events` `two_step_reset`; audit with reason; event `security.notice`; then admin calls: delete each of the member's factors |
@@ -154,7 +154,7 @@ intent of the same kind for the same person raises `CONFLICT` (a sign-out reuses
 
 `private.audit_org(p_org_id, p_action, p_entity, p_entity_id, p_before jsonb, p_after jsonb, p_reason)` and
 `private.audit_platform(p_action, p_entity, p_entity_id, p_before, p_after, p_reason)` take the actor from
-`auth.uid()` (or `system` under `service_worker`), keep `ip` as the IP prefix Django sets for the transaction
+`private.uid()` (or `system` under `service_worker`), keep `ip` as the IP prefix Django sets for the transaction
 (`set_config('request.vh.ip_prefix', …, true)`), never store bodies,
 emails or tokens in `before`/`after`, and for the platform log compute `hash = sha256(prev_hash || canonical row)`
 under `pg_advisory_xact_lock` so the chain has one order. `private.verify_platform_audit_chain()` returns the first
