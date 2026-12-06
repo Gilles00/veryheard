@@ -19,9 +19,19 @@ organisations: D-145.
    signing keys** (ES256) migrated and the legacy secret revoked (D-128); access-token expiry 900 s; refresh-token
    rotation on; Send Email Hook → `auth-send-email`; Site URL and redirect URLs per app and environment; custom SMTP
    only if the email hook is not used.
-3. **Database roles**: after the M0.2 migration, set a strong password for `veryheard_api` in the SQL editor
-   (`alter role veryheard_api with password '…'`) and store it only in Vercel (sensitive) for that environment.
-   Use the **Supavisor transaction pooler** URL with user `veryheard_api.<ref>`.
+3. **Database roles**: after the M0.2 migration, set the `veryheard_api` password without the password ever
+   reaching Supabase (D-198). In your own terminal, run `pnpm db:role-password veryheard_api`. It prints a new
+   random password once, plus an `alter role veryheard_api with password 'SCRAM-SHA-256$…'` statement holding only
+   the SCRAM verifier. Then:
+   - Save the password in your password manager and in Vercel (sensitive) for that environment. For dev only, it
+     also goes into the git-ignored `apps/api/.env.local` as part of `DATABASE_URL` (local-setup §4). It goes nowhere
+     else.
+   - Paste the statement into that project's SQL editor and run it.
+   - Clear the terminal (Cmd+K; in tmux also `tmux clear-history`) before quitting it, so no saved scrollback keeps
+     the password.
+
+   Never type a plain password into an `alter role` statement: logs and the editor's history would keep it. Use the
+   **Supavisor transaction pooler** URL with user `veryheard_api.<ref>`.
 4. **Storage**: buckets come from migrations; check that no bucket is public except `public-assets`.
 5. **Network**: SSL enforcement on; consider network restrictions when static egress exists.
 6. **Backups**: PITR on production; nightly R2 backups via `backup.yml`.

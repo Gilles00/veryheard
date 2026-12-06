@@ -136,6 +136,8 @@ Root scripts (`package.json`; Node 26 from `.nvmrc`, pnpm from `packageManager`)
 - Supabase (M0.2), through `scripts/supabase-dev.sh`, which reaches only `veryheard-dev` (D-053): `pnpm db:link`,
   `pnpm db:push`, `pnpm db:query` (always read-only), `pnpm db:types`; `pnpm db:reset-dev` is for Gordon at a
   terminal only. pgTAP runs in CI's `db` job, not on this machine: `pnpm db:test` says so unless Docker runs (D-195).
+  `pnpm db:role-password veryheard_api` is also Gordon's alone: it prints a new password and its SCRAM statement
+  (D-198); agents never run it.
 - Placeholders that fail with the work item that brings them: `pnpm api:dev`, `pnpm api:test` (M0.4); `pnpm contracts:check`, `pnpm codegen` (M0.5);
   `pnpm e2e` (M0.6); `pnpm mobile:test` (M0.7); `pnpm fn:test` (M0.8).
 

@@ -4,7 +4,7 @@
 
 | Secret | Lives in | Owner | Rotate | How |
 |---|---|---|---|---|
-| `veryheard_api` DB password | Vercel (sensitive) per env | Gordon | 6 months, on staff change | `alter role … password` → update Vercel → redeploy API → verify health |
+| `veryheard_api` DB password | Vercel (sensitive) per env; dev also `apps/api/.env.local` | Gordon | 6 months, on staff change | `pnpm db:role-password veryheard_api` → run the printed SCRAM statement (D-198) → update Vercel (and `apps/api/.env.local` on dev) → redeploy API → verify health |
 | Supabase secret key | Vercel (API), Supabase function secrets | Gordon | 12 months, on suspicion | Create a new secret key in Supabase → update both → revoke old |
 | JWT signing key (Supabase Auth) | Supabase | Gordon | 12 months | Add standby key → rotate to active → old stays in JWKS until tokens expire → revoke |
 | `DJANGO_SECRET_KEY` | Vercel | Gordon | 12 months | Set `SECRET_KEY_FALLBACKS` with the old key for one deploy cycle |
