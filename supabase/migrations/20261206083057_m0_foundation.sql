@@ -80,6 +80,12 @@ begin
     raise exception 'veryheard_api uses the privileges of %, expected none but its own', v_usage;
   end if;
 
+  -- Re-running the grant does not clear an admin option an older grant left behind; with it, the API login could
+  -- change who belongs to anon, authenticated or service_worker.
+  if exists (select 1 from pg_catalog.pg_auth_members where member = 'veryheard_api'::regrole and admin_option) then
+    raise exception 'veryheard_api holds the admin option on one of its memberships';
+  end if;
+
   if exists (select 1 from pg_catalog.pg_auth_members where member = 'service_worker'::regrole) then
     raise exception 'service_worker is a member of another role';
   end if;
