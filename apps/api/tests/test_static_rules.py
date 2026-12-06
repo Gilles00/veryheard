@@ -9,13 +9,13 @@
 
 from __future__ import annotations
 
-import io
+import ast
 import re
-import tokenize
 from pathlib import Path
 
 from django.conf import settings
 from django.urls import URLPattern, URLResolver, get_resolver
+
 from veryheard.core.views import ApiView, AuthMode
 
 PACKAGE = Path(__file__).resolve().parents[1] / "veryheard"
@@ -23,15 +23,28 @@ DB_MODULE = PACKAGE / "core" / "db.py"
 
 
 def string_literals(path: Path) -> list[str]:
-    tokens = tokenize.generate_tokens(io.StringIO(path.read_text()).readline)
-    return [token.string for token in tokens if token.type in {tokenize.STRING, tokenize.FSTRING_MIDDLE}]
+    """Every string constant in the module except docstrings (prose, not SQL)."""
+    tree = ast.parse(path.read_text())
+    docstrings = {
+        id(node.body[0].value)
+        for node in ast.walk(tree)
+        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))
+        and node.body
+        and isinstance(node.body[0], ast.Expr)
+        and isinstance(node.body[0].value, ast.Constant)
+    }
+    return [
+        node.value
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in docstrings
+    ]
 
 
 def python_files() -> list[Path]:
     return sorted(PACKAGE.rglob("*.py"))
 
 
-SESSION_SET = re.compile(r"(^|;)\s*set\s+(?!local\b)(session\s+)?[a-z_.\"]+\s*(=|to\b)", re.IGNORECASE | re.MULTILINE)
+SESSION_SET = re.compile(r"(^|;)\s*set\s+(?!local\b)[a-z_\"]", re.IGNORECASE | re.MULTILINE)
 SESSION_SET_CONFIG = re.compile(r"set_config\s*\([^)]*,\s*false\s*\)", re.IGNORECASE)
 ROLE_SWITCH = re.compile(r"\bset\s+(local\s+)?role\b|set_config\s*\(\s*'role'", re.IGNORECASE)
 
@@ -41,7 +54,7 @@ def test_no_session_level_set_in_the_api() -> None:
         f"{path.relative_to(PACKAGE)}: {literal.strip()[:80]}"
         for path in python_files()
         for literal in string_literals(path)
-        if SESSION_SET.search(literal.strip("'\"")) or SESSION_SET_CONFIG.search(literal)
+        if SESSION_SET.search(literal) or SESSION_SET_CONFIG.search(literal)
     ]
     assert offenders == []
 

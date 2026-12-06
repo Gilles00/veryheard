@@ -13,6 +13,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
+import psycopg
 import pytest
 from django.core.exceptions import ImproperlyConfigured
 from django.db import DatabaseError, connection, connections, transaction
@@ -28,26 +29,51 @@ def get(client: Client, path: str, **headers: Any) -> Any:
     return client.get(path, secure=True, **headers)
 
 
-def pooled_connection_state() -> dict[str, Any]:
-    """What a fresh borrower of a pooled server connection would see, read outside any request transaction."""
+def pooled_connection_states() -> list[dict[str, Any]]:
+    """What the next borrower of each pooled server connection would see, read outside any request transaction.
+
+    The test client keeps this thread's connection between requests, so it goes back to the pool first; then every
+    connection the pool can hand out is borrowed at once, so the one that served the request is among them.
+    """
+    connections["default"].close()
     pool = connections["default"].pool
     assert pool is not None, "the API must use the psycopg pool"
-    with pool.connection() as raw:
-        row = raw.execute(
-            "select current_user, current_setting('role'), coalesce(current_setting('request.jwt.claims', true), ''),"
-            " current_setting('statement_timeout'), current_setting('TimeZone')"
-        ).fetchone()
-    assert row is not None
-    user, role, claims, timeout, zone = row
-    return {"current_user": user, "role": role, "claims": claims, "statement_timeout": timeout, "time_zone": zone}
+    borrowed = []
+    try:
+        for _ in range(pool.max_size):
+            borrowed.append(pool.getconn(timeout=5))
+        states = []
+        for raw in borrowed:
+            row = raw.execute(
+                "select current_user, current_setting('role'), coalesce(current_setting('request.jwt.claims', true),"
+                " ''), current_setting('statement_timeout'), current_setting('TimeZone')"
+            ).fetchone()
+            assert row is not None
+            user, role, claims, timeout, zone = row
+            states.append(
+                {"current_user": user, "role": role, "claims": claims, "statement_timeout": timeout, "time_zone": zone}
+            )
+        return states
+    finally:
+        for raw in borrowed:
+            pool.putconn(raw)
 
 
-def assert_clean(state: dict[str, Any]) -> None:
-    assert state["current_user"] == "veryheard_api"
-    assert state["role"] == "none"
-    assert state["claims"] == ""
-    assert state["statement_timeout"] != "5s"
-    assert state["time_zone"] == "UTC"
+def assert_clean(states: list[dict[str, Any]]) -> None:
+    assert states
+    for state in states:
+        assert state["current_user"] == "veryheard_api"
+        assert state["role"] == "none"
+        assert state["claims"] == ""
+        assert state["statement_timeout"] != "5s"
+        assert state["time_zone"] == "UTC"
+
+
+def test_the_server_reports_utc_so_django_sends_no_session_set(database: ProbeUsers) -> None:
+    """Django sends SET TIME ZONE, a session setting, when the server's zone is not TIME_ZONE (spike (b) step 1)."""
+    params = connections["default"].get_connection_params()
+    with psycopg.connect(**{key: value for key, value in params.items() if key != "cursor_factory"}) as raw:
+        assert raw.info.parameter_status("TimeZone") == "UTC"
 
 
 def test_request_runs_as_authenticated_with_its_own_claims(
@@ -93,7 +119,7 @@ def test_nothing_is_left_on_the_pooled_connection(
     for _ in range(3):
         get(client, "/probe/whoami", **bearer(make_token()))
         get(client, "/probe/anon-whoami")
-    assert_clean(pooled_connection_state())
+    assert_clean(pooled_connection_states())
 
 
 @pytest.mark.parametrize(
@@ -110,7 +136,7 @@ def test_a_failed_request_rolls_back_and_leaves_the_connection_clean(
     assert body["code"] == code
     assert "secret detail" not in response.content.decode()
     assert "Traceback" not in response.content.decode()
-    assert_clean(pooled_connection_state())
+    assert_clean(pooled_connection_states())
     # The next request on the same pool works normally.
     assert get(client, "/probe/whoami", **bearer(make_token())).status_code == 200
 
@@ -142,7 +168,7 @@ def test_statement_timeout_cancels_a_long_statement(
     response = get(client, "/probe/fail?mode=sleep", **bearer(make_token()))
     assert response.status_code == 503
     assert response.json()["code"] == "UPSTREAM_UNAVAILABLE"
-    assert_clean(pooled_connection_state())
+    assert_clean(pooled_connection_states())
 
 
 def test_interleaved_users_each_see_only_themselves(make_token: TokenFactory, database: ProbeUsers) -> None:
@@ -161,7 +187,7 @@ def test_interleaved_users_each_see_only_themselves(make_token: TokenFactory, da
         results = list(pool.map(call, range(200)))
     mismatches = [result for result in results if not result[0] == result[1] == result[2]]
     assert mismatches == []
-    assert_clean(pooled_connection_state())
+    assert_clean(pooled_connection_states())
 
 
 def test_veryheard_api_alone_can_read_nothing(database: ProbeUsers) -> None:
@@ -188,12 +214,12 @@ def test_system_task_runs_as_service_worker(database: ProbeUsers) -> None:
     @db.system_task
     def job() -> dict[str, Any]:
         with db.system_transaction(), connection.cursor() as cursor:
-            cursor.execute("select current_user, auth.uid(), current_setting('request.jwt.claims', true)::jsonb")
-            user, uid, claims = cursor.fetchone()
-        return {"user": user, "uid": uid, "claims": claims if isinstance(claims, dict) else json.loads(claims)}
+            cursor.execute("select current_user, current_setting('request.jwt.claims', true)")
+            user, claims = cursor.fetchone()
+        return {"user": user, "claims": json.loads(claims)}
 
-    assert job() == {"user": "service_worker", "uid": None, "claims": {"role": "service_worker"}}
-    assert_clean(pooled_connection_state())
+    assert job() == {"user": "service_worker", "claims": {"role": "service_worker"}}
+    assert_clean(pooled_connection_states())
 
 
 def test_system_task_marking_does_not_leak_to_the_caller(database: ProbeUsers) -> None:

@@ -6,6 +6,7 @@ switch and the error mapping exactly as production requests do.
 
 from __future__ import annotations
 
+import json
 import time
 from typing import Any, ClassVar
 
@@ -14,7 +15,9 @@ from django.urls import path
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
+
 from veryheard.core.views import ApiView, AuthMode
+from veryheard.urls import handler400, handler403, handler404, handler500  # noqa: F401  (Django reads them here)
 from veryheard.urls import urlpatterns as api_urlpatterns
 
 
@@ -25,6 +28,8 @@ def _identity() -> dict[str, Any]:
             " current_setting('statement_timeout')"
         )
         user, uid, claims, timeout = cursor.fetchone()
+    # Django loads jsonb as text (its JSONField decodes it), so decode here.
+    claims = json.loads(claims) if isinstance(claims, str) else claims
     return {"current_user": user, "uid": uid, "claims": claims, "statement_timeout": timeout}
 
 
