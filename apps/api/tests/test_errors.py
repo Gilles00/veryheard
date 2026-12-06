@@ -1,0 +1,147 @@
+"""Errors as application/problem+json (docs/contracts/http/README.md › Errors; D-205).
+
+Written from the contract before the implementation: every error has `type`, `title`, `status`, `code` and
+`request_id`, its `code` is one of the contract's `ErrorCode` values, and no response carries a stack trace or
+exception text. No database is needed.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+from django.test import Client
+from rest_framework import exceptions
+from veryheard.core.errors import ERROR_STATUS, ApiError, exception_handler
+
+from tests.conftest import TokenFactory, bearer
+
+pytestmark = pytest.mark.urls("tests.probe_urls")
+
+CONTRACT = Path(__file__).resolve().parents[3] / "docs" / "contracts" / "http"
+CONTRACT_CODES = set(yaml.safe_load((CONTRACT / "components" / "errors.yaml").read_text())["ErrorCode"]["enum"])
+
+
+def assert_problem(response: Any, status: int, code: str) -> dict[str, Any]:
+    assert response.status_code == status, response.content
+    assert response["Content-Type"] == "application/problem+json"
+    body: dict[str, Any] = response.json()
+    assert {"type", "title", "status", "code", "request_id"} <= body.keys()
+    assert set(body) <= {"type", "title", "status", "code", "detail", "fields", "request_id"}
+    assert body["status"] == status
+    assert body["code"] == code
+    assert body["code"] in CONTRACT_CODES
+    assert body["type"].startswith("https://api.veryheard.com/problems/")
+    assert body["request_id"] == response["X-Request-Id"]
+    assert response["Cache-Control"] == "no-store"
+    return body
+
+
+def test_every_code_the_api_knows_is_in_the_contract_and_back() -> None:
+    assert set(ERROR_STATUS) == CONTRACT_CODES
+
+
+@pytest.mark.parametrize(
+    ("code", "status"),
+    [
+        ("NOT_AUTHENTICATED", 401),
+        ("AUTH_REQUIRED", 401),
+        ("FORBIDDEN", 403),
+        ("MFA_REQUIRED", 403),
+        ("PAYMENT_REQUIRED", 402),
+        ("NOT_FOUND", 404),
+        ("LINK_EXPIRED", 410),
+        ("CONFLICT", 409),
+        ("VALIDATION_FAILED", 422),
+        ("IDEMPOTENCY_MISMATCH", 422),
+        ("RATE_LIMITED", 429),
+        ("UPSTREAM_UNAVAILABLE", 503),
+        ("INTERNAL", 500),
+        ("BAD_REQUEST", 400),
+        ("METHOD_NOT_ALLOWED", 405),
+        ("EMAIL_MISMATCH", 403),
+        ("LAST_OWNER", 409),
+    ],
+)
+def test_status_for_each_code_follows_the_contract(code: str, status: int) -> None:
+    assert ERROR_STATUS[code] == status
+
+
+def test_unknown_url_is_not_found(client: Client) -> None:
+    assert_problem(client.get("/v1/nothing-here", secure=True), 404, "NOT_FOUND")
+
+
+def test_unsupported_method_is_405_with_allow(client: Client, make_token: TokenFactory) -> None:
+    response = client.delete("/probe/token", secure=True, **bearer(make_token()))
+    assert_problem(response, 405, "METHOD_NOT_ALLOWED")
+    assert "GET" in response["Allow"]
+
+
+def test_malformed_json_is_bad_request(client: Client, make_token: TokenFactory) -> None:
+    response = client.post(
+        "/probe/body", data="{not json", content_type="application/json", secure=True, **bearer(make_token())
+    )
+    assert_problem(response, 400, "BAD_REQUEST")
+
+
+def test_a_body_that_is_not_json_is_415(client: Client, make_token: TokenFactory) -> None:
+    response = client.post(
+        "/probe/body", data="a=b", content_type="application/x-www-form-urlencoded", secure=True, **bearer(make_token())
+    )
+    assert_problem(response, 415, "BAD_REQUEST")
+
+
+def test_a_body_over_one_megabyte_is_413(client: Client, make_token: TokenFactory) -> None:
+    big = '{"x": "' + "a" * (1024 * 1024) + '"}'
+    response = client.post(
+        "/probe/body", data=big, content_type="application/json", secure=True, **bearer(make_token())
+    )
+    assert_problem(response, 413, "BAD_REQUEST")
+
+
+def test_a_body_just_under_the_limit_is_accepted(client: Client, make_token: TokenFactory) -> None:
+    payload = '{"x": "' + "a" * (1024 * 1024 - 20) + '"}'
+    response = client.post(
+        "/probe/body", data=payload, content_type="application/json", secure=True, **bearer(make_token())
+    )
+    assert response.status_code == 200
+
+
+def test_the_api_answers_json_whatever_the_accept_header(client: Client, make_token: TokenFactory) -> None:
+    response = client.get("/probe/token", secure=True, HTTP_ACCEPT="text/html", **bearer(make_token()))
+    assert response.status_code == 200
+    assert response["Content-Type"] == "application/json"
+
+
+def test_drf_validation_errors_become_validation_failed_with_reason_keys() -> None:
+    error = exceptions.ValidationError({"business_name": [exceptions.ErrorDetail("x", code="required")]})
+    response = exception_handler(error, {})
+    assert response is not None
+    assert response.status_code == 422
+    assert response.data["code"] == "VALIDATION_FAILED"
+    assert response.data["fields"] == {"business_name": ["REQUIRED"]}
+
+
+def test_api_error_keeps_its_fields_and_detail() -> None:
+    response = exception_handler(
+        ApiError("VALIDATION_FAILED", detail="Name is reserved", fields={"business_name": ["NAME_RESERVED"]}), {}
+    )
+    assert response is not None
+    assert response.status_code == 422
+    assert response.data["fields"] == {"business_name": ["NAME_RESERVED"]}
+    assert response.data["detail"] == "Name is reserved"
+
+
+def test_unknown_code_is_refused_at_raise_time() -> None:
+    with pytest.raises(ValueError, match="unknown error code"):
+        ApiError("MADE_UP")
+
+
+def test_unexpected_exception_is_internal_without_its_text() -> None:
+    response = exception_handler(RuntimeError("password=hunter2 at line 42"), {})
+    assert response is not None
+    assert response.status_code == 500
+    assert response.data["code"] == "INTERNAL"
+    assert "hunter2" not in str(response.data)

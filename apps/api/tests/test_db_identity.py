@@ -1,0 +1,206 @@
+"""Request identity in the database (D-113; spike (b) in docs/architecture/decisions/stack-and-architecture.md).
+
+Written from the contract before the implementation. Every request runs in one transaction that starts as the
+caller's role with the caller's verified claims, so RLS decides what it sees; nothing of that is left on the pooled
+connection afterwards, not even after a failure; `service_worker` is reachable only from `@system_task` code; a
+statement runs at most 5 seconds. Needs the local Supabase stack (CI).
+"""
+
+from __future__ import annotations
+
+import json
+import uuid
+from concurrent.futures import ThreadPoolExecutor
+from typing import Any
+
+import pytest
+from django.core.exceptions import ImproperlyConfigured
+from django.db import DatabaseError, connection, connections, transaction
+from django.test import Client
+
+from tests.conftest import ProbeUsers, TokenFactory, bearer
+from veryheard.core import db
+
+pytestmark = [pytest.mark.urls("tests.probe_urls"), pytest.mark.database]
+
+
+def get(client: Client, path: str, **headers: Any) -> Any:
+    return client.get(path, secure=True, **headers)
+
+
+def pooled_connection_state() -> dict[str, Any]:
+    """What a fresh borrower of a pooled server connection would see, read outside any request transaction."""
+    pool = connections["default"].pool
+    assert pool is not None, "the API must use the psycopg pool"
+    with pool.connection() as raw:
+        row = raw.execute(
+            "select current_user, current_setting('role'), coalesce(current_setting('request.jwt.claims', true), ''),"
+            " current_setting('statement_timeout'), current_setting('TimeZone')"
+        ).fetchone()
+    assert row is not None
+    user, role, claims, timeout, zone = row
+    return {"current_user": user, "role": role, "claims": claims, "statement_timeout": timeout, "time_zone": zone}
+
+
+def assert_clean(state: dict[str, Any]) -> None:
+    assert state["current_user"] == "veryheard_api"
+    assert state["role"] == "none"
+    assert state["claims"] == ""
+    assert state["statement_timeout"] != "5s"
+    assert state["time_zone"] == "UTC"
+
+
+def test_request_runs_as_authenticated_with_its_own_claims(
+    client: Client, make_token: TokenFactory, database: ProbeUsers
+) -> None:
+    user_id = uuid.uuid4()
+    body = get(client, "/probe/whoami", **bearer(make_token(sub=str(user_id)))).json()
+    assert body["current_user"] == "authenticated"
+    assert body["uid"] == str(user_id)
+    assert body["claims"]["sub"] == str(user_id)
+    assert body["claims"]["role"] == "authenticated"
+    assert body["statement_timeout"] == "5s"
+
+
+def test_public_request_runs_as_anon_with_no_user(client: Client, database: ProbeUsers) -> None:
+    body = get(client, "/probe/anon-whoami").json()
+    assert body["current_user"] == "anon"
+    assert body["uid"] is None
+    assert body["claims"] == {"role": "anon"}
+
+
+def test_rls_applies_two_users_two_rows(client: Client, make_token: TokenFactory, database: ProbeUsers) -> None:
+    assert get(client, "/probe/rows", **bearer(make_token(sub=str(database.a)))).json() == {"labels": ["a1", "a2"]}
+    assert get(client, "/probe/rows", **bearer(make_token(sub=str(database.b)))).json() == {"labels": ["b1"]}
+    assert get(client, "/probe/rows", **bearer(make_token())).json() == {"labels": []}
+    assert get(client, "/probe/anon-rows").json() == {"labels": []}
+
+
+def test_a_client_sent_sub_cannot_widen_access(client: Client, make_token: TokenFactory, database: ProbeUsers) -> None:
+    """Only the verified token decides who the caller is; headers and query strings do not."""
+    response = get(
+        client,
+        f"/probe/rows?sub={database.a}",
+        HTTP_X_USER_ID=str(database.a),
+        **bearer(make_token(sub=str(database.b))),
+    )
+    assert response.json() == {"labels": ["b1"]}
+
+
+def test_nothing_is_left_on_the_pooled_connection(
+    client: Client, make_token: TokenFactory, database: ProbeUsers
+) -> None:
+    for _ in range(3):
+        get(client, "/probe/whoami", **bearer(make_token()))
+        get(client, "/probe/anon-whoami")
+    assert_clean(pooled_connection_state())
+
+
+@pytest.mark.parametrize(
+    ("mode", "status", "code"),
+    [("sql", 500, "INTERNAL"), ("python", 500, "INTERNAL"), ("write", 403, "FORBIDDEN")],
+)
+def test_a_failed_request_rolls_back_and_leaves_the_connection_clean(
+    client: Client, make_token: TokenFactory, database: ProbeUsers, mode: str, status: int, code: str
+) -> None:
+    response = get(client, f"/probe/fail?mode={mode}", **bearer(make_token()))
+    assert response.status_code == status
+    assert response["Content-Type"] == "application/problem+json"
+    body = response.json()
+    assert body["code"] == code
+    assert "secret detail" not in response.content.decode()
+    assert "Traceback" not in response.content.decode()
+    assert_clean(pooled_connection_state())
+    # The next request on the same pool works normally.
+    assert get(client, "/probe/whoami", **bearer(make_token())).status_code == 200
+
+
+@pytest.mark.parametrize(
+    ("raised", "status", "code"),
+    [
+        ("CONFLICT", 409, "CONFLICT"),
+        ("VALIDATION_FAILED", 422, "VALIDATION_FAILED"),
+        ("NOT_FOUND", 404, "NOT_FOUND"),
+        ("MFA_REQUIRED", 403, "MFA_REQUIRED"),
+        ("RATE_LIMITED", 429, "RATE_LIMITED"),
+        ("SOMETHING_NEW", 500, "INTERNAL"),
+    ],
+)
+def test_sql_p0001_codes_become_problem_json(
+    client: Client, make_token: TokenFactory, database: ProbeUsers, raised: str, status: int, code: str
+) -> None:
+    response = get(client, f"/probe/fail?mode=raise:{raised}", **bearer(make_token()))
+    assert response.status_code == status
+    body = response.json()
+    assert body["code"] == code
+    assert "internal detail" not in response.content.decode(), "SQL detail is for logs, not clients"
+
+
+def test_statement_timeout_cancels_a_long_statement(
+    client: Client, make_token: TokenFactory, database: ProbeUsers
+) -> None:
+    response = get(client, "/probe/fail?mode=sleep", **bearer(make_token()))
+    assert response.status_code == 503
+    assert response.json()["code"] == "UPSTREAM_UNAVAILABLE"
+    assert_clean(pooled_connection_state())
+
+
+def test_interleaved_users_each_see_only_themselves(make_token: TokenFactory, database: ProbeUsers) -> None:
+    """Spike (b) step 2 in CI: many requests from two users at once over a pool of two connections."""
+    tokens = {str(database.a): make_token(sub=str(database.a)), str(database.b): make_token(sub=str(database.b))}
+
+    def call(index: int) -> tuple[str, str, str]:
+        expected = str(database.a) if index % 2 == 0 else str(database.b)
+        try:
+            body = Client().get("/probe/whoami", secure=True, **bearer(tokens[expected])).json()
+            return expected, body["uid"], body["claims"]["sub"]
+        finally:
+            connections.close_all()
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        results = list(pool.map(call, range(200)))
+    mismatches = [result for result in results if not result[0] == result[1] == result[2]]
+    assert mismatches == []
+    assert_clean(pooled_connection_state())
+
+
+def test_veryheard_api_alone_can_read_nothing(database: ProbeUsers) -> None:
+    """Outside a request transaction the API's login has no privileges: a query that skipped the pipeline fails."""
+    with pytest.raises(DatabaseError), connection.cursor() as cursor:
+        cursor.execute("select label from api_test.rows")
+
+
+def test_request_transaction_refuses_to_nest(database: ProbeUsers) -> None:
+    with transaction.atomic(), pytest.raises(RuntimeError):  # noqa: SIM117
+        with db.request_transaction(None):
+            pass
+
+
+# --- @system_task (D-113) -----------------------------------------------------------------------------------------
+
+
+def test_service_worker_needs_system_task(database: ProbeUsers) -> None:
+    with pytest.raises(ImproperlyConfigured), db.system_transaction():
+        pass
+
+
+def test_system_task_runs_as_service_worker(database: ProbeUsers) -> None:
+    @db.system_task
+    def job() -> dict[str, Any]:
+        with db.system_transaction(), connection.cursor() as cursor:
+            cursor.execute("select current_user, auth.uid(), current_setting('request.jwt.claims', true)::jsonb")
+            user, uid, claims = cursor.fetchone()
+        return {"user": user, "uid": uid, "claims": claims if isinstance(claims, dict) else json.loads(claims)}
+
+    assert job() == {"user": "service_worker", "uid": None, "claims": {"role": "service_worker"}}
+    assert_clean(pooled_connection_state())
+
+
+def test_system_task_marking_does_not_leak_to_the_caller(database: ProbeUsers) -> None:
+    @db.system_task
+    def job() -> None:
+        return None
+
+    job()
+    with pytest.raises(ImproperlyConfigured), db.system_transaction():
+        pass

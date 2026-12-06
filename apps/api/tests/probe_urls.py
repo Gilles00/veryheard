@@ -1,0 +1,144 @@
+"""Test-only endpoints that exercise the request pipeline (never shipped: vercel.json excludes tests/).
+
+Each one is an ApiView like a real endpoint, so the tests go through authentication, the request transaction, the role
+switch and the error mapping exactly as production requests do.
+"""
+
+from __future__ import annotations
+
+import time
+from typing import Any, ClassVar
+
+from django.db import connection
+from django.urls import path
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.request import Request
+from rest_framework.response import Response
+from veryheard.core.views import ApiView, AuthMode
+from veryheard.urls import urlpatterns as api_urlpatterns
+
+
+def _identity() -> dict[str, Any]:
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "select current_user, auth.uid()::text, nullif(current_setting('request.jwt.claims', true), '')::jsonb,"
+            " current_setting('statement_timeout')"
+        )
+        user, uid, claims, timeout = cursor.fetchone()
+    return {"current_user": user, "uid": uid, "claims": claims, "statement_timeout": timeout}
+
+
+def _rows() -> list[str]:
+    with connection.cursor() as cursor:
+        cursor.execute("select label from api_test.rows order by label")
+        return [label for (label,) in cursor.fetchall()]
+
+
+class TokenEcho(ApiView):
+    """No database: what the authentication step made of the token."""
+
+    auth_mode = AuthMode.BEARER
+    permission_classes: ClassVar = [IsAuthenticated]
+    uses_database = False
+
+    def get(self, request: Request) -> Response:
+        claims = request.auth
+        return Response(
+            {
+                "user_id": str(claims.user_id),
+                "session_id": str(claims.session_id) if claims.session_id else None,
+                "aal": claims.aal,
+                "is_anonymous": claims.is_anonymous,
+            }
+        )
+
+
+class GuestTokenEcho(TokenEcho):
+    auth_mode = AuthMode.BEARER_OR_ANONYMOUS
+
+
+class PublicEcho(ApiView):
+    auth_mode = AuthMode.NONE
+    permission_classes: ClassVar = [AllowAny]
+    uses_database = False
+
+    def get(self, request: Request) -> Response:
+        return Response({"user": None if request.user is None else "someone"})
+
+
+class BodyEcho(ApiView):
+    auth_mode = AuthMode.BEARER
+    permission_classes: ClassVar = [IsAuthenticated]
+    uses_database = False
+
+    def post(self, request: Request) -> Response:
+        return Response({"received": request.data})
+
+
+class WhoAmI(ApiView):
+    auth_mode = AuthMode.BEARER
+    permission_classes: ClassVar = [IsAuthenticated]
+
+    def get(self, request: Request) -> Response:
+        return Response(_identity())
+
+
+class AnonWhoAmI(ApiView):
+    auth_mode = AuthMode.NONE
+    permission_classes: ClassVar = [AllowAny]
+
+    def get(self, request: Request) -> Response:
+        return Response(_identity())
+
+
+class Rows(ApiView):
+    auth_mode = AuthMode.BEARER
+    permission_classes: ClassVar = [IsAuthenticated]
+
+    def get(self, request: Request) -> Response:
+        return Response({"labels": _rows()})
+
+
+class AnonRows(ApiView):
+    auth_mode = AuthMode.NONE
+    permission_classes: ClassVar = [AllowAny]
+
+    def get(self, request: Request) -> Response:
+        return Response({"labels": _rows()})
+
+
+class Fail(ApiView):
+    """Fails on purpose inside the request transaction, in the way `mode` says."""
+
+    auth_mode = AuthMode.BEARER
+    permission_classes: ClassVar = [IsAuthenticated]
+
+    def get(self, request: Request) -> Response:
+        mode = request.query_params.get("mode", "")
+        with connection.cursor() as cursor:
+            if mode == "sql":
+                cursor.execute("select 1 / 0")
+            elif mode == "python":
+                cursor.execute("select 1")
+                raise RuntimeError("secret detail that must not reach the client")
+            elif mode.startswith("raise:"):
+                cursor.execute("select api_test.raise_code(%s)", [mode.removeprefix("raise:")])
+            elif mode == "sleep":
+                cursor.execute("select pg_sleep(6)")
+            elif mode == "write":
+                cursor.execute("insert into api_test.rows (owner_id, label) values (auth.uid(), 'written')")
+        return Response({"mode": mode, "at": time.time()})
+
+
+urlpatterns = [
+    *api_urlpatterns,
+    path("probe/token", TokenEcho.as_view()),
+    path("probe/guest-token", GuestTokenEcho.as_view()),
+    path("probe/public", PublicEcho.as_view()),
+    path("probe/body", BodyEcho.as_view()),
+    path("probe/whoami", WhoAmI.as_view()),
+    path("probe/anon-whoami", AnonWhoAmI.as_view()),
+    path("probe/rows", Rows.as_view()),
+    path("probe/anon-rows", AnonRows.as_view()),
+    path("probe/fail", Fail.as_view()),
+]
