@@ -3,7 +3,7 @@
 begin;
 \ir _helpers.psql
 
-select plan(12);
+select plan(15);
 
 select tests.as_user('00000000-0000-4000-8000-000000000001', 'aal2');
 select is(current_user::text, 'authenticated', 'as_user runs as role authenticated');
@@ -15,6 +15,10 @@ select ok(auth.jwt() ->> 'session_id' is not null, 'a session_id claim is set');
 select tests.as_user('00000000-0000-4000-8000-000000000002');
 select is(auth.jwt() ->> 'aal', 'aal1', 'aal defaults to aal1');
 select is(auth.uid(), '00000000-0000-4000-8000-000000000002'::uuid, 'a second as_user replaces the first user');
+
+select tests.as_user('00000000-0000-4000-8000-000000000003', 'aal1', '{"email": "a@example.test", "aal": "aal2"}');
+select is(auth.jwt() ->> 'email', 'a@example.test', 'extra claims are added');
+select is(auth.jwt() ->> 'aal', 'aal2', 'an extra claim overrides the built-in one of the same name');
 
 select tests.as_anon();
 select is(current_user::text, 'anon', 'as_anon runs as role anon');
@@ -29,6 +33,12 @@ select throws_ok(
   'P0001',
   'VALIDATION_FAILED',
   'as_user refuses an aal other than aal1 or aal2'
+);
+select throws_ok(
+  $$select tests.as_user(null)$$,
+  'P0001',
+  'VALIDATION_FAILED',
+  'as_user refuses a null user id'
 );
 
 select * from finish();

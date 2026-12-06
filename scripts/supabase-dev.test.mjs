@@ -106,8 +106,13 @@ for (const flag of [
   `--remote=${STAGING_REF}`,
   '--remote',
   '--linked',
+  '--linked=true',
   '--local',
+  '--local=true',
   '--project-ref',
+  '--project-id',
+  `--project-id=${STAGING_REF}`,
+  '--',
   `--db-url=postgresql://x@y/z`,
   '--workdir=/tmp',
   '--profile=other',
@@ -146,8 +151,8 @@ test('link takes no ref of its own and links veryheard-dev', async () => {
   assert.match(r.calls, new RegExp(`^ARGS link ${DEV_REF}$`, 'm'));
 });
 
-test('query targets veryheard-dev without the database password', async () => {
-  const r = await run(setup({ envFile: devEnv }), ['query', '--read-only', 'select 1']);
+test('query is always read-only, targets veryheard-dev and needs no database password', async () => {
+  const r = await run(setup({ envFile: devEnv }), ['query', 'select 1']);
   assert.equal(r.code, 0, r.stderr);
   assert.match(r.calls, new RegExp(`^ARGS db query --remote=${DEV_REF} --read-only select 1$`, 'm'));
   assert.match(r.calls, /^PW none$/m);
@@ -167,11 +172,13 @@ test('test explains that pgTAP runs in CI when Docker is not running', async () 
   assert.equal(r.calls, '');
 });
 
-test('reset-dev refuses --yes and refuses to run without a terminal', async () => {
-  const yes = await run(setup({ envFile: devEnv }), ['reset-dev', '--yes']);
-  assert.notEqual(yes.code, 0);
-  assert.match(yes.stderr, /confirmed by a person/);
-  assert.equal(yes.calls, '');
+test('reset-dev refuses --yes in any form and refuses to run without a terminal', async () => {
+  for (const flag of ['--yes', '--yes=true', '-y']) {
+    const yes = await run(setup({ envFile: devEnv }), ['reset-dev', flag]);
+    assert.notEqual(yes.code, 0, flag);
+    assert.match(yes.stderr, /is not allowed/, flag);
+    assert.equal(yes.calls, '', flag);
+  }
   const noTty = await run(setup({ envFile: devEnv }), ['reset-dev']);
   assert.notEqual(noTty.code, 0);
   assert.match(noTty.stderr, /needs a terminal/);
@@ -182,4 +189,57 @@ test('an unknown command prints the usage', async () => {
   const r = await run(setup({ envFile: devEnv }), ['deploy']);
   assert.notEqual(r.code, 0);
   assert.match(r.stderr, /usage:/);
+});
+
+test('query refuses --read-only=false and any flag outside its list', async () => {
+  for (const args of [
+    ['query', '--read-only=false', 'drop schema app cascade'],
+    ['query', '--project-id', STAGING_REF, 'select 1'],
+    ['query', '-f', '--remote=x'],
+    ['query', '-f'],
+  ]) {
+    const r = await run(setup({ envFile: devEnv }), args);
+    assert.notEqual(r.code, 0, args.join(' '));
+    assert.equal(r.calls, '', args.join(' '));
+  }
+});
+
+test('query accepts a SQL file', async () => {
+  const r = await run(setup({ envFile: devEnv }), ['query', '-f', 'check.sql']);
+  assert.equal(r.code, 0, r.stderr);
+  assert.match(r.calls, new RegExp(`^ARGS db query --remote=${DEV_REF} --read-only -f check\\.sql$`, 'm'));
+});
+
+test('push, types and link refuse positional arguments and foreign flags', async () => {
+  for (const args of [
+    ['push', 'extra'],
+    ['types', `--project-id=${STAGING_REF}`],
+    ['types', 'typescript'],
+    ['link', '--linked=true'],
+  ]) {
+    const r = await run(setup({ envFile: devEnv }), args);
+    assert.notEqual(r.code, 0, args.join(' '));
+    assert.equal(r.calls, '', args.join(' '));
+  }
+});
+
+test('the env file is parsed: export, single quotes and CRLF line endings', async () => {
+  const envFile = `export SUPABASE_DEV_PROJECT_REF=${DEV_REF}\r\nSUPABASE_DEV_DB_PASSWORD='${PASSWORD}'\r\n`;
+  const r = await run(setup({ envFile }), ['push']);
+  assert.equal(r.code, 0, r.stderr);
+  assert.match(r.calls, new RegExp(`^PW ${PASSWORD}$`, 'm'));
+});
+
+test('env file values with $(…) or backticks reach the CLI unchanged and never run', async () => {
+  const outside = mkdtempSync(join(tmpdir(), 'supabase-dev-marker-'));
+  const marker = join(outside, 'ran');
+  const pw = `$(touch ${marker})\`touch ${marker}\``;
+  const r = await run(setup({ envFile: `SUPABASE_DEV_PROJECT_REF=${DEV_REF}\nSUPABASE_DEV_DB_PASSWORD=${pw}\n` }), [
+    'push',
+  ]);
+  const ran = existsSync(marker);
+  rmSync(outside, { recursive: true, force: true });
+  assert.equal(r.code, 0, r.stderr);
+  assert.equal(ran, false, 'nothing in the env file may run');
+  assert.ok(r.calls.includes(`PW ${pw}\n`), 'the password reaches the CLI unchanged');
 });

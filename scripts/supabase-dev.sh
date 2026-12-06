@@ -3,8 +3,9 @@
 # project named by SUPABASE_DEV_PROJECT_REF in the root .env.local, and only after the Supabase API confirms that
 # this ref is the project called veryheard-dev. Staging and production are never reachable from here.
 #
-# Usage (through pnpm): db:link | db:push | db:test | db:types | db:query | db:reset-dev [extra CLI flags]
-# The guard always picks the target; flags that pick another one are refused.
+# Usage (through pnpm): db:link | db:push | db:test | db:types | db:query | db:reset-dev [allowed flags]
+# The guard always picks the target and accepts only the flags listed in allowed_flags. db:query is always read-only:
+# schema and data changes go through migrations (CLAUDE.md › Tools).
 set -euo pipefail
 
 ROOT="${VERYHEARD_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
@@ -41,23 +42,48 @@ env_value() {
   printf '%s' "$line"
 }
 
-# Flags that would choose another database, account or folder than the one the guard picks.
+# The only flags each command accepts. Anything else that starts with "-" is refused, so no flag, alias or `=value`
+# form (--remote, --linked=true, --project-id, --db-url, --workdir, --profile, --read-only=false, `--` …) can pick
+# another target or turn a check off.
+allowed_flags() {
+  case $cmd in
+    push) printf '%s' '--dry-run --include-all --include-roles --yes --debug' ;;
+    query) printf '%s' '--read-only --file -f --debug' ;;
+    *) printf '%s' '--debug' ;;
+  esac
+}
+
+# query takes SQL or a file, test takes test paths; the other commands take flags only.
+takes_positionals() {
+  [[ $cmd == query || $cmd == test ]]
+}
+
 check_args() {
-  local a
+  local allowed a expect_value=0
+  allowed=" $(allowed_flags) "
   for a in "$@"; do
+    if [[ $expect_value == 1 ]]; then
+      expect_value=0
+      [[ $a != -* ]] || die "-f/--file needs a file path, not $a"
+      continue
+    fi
     case $a in
-      --remote | --remote=* | --linked | --local | --project-ref | --project-ref=* | --db-url | --db-url=* | \
-        --workdir | --workdir=* | --profile | --profile=*)
-        die "$a is not allowed: the guard chooses the target ($DEV_PROJECT_NAME)"
+      --file=?*) [[ $cmd == query ]] || die "$a is not allowed: the guard chooses the target ($DEV_PROJECT_NAME); $cmd accepts only: $(allowed_flags)" ;;
+      -*)
+        [[ $allowed == *" $a "* ]] ||
+          die "$a is not allowed: the guard chooses the target ($DEV_PROJECT_NAME); $cmd accepts only: $(allowed_flags)"
+        [[ $a == -f || $a == --file ]] && expect_value=1
         ;;
+      *) takes_positionals || die "$cmd takes no arguments besides its flags (got: $a)" ;;
     esac
   done
+  [[ $expect_value == 0 ]] || die "-f/--file needs a file path"
 }
 
 # The Supabase API must name this ref veryheard-dev; a staging or production ref pasted into .env.local stops here.
 verify_dev_project() {
   local json name
-  json=$(supabase projects list --output-format json </dev/null) ||
+  json=$(command supabase projects list --output-format json </dev/null) ||
     die "could not list your Supabase projects: run \`supabase login\` and try again"
   name=$(printf '%s' "$json" | REF="$REF" node -e '
     let s = "";
@@ -129,12 +155,9 @@ case $cmd in
     printf 'supabase-dev: wrote %s\n' "$TYPES_FILE"
     ;;
   query)
-    exec supabase db query --remote="$REF" "$@"
+    exec supabase db query --remote="$REF" --read-only "$@"
     ;;
   reset-dev)
-    for a in "$@"; do
-      [[ $a == --yes || $a == -y ]] && die "reset-dev is confirmed by a person at the prompt, never with $a"
-    done
     { : </dev/tty; } 2>/dev/null || die "reset-dev needs a terminal: a person runs it, never a script or an agent"
     printf 'This drops every user schema in %s (%s) and replays the migrations.\nType the project ref to continue: ' \
       "$DEV_PROJECT_NAME" "$REF" >/dev/tty
