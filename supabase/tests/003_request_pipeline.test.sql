@@ -6,29 +6,52 @@
 begin;
 \ir _helpers.psql
 
-select plan(98);
+select plan(101);
 
 -- Temporary look-alike types cannot take over the definer functions (D-199). With search_path = '', Postgres still
 -- looks type names up in the session's temporary schema first. These domains refuse every value, so an unqualified
--- type name in a function body (or in a helper it calls, such as auth.uid()) would raise here. This runs before any
--- of the functions is compiled in this session; the domains are dropped right after.
+-- type name in a function body (or in a helper it calls, such as auth.uid()) would raise here. plpgsql parses each
+-- statement when it first runs, so the block reaches every branch: allowed and refused, new, replay, mismatch and
+-- conflict. It runs before any of the functions is compiled in this session; the domains are dropped right after.
+create temp table m0_lookalike (step text, result jsonb);
 select pg_catalog.set_config('request.jwt.claims', '{"sub": "33333333-3333-4333-8333-333333333333"}', true);
 create domain pg_temp.timestamptz as pg_catalog.timestamptz check (value is null);
 create domain pg_temp.uuid as pg_catalog.uuid check (value is null);
 create domain pg_temp.jsonb as pg_catalog.jsonb check (value is null);
 create domain pg_temp.text as pg_catalog.text check (value is null);
-create temp table m0_lookalike as
-select
-  (select r.allowed from private.rate_limit_hit('lookalike:a', 5, 60) r) as limiter,
-  private.idempotency_begin('POST /v1/lookalike', '0b000000-0000-4000-8000-000000000001', repeat('c', 64)) as begun,
-  private.nonce_seen('lookalike-nonce-0001') as nonce,
-  private.cleanup_ephemeral(now()) as cleanup;
+insert into m0_lookalike select 'hit_1', to_jsonb(r) from private.rate_limit_hit('lookalike:a', 1, 60) r;
+insert into m0_lookalike select 'hit_2', to_jsonb(r) from private.rate_limit_hit('lookalike:a', 1, 60) r;
+insert into m0_lookalike select 'begin_1',
+  to_jsonb(private.idempotency_begin('POST /v1/lookalike', '0b000000-0000-4000-8000-000000000001', repeat('c', 64)));
 select private.idempotency_finish('POST /v1/lookalike', '0b000000-0000-4000-8000-000000000001', repeat('c', 64), 201, '{}');
+insert into m0_lookalike select 'begin_2',
+  to_jsonb(private.idempotency_begin('POST /v1/lookalike', '0b000000-0000-4000-8000-000000000001', repeat('c', 64)));
+do $$
+begin
+  begin
+    perform private.idempotency_begin('POST /v1/lookalike', '0b000000-0000-4000-8000-000000000001', repeat('d', 64));
+  exception when sqlstate 'P0001' then
+    insert into m0_lookalike values ('mismatch', to_jsonb(sqlerrm));
+  end;
+  begin
+    perform private.idempotency_finish('POST /v1/lookalike', '0b000000-0000-4000-8000-000000000001', repeat('c', 64),
+                                       201, '{}');
+  exception when sqlstate 'P0001' then
+    insert into m0_lookalike values ('conflict', to_jsonb(sqlerrm));
+  end;
+end
+$$;
+insert into m0_lookalike select 'nonce_1', to_jsonb(private.nonce_seen('lookalike-nonce-0001'));
+insert into m0_lookalike select 'nonce_2', to_jsonb(private.nonce_seen('lookalike-nonce-0001'));
+insert into m0_lookalike select 'cleanup_ran', to_jsonb(private.cleanup_ephemeral(now()) is not null);
 drop domain pg_temp.timestamptz, pg_temp.uuid, pg_temp.jsonb, pg_temp.text;
 select pg_catalog.set_config('request.jwt.claims', '', true);
-select ok(
-  (select limiter and begun is null and not nonce and cleanup is not null from m0_lookalike),
-  'with temporary look-alike types in place, every pipeline function still runs on the real types'
+select is(
+  (select pg_catalog.jsonb_object_agg(step, result) from m0_lookalike),
+  '{"hit_1": {"allowed": true, "retry_after_seconds": 0}, "hit_2": {"allowed": false, "retry_after_seconds": 60},
+    "begin_1": null, "begin_2": {"status_code": 201, "response": {}}, "mismatch": "IDEMPOTENCY_MISMATCH",
+    "conflict": "CONFLICT", "nonce_1": false, "nonce_2": true, "cleanup_ran": true}'::jsonb,
+  'with temporary look-alike types in place, every branch of the pipeline functions runs on the real types'
 );
 select is(
   (select actor_id from private.idempotency_keys where route = 'POST /v1/lookalike'),
@@ -44,7 +67,8 @@ select has_table('private'::name, 'request_nonces'::name, 'private.request_nonce
 select has_table('private'::name, 'cron_runs'::name, 'private.cron_runs exists');
 select col_is_pk('private'::name, 'idempotency_keys'::name, array['actor_id', 'route', 'key']::name[],
   'idempotency_keys is keyed by (actor_id, route, key)');
-select col_is_pk('private'::name, 'rate_limit_buckets'::name, array['key']::name[], 'rate_limit_buckets is keyed by key');
+select col_is_pk('private'::name, 'rate_limit_buckets'::name, array['key', 'hit_limit', 'window_seconds']::name[],
+  'rate_limit_buckets keeps one count per key, limit and window');
 select col_is_pk('private'::name, 'request_nonces'::name, array['nonce']::name[], 'request_nonces is keyed by nonce');
 select col_is_pk('private'::name, 'cron_runs'::name, array['id']::name[], 'cron_runs is keyed by id');
 select col_type_is('private'::name, 'rate_limit_buckets'::name, 'hits'::name, 'timestamp with time zone[]',
@@ -143,7 +167,8 @@ select throws_ok('select 1 from private.rate_limit_buckets', '42501', null, 'aut
 select throws_ok('select 1 from private.request_nonces', '42501', null, 'authenticated cannot read request_nonces');
 select throws_ok('select 1 from private.cron_runs', '42501', null, 'authenticated cannot read cron_runs');
 select throws_ok(
-  $$insert into private.rate_limit_buckets (key, hits, expires_at) values ('x:y', '{}', now())$$,
+  $$insert into private.rate_limit_buckets (key, hit_limit, window_seconds, hits, expires_at)
+    values ('x:y', 1000, 1, '{}', now())$$,
   '42501', null, 'authenticated cannot write a bucket directly'
 );
 select tests.as_anon();
@@ -219,6 +244,15 @@ select is(pg_catalog.format('%s/%s', allowed, retry_after_seconds), 't/0', 'afte
 from private.rate_limit_hit('test_scope:a', 3, 60);
 select is(pg_catalog.format('%s/%s', allowed, retry_after_seconds), 'f/60',
   'after a long pause hit 4 is refused: never more than p_limit in a window')
+from private.rate_limit_hit('test_scope:a', 3, 60);
+
+-- Another limit or window on the same key keeps its own count and cannot shorten or reset this one.
+select is(pg_catalog.format('%s/%s', allowed, retry_after_seconds), 't/0', 'the same key with limit 1 has its own count')
+from private.rate_limit_hit('test_scope:a', 1, 60);
+select is(pg_catalog.format('%s/%s', allowed, retry_after_seconds), 't/0', 'the same key with a 10-second window has its own count')
+from private.rate_limit_hit('test_scope:a', 3, 10);
+select is(pg_catalog.format('%s/%s', allowed, retry_after_seconds), 'f/60',
+  'and the 3-per-60-seconds limit is still refused')
 from private.rate_limit_hit('test_scope:a', 3, 60);
 
 select tests.as_anon();
@@ -367,9 +401,9 @@ insert into private.idempotency_keys (actor_id, route, key, request_hash, status
 insert into private.request_nonces (nonce, seen_at) values
   ('old-nonce-0000000001', '2026-06-01T12:00:00Z'::timestamptz - interval '15 minutes'),
   ('kept-nonce-000000001', '2026-06-01T12:00:00Z'::timestamptz - interval '14 minutes');
-insert into private.rate_limit_buckets (key, hits, expires_at) values
-  ('cleanup:done', array['2026-06-01T11:00:00Z'::timestamptz], '2026-06-01T12:00:00Z'),
-  ('cleanup:active', array['2026-06-01T11:59:30Z'::timestamptz], '2026-06-01T12:00:30Z');
+insert into private.rate_limit_buckets (key, hit_limit, window_seconds, hits, expires_at) values
+  ('cleanup:done', 5, 3600, array['2026-06-01T11:00:00Z'::timestamptz], '2026-06-01T12:00:00Z'),
+  ('cleanup:active', 5, 60, array['2026-06-01T11:59:30Z'::timestamptz], '2026-06-01T12:00:30Z');
 insert into private.cron_runs (job, started_at, finished_at, result) values
   ('old_job', '2026-06-01T12:00:00Z'::timestamptz - interval '30 days', '2026-05-02T12:00:01Z', '{}'),
   ('recent_job', '2026-06-01T12:00:00Z'::timestamptz - interval '29 days', '2026-05-03T12:00:01Z', '{}');
