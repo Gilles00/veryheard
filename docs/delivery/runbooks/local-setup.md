@@ -55,7 +55,7 @@ approves (D-188).
 
 ## 4. Supabase projects (D-061)
 
-Created by Gordon in the Supabase dashboard, all new, in region `eu-west-3` (D-125). Two organisations (D-145): a
+Created by Gordon in the Supabase dashboard, all new, in region `eu-west-1` (Ireland, D-194). Two organisations (D-145): a
 Free Plan organisation for `veryheard-dev` and `veryheard-staging`, and a Pro organisation for `veryheard-prod`.
 Supabase allows two active free projects per person across all organisations where they are Owner or Admin; paused
 projects do not count. Settings per project: `docs/delivery/runbooks/supabase.md`.

@@ -14,14 +14,14 @@ agent should hold in their head.
         │                                                                                             │
         └──────────────────── HTTPS  api.veryheard.com/v1  (bearer = Supabase access token) ──────────┘
                                              │
-                          Django 6.1 + DRF on Vercel Functions (cdg1)  — apps/api
+                          Django 6.1 + DRF on Vercel Functions (dub1)  — apps/api
                           auth (JWKS) · throttles · Turnstile · idempotency · serializers
                           AI gateway · Stripe · Google Maps · email · push · SMS/voice · WhatsApp senders
                           /internal/jobs/* consumers (signed calls from pg_cron, Vercel Cron)
                                              │ Supavisor (transaction mode), role veryheard_api
                                              │ per request: SET LOCAL ROLE authenticated + JWT claims
                                              ▼
-   Supabase Postgres 17 (eu-west-3) ─ schema app: tables + RLS, views, command functions (all writes)
+   Supabase Postgres 17 (eu-west-1) ─ schema app: tables + RLS, views, command functions (all writes)
                                      ─ schema private: helpers, inboxes, job state, rate limits, idempotency
                                      ─ pg_cron: escalations, timers, auto-close, retention, rollups, job pings
                                      ─ Queues (pgmq): domain events → notify, outbound, ai, embed, webhooks, exports

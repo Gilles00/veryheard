@@ -1,6 +1,6 @@
 # Supabase
 
-## Projects (region `eu-west-3`, D-059, D-061)
+## Projects (region `eu-west-1`, Ireland, D-194)
 
 All three are new Veryheard projects, created as `docs/delivery/runbooks/local-setup.md` §4 describes. Plans and
 organisations: D-145.

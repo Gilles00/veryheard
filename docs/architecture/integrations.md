@@ -92,5 +92,5 @@ Realtime, Storage, Queues, Cron, Vault, edge functions, pgvector. Plan: Pro on s
 ## Vercel (platform)
 
 Projects: `veryheard-api` (Django), `veryheard-customer`, `veryheard-workspace`, `veryheard-console`; region
-`cdg1`; Firewall rules; Cron for consumer safety nets; previews per PR on preview domains. Runbook:
+`dub1`; Firewall rules; Cron for consumer safety nets; previews per PR on preview domains. Runbook:
 `docs/delivery/runbooks/vercel.md`.
