@@ -46,7 +46,8 @@ Refs: M<N>.<n>[, D-xxx | Q-xxx]
 - **Every migration, RLS change and command function is its own PR**; small related UI items may share one (D-052).
 - Title in commit format with the item id: `feat(customer): add chats list (M3.7)`. Target `develop`.
 - Fill in every section of `.github/pull_request_template.md`.
-- Before opening: lint, typecheck, unit tests, `pnpm db:test`, `pnpm api:test`, `pnpm contracts:check` pass locally.
+- Before opening: lint, typecheck, unit tests, `pnpm api:test`, `pnpm contracts:check` pass locally; pgTAP passes in
+  CI's `db` job (D-195).
 - UI changes: screenshots at 393 px (and 1440 px for web layouts) next to the Figma node ID.
 - List any new dependency (why, licence, version age), environment variable, migration, edge function, queue or
   cron job.

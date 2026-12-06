@@ -40,7 +40,7 @@ veryheard/  (Git repository, D-139)
 │   ├── core/          format, validation, errors → copy, i18n catalogues, env schema, Supabase client factories
 │   └── api-client/    generated TypeScript client (do not edit)
 ├── supabase/
-│   ├── config.toml  seed.sql
+│   ├── config.jsonc  seed.sql
 │   ├── migrations/    <timestamp>_m<N>_<what>.sql
 │   ├── tests/         pgTAP (*.test.sql)
 │   └── functions/     auth-send-email/  webhook-ingest/  _shared/

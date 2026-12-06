@@ -32,7 +32,7 @@ Work item: <!-- e.g. M3.3 — docs/delivery/work-items/m3/M3.3-....md -->
 <!-- Dependencies (why, licence, version age), environment variables, edge functions, queues, cron jobs, feature flags. Write "none" if none. -->
 
 ## Checks
-- [ ] Lint, typecheck, tests, `pnpm db:test`, `pnpm api:test`, `pnpm contracts:check` pass locally
+- [ ] Lint, typecheck, tests, `pnpm api:test`, `pnpm contracts:check` pass locally; pgTAP passes in CI (D-195)
 - [ ] Acceptance criteria ticked in `docs/delivery/roadmap/m<N>.md`
 - [ ] Docs and decisions updated if behaviour or a decision changed
 - [ ] Review report posted for code PRs (`reviewer` subagent; also `security-reviewer` for auth, two-step sign-in, RLS, command functions, billing, AI safety, webhooks, uploads, secrets, CI; none for docs-only PRs): no open P0/P1 (D-191)
