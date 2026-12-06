@@ -1,4 +1,4 @@
-"""Structured JSON logs and Sentry events with personal data scrubbed (security-architecture §6; D-182).
+"""Structured JSON logs and Sentry events with personal data scrubbed (security-architecture §6; D-182, D-207).
 
 Logs carry the request id, user id (UUID), org id, route, status and latency, never message bodies, emails, phones,
 tokens, codes or AI prompts. Two layers keep it so: keys that can hold such data are dropped, and every remaining
@@ -104,24 +104,34 @@ def _exception(exc_info: Any) -> BaseException | None:
     return None
 
 
+_DB_MODULES = ("psycopg", "django.db")
+
+
+def exception_message(exc: BaseException) -> str:
+    """An exception's message for logs and Sentry (D-207). Database errors keep their first line only: Postgres adds
+    DETAIL and CONTEXT lines that quote a row's values. Every message is then redacted like any other text."""
+    message = str(exc)
+    if type(exc).__module__.startswith(_DB_MODULES):
+        message = message.split("\n", 1)[0]
+    return message
+
+
 def render_exception(exc: BaseException) -> str:
-    """The stack and the exception types of the chain, never their messages: a message can quote anything (a body, a
-    row's values, an input), and no pattern catches free text. The stack shows where; the type shows what."""
+    """The traceback of the exception chain: frames, then `module.Type: message` for each exception."""
     parts: list[str] = []
     seen: set[int] = set()
     current: BaseException | None = exc
     while current is not None and id(current) not in seen:
         seen.add(id(current))
         frames = "".join(traceback.format_tb(current.__traceback__))
-        parts.append(f"{frames}{type(current).__module__}.{type(current).__qualname__}")
+        parts.append(f"{frames}{type(current).__module__}.{type(current).__qualname__}: {exception_message(current)}")
         current = current.__cause__ or (None if current.__suppress_context__ else current.__context__)
     return "\n\nwhile handling:\n".join(reversed(parts))
 
 
-def format_exc_without_message(
-    _logger: Any, _method: str, event_dict: MutableMapping[str, Any]
-) -> MutableMapping[str, Any]:
-    """structlog processor in place of format_exc_info: the traceback without exception messages."""
+def format_exception(_logger: Any, _method: str, event_dict: MutableMapping[str, Any]) -> MutableMapping[str, Any]:
+    """structlog processor in place of format_exc_info: the traceback, with database detail lines left out. The scrub
+    that follows redacts emails, tokens and long numbers in it."""
     exc = _exception(event_dict.pop("exc_info", None))
     if exc is not None:
         event_dict["exception"] = render_exception(exc)
@@ -142,7 +152,7 @@ def json_formatter() -> logging.Formatter:
         foreign_pre_chain=_SHARED,
         processors=[
             structlog.stdlib.ProcessorFormatter.remove_processors_meta,
-            format_exc_without_message,
+            format_exception,
             scrub,
             structlog.processors.JSONRenderer(),
         ],
@@ -151,7 +161,8 @@ def json_formatter() -> logging.Formatter:
 
 def configure_logging(level: int = logging.INFO) -> None:
     structlog.configure(
-        processors=[*_SHARED, structlog.stdlib.ProcessorFormatter.wrap_for_formatter],
+        # Scrubbed before the record exists, so Sentry's breadcrumbs, which read records, see clean events too.
+        processors=[*_SHARED, scrub, structlog.stdlib.ProcessorFormatter.wrap_for_formatter],
         logger_factory=structlog.stdlib.LoggerFactory(),
         wrapper_class=structlog.stdlib.BoundLogger,
         cache_logger_on_first_use=True,
@@ -179,7 +190,8 @@ _HEADER_ALLOW = frozenset({"content-type", "content-length", "user-agent", "x-re
 
 
 def scrub_sentry_event(event: dict[str, Any], _hint: dict[str, Any]) -> dict[str, Any] | None:
-    """before_send: keep the stack and ids; drop bodies, cookies, query strings, user details; redact text."""
+    """before_send: keep the exception (type, message, stack) and ids; drop bodies, cookies, query strings and user
+    details; redact emails, tokens and long numbers in every text that is left (D-207)."""
     request = event.get("request")
     if isinstance(request, dict):
         headers = request.get("headers") or {}
@@ -192,7 +204,8 @@ def scrub_sentry_event(event: dict[str, Any], _hint: dict[str, Any]) -> dict[str
     if isinstance(user, dict):
         event["user"] = {"id": user["id"]} if "id" in user else {}
     for value in (event.get("exception") or {}).get("values", []):
-        value["value"] = ""  # messages can quote anything (a body, a row, an input); type and stack stay
+        if str(value.get("module") or "").startswith(_DB_MODULES):
+            value["value"] = str(value.get("value") or "").split("\n", 1)[0]  # Postgres detail lines quote row values
     for key in ("exception", "breadcrumbs", "logentry", "message", "extra", "contexts", "tags"):
         if key in event:
             event[key] = _sentry_clean(event[key])
@@ -225,9 +238,10 @@ def init_sentry(dsn: str, *, environment: str, release: str) -> None:
 
     sentry_sdk.init(
         dsn=dsn,
-        # Errors reach Sentry through capture_exception only. Its logging integration would read log records before
-        # the scrubbing formatter runs, so it is off.
-        disabled_integrations=[LoggingIntegration],
+        # Crashes reach Sentry through capture_exception, with their message and stack (D-207). Log lines from INFO up
+        # ride along as breadcrumbs (scrubbed before the record exists); they create no events of their own, so a
+        # crash is reported once, and Sentry's separate Logs product stays off.
+        integrations=[LoggingIntegration(level=None, breadcrumb_level=logging.INFO, event_level=None)],
         environment=environment,
         release=release,
         traces_sample_rate=0.0,

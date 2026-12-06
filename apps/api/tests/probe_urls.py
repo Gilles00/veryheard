@@ -138,14 +138,14 @@ class Fail(ApiView):
 
 
 class Crash(ApiView):
-    """No database: fails with an exception whose text carries personal data, as a careless message might."""
+    """No database: fails with an exception whose message quotes an email, as a careless message might."""
 
     auth_mode = AuthMode.BEARER
     permission_classes: ClassVar = [IsAuthenticated]
     uses_database = False
 
     def post(self, request: Request) -> Response:
-        raise RuntimeError(f"failed for {request.data.get('email')} with {request.data.get('message')}")
+        raise RuntimeError(f"failed for {request.data.get('email')} at step 3")
 
 
 class LastStatement(ApiView):

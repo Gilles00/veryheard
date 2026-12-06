@@ -9,13 +9,14 @@ import logging
 from collections.abc import Iterator
 from typing import Any
 
+import psycopg
 import pytest
 import sentry_sdk
 from django.test import Client
 from sentry_sdk.transport import Transport
 
 from tests.conftest import TokenFactory, bearer
-from veryheard.core.logging import init_sentry, json_formatter, scrub, scrub_sentry_event
+from veryheard.core.logging import exception_message, init_sentry, json_formatter, scrub, scrub_sentry_event
 
 pytestmark = pytest.mark.urls("tests.probe_urls")
 
@@ -180,5 +181,36 @@ def test_sentry_events_from_a_failing_request_carry_no_personal_data(
     sentry_sdk.flush()
     sent = json.dumps(sentry.payloads, default=str)
     assert sentry.payloads, "the failure must reach Sentry"
+    # The crash keeps its type, message (redacted) and stack (D-207).
+    assert "RuntimeError" in sent
+    assert "failed for [email] at step 3" in sent
+    assert "probe_urls.py" in sent
+    # No token, email, code, body or cookie.
     for needle in (token, token.split(".")[1], EMAIL, "123456", "my order never arrived", "abc123secret"):
         assert needle not in sent, needle
+
+
+def test_crash_logs_keep_the_message_redacted(client: Client, make_token: TokenFactory, logs: Collect) -> None:
+    client.post(
+        "/probe/crash",
+        data={"email": EMAIL},
+        content_type="application/json",
+        secure=True,
+        **bearer(make_token()),
+    )
+    output = "\n".join(logs.lines)
+    assert "builtins.RuntimeError: failed for [email] at step 3" in output
+    assert EMAIL not in output
+
+
+def test_database_errors_keep_their_first_line_only() -> None:
+    error = psycopg.errors.UniqueViolation(
+        'duplicate key value violates unique constraint "profiles_handle_key"'
+        "\nDETAIL:  Key (handle)=(maya-chen) exists."
+    )
+    assert exception_message(error) == 'duplicate key value violates unique constraint "profiles_handle_key"'
+    event = {"exception": {"values": [{"type": "UniqueViolation", "module": "psycopg.errors", "value": str(error)}]}}
+    cleaned = scrub_sentry_event(event, {})
+    assert cleaned is not None
+    assert "maya-chen" not in json.dumps(cleaned)
+    assert "profiles_handle_key" in json.dumps(cleaned)
