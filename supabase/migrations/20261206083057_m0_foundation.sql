@@ -12,13 +12,13 @@ revoke all on schema app, private, audit from public;
 -- nobody until its migration grants it.
 alter default privileges for role postgres revoke execute on functions from public;
 
--- Extensions from the roadmap (M0.2). Versions are not pinned: Supabase installs its default.
+-- Extensions from the roadmap (M0.2), except pg_net (D-197). Versions are not pinned: Supabase installs its default.
 create extension if not exists pgcrypto with schema extensions;
 create extension if not exists pg_trgm with schema extensions;
 create extension if not exists vector with schema extensions;
 create extension if not exists pgmq;
 create extension if not exists pg_cron with schema pg_catalog;
-create extension if not exists pg_net with schema extensions;
+-- pg_net waits for M1.2b (D-197): on Supabase it lets anon and authenticated call net.http_get and net.http_post.
 
 -- Roles. Roles belong to the whole cluster and survive a database reset, so they are created only when missing.
 -- veryheard_api is the API's login: NOINHERIT and set-only memberships, so it can do nothing until it runs

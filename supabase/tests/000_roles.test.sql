@@ -124,13 +124,13 @@ select is(
   'veryheard_api cannot insert in app, private or audit without set role'
 );
 
--- Extensions from the roadmap (M0.2).
+-- Extensions from the roadmap (M0.2); pg_net waits for M1.2b (D-197).
 select has_extension('pgcrypto', 'pgcrypto is installed');
 select has_extension('pg_trgm', 'pg_trgm is installed');
 select has_extension('vector', 'vector is installed');
 select has_extension('pgmq', 'pgmq is installed');
 select has_extension('pg_cron', 'pg_cron is installed');
-select has_extension('pg_net', 'pg_net is installed');
+select hasnt_extension('pg_net', 'pg_net is not installed until M1.2b decides how request roles are kept from it (D-197)');
 
 -- HTTP calls, scheduled jobs and queues are for the database's own jobs, never for request roles.
 -- Lists role:schema pairs, so a failure names them.
@@ -148,6 +148,7 @@ from pg_catalog.pg_proc p
 join pg_catalog.pg_namespace n on n.oid = p.pronamespace
 cross join unnest(array['anon', 'authenticated']) as r(role)
 where n.nspname in ('net', 'cron', 'pgmq')
+  and pg_catalog.has_schema_privilege(r.role, n.oid, 'USAGE')
   and pg_catalog.has_function_privilege(r.role, p.oid, 'EXECUTE')
 order by 1;
 

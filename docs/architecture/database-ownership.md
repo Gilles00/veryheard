@@ -10,7 +10,7 @@ creates, alters or drops anything.
 | Schemas, tables, columns, indexes, constraints, enums | SQL migrations | `supabase/migrations/<timestamp>_m<N>_<what>.sql` |
 | RLS policies (tables, `realtime.messages`, `storage.objects`) | SQL migrations | same |
 | Command functions (`app.*`), helpers and system functions (`private.*`), triggers | SQL migrations | same |
-| `pg_cron` jobs, pgmq queues, buckets, Vault entries' *references*, extensions (`vector`, `pg_trgm`, `pgmq`, `pg_cron`, `pg_net`, `pgtap` in tests) | SQL migrations | same (extension versions are not pinned: Supabase installs the default) |
+| `pg_cron` jobs, pgmq queues, buckets, Vault entries' *references*, extensions (`vector`, `pg_trgm`, `pgmq`, `pg_cron`, `pg_net` from M1.2b (D-197), `pgtap` in tests) | SQL migrations | same (extension versions are not pinned: Supabase installs the default) |
 | Roles `veryheard_api`, `service_worker` and their grants | SQL migration (no passwords) | Passwords set once per environment by the user (`docs/delivery/runbooks/supabase.md`) |
 | Seed data needed in every environment (permission catalogue, role templates, industries, public milestones, workflow templates, plans) | SQL migrations (idempotent `insert … on conflict do nothing`) | same |
 | Local/dev-only sample data | `supabase/seed.sql` (CI) and `pnpm db:seed-users` (dev project) | never staging or production |
