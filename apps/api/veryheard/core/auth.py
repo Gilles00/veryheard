@@ -107,11 +107,12 @@ class JWKSCache:
         try:
             keys = _usable_keys(self._fetch(self._url))
         except Exception as exc:
-            log.warning("jwks_fetch_failed", error=type(exc).__name__)
+            # Error level: a Sentry event (D-208). At most one per minimum gap per instance, so an outage cannot flood.
+            log.error("jwks_fetch_failed", error=type(exc).__name__)
             raise KeysUnavailableError from exc
         if not keys:
             # An empty set (a project still on the shared secret, a bad body) must not sign everyone out: 503, not 401.
-            log.warning("jwks_without_usable_keys")
+            log.error("jwks_without_usable_keys")
             raise KeysUnavailableError
         self._keys = keys
         self._fetched_at = now

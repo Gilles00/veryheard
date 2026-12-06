@@ -7,16 +7,19 @@ from __future__ import annotations
 import json
 import logging
 from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
 
 import psycopg
 import pytest
 import sentry_sdk
 import structlog
+from django.db import OperationalError
 from django.test import Client
 from sentry_sdk.transport import Transport
 
-from tests.conftest import TokenFactory, bearer
+from tests.conftest import FakeJWKS, TokenFactory, bearer
+from veryheard.core import health
 from veryheard.core.errors import to_api_error
 from veryheard.core.logging import exception_message, init_sentry, json_formatter, scrub, scrub_sentry_event
 
@@ -283,3 +286,27 @@ def test_database_detail_lines_reach_sentry_nowhere(sentry: CapturingTransport) 
     assert "Maya Chen" not in sent
     assert "orgs_name_key" in sent
     assert events[0].get("breadcrumbs"), "the earlier line must ride along as a breadcrumb"
+
+
+def test_an_unreachable_key_set_is_a_sentry_event(
+    client: Client, make_token: TokenFactory, jwks: FakeJWKS, sentry: CapturingTransport
+) -> None:
+    jwks.fail = True
+    assert client.get("/probe/token", secure=True, **bearer(make_token())).status_code == 503
+    sentry_sdk.flush()
+    events = sentry_events(sentry)
+    assert [event["message"] for event in events] == ["jwks_fetch_failed"]
+
+
+def test_a_database_outage_seen_by_health_is_a_sentry_event(
+    client: Client, sentry: CapturingTransport, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    @contextmanager
+    def down(_claims: Any) -> Iterator[None]:
+        raise OperationalError("connection refused")
+        yield
+
+    monkeypatch.setattr(health, "request_transaction", down)
+    assert client.get("/v1/health", secure=True).status_code == 503
+    sentry_sdk.flush()
+    assert [event["message"] for event in sentry_events(sentry)] == ["health_database_failed"]

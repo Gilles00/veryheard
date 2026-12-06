@@ -37,7 +37,7 @@ class HealthView(ApiView):
             components["db"] = "ok"
             components["queues"] = "ok" if row and row[0] else "fail"
         except (DatabaseError, PoolTimeout) as exc:
-            log.warning("health_database_failed", error=type(exc).__name__)
+            log.error("health_database_failed", error=type(exc).__name__)  # a Sentry event (D-208)
         components["jwks"] = "ok" if get_jwks_cache().check() else "fail"
 
         failing = [name for name, state in components.items() if state != "ok"]
