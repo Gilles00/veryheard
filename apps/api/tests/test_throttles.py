@@ -85,7 +85,9 @@ def test_a_request_that_fails_after_the_throttle_is_still_counted(client: Client
 def test_ip_subjects_reach_the_database_only_as_an_hmac(client: Client, database: ProbeUsers) -> None:
     ip = an_ip()
     get(client, "/probe/throttled", ip)
-    keys = [key for (key,) in admin_query("select key from private.rate_limit_buckets where key like 'probe_tiny:%'")]
+    keys = [
+        key for (key,) in admin_query("select key from private.rate_limit_buckets where key like %s", ("probe_tiny:%",))
+    ]
     assert keys
     assert not [key for key in keys if ip in key]
     assert throttles.limit_key("probe_tiny", "ip", ip) in keys
