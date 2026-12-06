@@ -154,7 +154,7 @@ test('link takes no ref of its own and links veryheard-dev', async () => {
 test('query is always read-only, targets veryheard-dev and needs no database password', async () => {
   const r = await run(setup({ envFile: devEnv }), ['query', 'select 1']);
   assert.equal(r.code, 0, r.stderr);
-  assert.match(r.calls, new RegExp(`^ARGS db query --remote=${DEV_REF} --read-only select 1$`, 'm'));
+  assert.match(r.calls, new RegExp(`^ARGS db query --remote=${DEV_REF} --read-only=true select 1$`, 'm'));
   assert.match(r.calls, /^PW none$/m);
 });
 
@@ -191,9 +191,12 @@ test('an unknown command prints the usage', async () => {
   assert.match(r.stderr, /usage:/);
 });
 
-test('query refuses --read-only=false and any flag outside its list', async () => {
+test('query refuses its own --read-only in any form, --debug and any flag outside its list', async () => {
   for (const args of [
     ['query', '--read-only=false', 'drop schema app cascade'],
+    ['query', '--read-only', 'no', 'drop schema app cascade'],
+    ['query', '--read-only'],
+    ['query', '--debug', 'select 1'],
     ['query', '--project-id', STAGING_REF, 'select 1'],
     ['query', '-f', '--remote=x'],
     ['query', '-f'],
@@ -204,10 +207,19 @@ test('query refuses --read-only=false and any flag outside its list', async () =
   }
 });
 
+test('a leading false/no cannot turn read-only off: the guard passes --read-only=true with its value', async () => {
+  const r = await run(setup({ envFile: devEnv }), ['query', 'false', 'drop schema app cascade']);
+  assert.equal(r.code, 0, r.stderr);
+  assert.match(
+    r.calls,
+    new RegExp(`^ARGS db query --remote=${DEV_REF} --read-only=true false drop schema app cascade$`, 'm'),
+  );
+});
+
 test('query accepts a SQL file', async () => {
   const r = await run(setup({ envFile: devEnv }), ['query', '-f', 'check.sql']);
   assert.equal(r.code, 0, r.stderr);
-  assert.match(r.calls, new RegExp(`^ARGS db query --remote=${DEV_REF} --read-only -f check\\.sql$`, 'm'));
+  assert.match(r.calls, new RegExp(`^ARGS db query --remote=${DEV_REF} --read-only=true -f check\\.sql$`, 'm'));
 });
 
 test('push, types and link refuse positional arguments and foreign flags', async () => {

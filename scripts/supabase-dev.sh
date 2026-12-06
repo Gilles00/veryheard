@@ -45,11 +45,13 @@ env_value() {
 # The only flags each command accepts. Anything else that starts with "-" is refused, so no flag, alias or `=value`
 # form (--remote, --linked=true, --project-id, --db-url, --workdir, --profile, --read-only=false, `--` …) can pick
 # another target or turn a check off.
+# No --debug anywhere: debug output could include connection details. query takes no --read-only of its own: the
+# guard always passes --read-only=true (with an explicit value the CLI never reads the next argument as the flag's).
 allowed_flags() {
   case $cmd in
-    push) printf '%s' '--dry-run --include-all --include-roles --yes --debug' ;;
-    query) printf '%s' '--read-only --file -f --debug' ;;
-    *) printf '%s' '--debug' ;;
+    push) printf '%s' '--dry-run --include-all --include-roles --yes' ;;
+    query) printf '%s' '--file -f' ;;
+    *) printf '%s' '' ;;
   esac
 }
 
@@ -59,8 +61,9 @@ takes_positionals() {
 }
 
 check_args() {
-  local allowed a expect_value=0
-  allowed=" $(allowed_flags) "
+  local allowed allowed_list a expect_value=0
+  allowed_list=$(allowed_flags)
+  allowed=" $allowed_list "
   for a in "$@"; do
     if [[ $expect_value == 1 ]]; then
       expect_value=0
@@ -68,10 +71,10 @@ check_args() {
       continue
     fi
     case $a in
-      --file=?*) [[ $cmd == query ]] || die "$a is not allowed: the guard chooses the target ($DEV_PROJECT_NAME); $cmd accepts only: $(allowed_flags)" ;;
+      --file=?*) [[ $cmd == query ]] || die "$a is not allowed: the guard chooses the target ($DEV_PROJECT_NAME); $cmd accepts only: ${allowed_list:-no flags}" ;;
       -*)
         [[ $allowed == *" $a "* ]] ||
-          die "$a is not allowed: the guard chooses the target ($DEV_PROJECT_NAME); $cmd accepts only: $(allowed_flags)"
+          die "$a is not allowed: the guard chooses the target ($DEV_PROJECT_NAME); $cmd accepts only: ${allowed_list:-no flags}"
         [[ $a == -f || $a == --file ]] && expect_value=1
         ;;
       *) takes_positionals || die "$cmd takes no arguments besides its flags (got: $a)" ;;
@@ -114,7 +117,9 @@ case $cmd in
 esac
 check_args "$@"
 
-# Supabase environment variables from the shell could change the target or answer prompts; only the login token stays.
+# Supabase environment variables from the shell could change the target or answer prompts; only the login token
+# stays. The CLI still reads SUPABASE_* from .env files at the root and in supabase/, but the --remote flag the guard
+# passes outranks them, and the CLI ignores SUPABASE_YES from a file.
 for v in $(compgen -e); do
   case $v in
     SUPABASE_ACCESS_TOKEN) ;;
@@ -148,14 +153,14 @@ case $cmd in
   types)
     tmp=$(mktemp)
     trap 'rm -f "$tmp"' EXIT
-    supabase gen types --lang typescript --remote="$REF" --schema app "$@" >"$tmp"
+    command supabase gen types --lang typescript --remote="$REF" --schema app "$@" >"$tmp"
     mkdir -p "$(dirname "$TYPES_FILE")"
     mv "$tmp" "$TYPES_FILE"
     trap - EXIT
     printf 'supabase-dev: wrote %s\n' "$TYPES_FILE"
     ;;
   query)
-    exec supabase db query --remote="$REF" --read-only "$@"
+    exec supabase db query --remote="$REF" --read-only=true "$@"
     ;;
   reset-dev)
     { : </dev/tty; } 2>/dev/null || die "reset-dev needs a terminal: a person runs it, never a script or an agent"
