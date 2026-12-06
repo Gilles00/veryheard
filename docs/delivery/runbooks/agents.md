@@ -36,7 +36,7 @@ not repeat it.
    tests (isolation, layers, authz, two-step) are written from the contract and the rules before the implementation
    and committed first, so they test what the contract promises rather than what the code does. Every migration, RLS
    change and command function is its own PR (D-052).
-3. Run the full checks (`pnpm lint`, `typecheck`, `test`, `db:test`, `api:test`, `contracts:check`).
+3. Run the full checks (`pnpm lint`, `typecheck`, `test`, `api:test`, `contracts:check`); pgTAP runs in CI (D-195).
 4. Review per D-191: `reviewer` on every code PR, plus `security-reviewer` where it applies; none for docs-only PRs.
    Fix every P0/P1, re-check only the fix commits, open the PR and post the final report as a comment
    (`code-review.md`). Stop.

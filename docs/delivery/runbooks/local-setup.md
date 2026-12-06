@@ -61,7 +61,8 @@ Supabase allows two active free projects per person across all organisations whe
 projects do not count. Settings per project: `docs/delivery/runbooks/supabase.md`.
 
 1. `veryheard-dev`, before M0.2. Keep its ref and database password in a password manager and in the root
-   `.env.local` (`SUPABASE_DEV_PROJECT_REF`, `SUPABASE_DEV_DB_PASSWORD`).
+   `.env.local` (`SUPABASE_DEV_PROJECT_REF`, `SUPABASE_DEV_DB_PASSWORD`): `cp .env.example .env.local`, then fill in the
+   two values yourself (agents never read or write `.env` files).
 2. `supabase login`, then `pnpm db:link` once M0.2 has added `scripts/supabase-dev.sh` (it refuses every other
    project).
 3. After M0.2: set the `veryheard_api` password on dev (`docs/delivery/runbooks/supabase.md`) and put the pooler URL
