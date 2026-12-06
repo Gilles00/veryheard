@@ -5,7 +5,7 @@ System tables no client and no customer-facing code ever reads. Created in M0–
 | Table | Columns | Used by | Retention |
 |---|---|---|---|
 | `private.idempotency_keys` | `actor_id uuid` (from `private.uid()`), `route text` (method and the path as requested, path parameters included, 1–200 characters), `key uuid`, `request_hash text` (SHA-256 hex of the request), `status_code smallint` (2xx only), `response jsonb`, `created_at`; PK `(actor_id, route, key)`; index `created_at` | API idempotency (D-115, D-199) | 24 hours |
-| `private.rate_limit_buckets` | `key text` PK (`<scope>:<subject>`, below), `hits timestamptz[]` (times of the allowed requests still inside the window, oldest first; at most the limit, never over 1000), `expires_at` (when the newest counted request leaves the window); index `expires_at` | `private.rate_limit_hit` (D-131, D-199) | Swept hourly once expired |
+| `private.rate_limit_buckets` | `key text` (`<scope>:<subject>`, below), `hit_limit int` (1–1000), `window_seconds int` (1–604800); PK `(key, hit_limit, window_seconds)`; `hits timestamptz[]` (times of the allowed requests still inside the window, oldest first; at most `hit_limit`), `expires_at` (when the newest counted request leaves the window); index `expires_at` | `private.rate_limit_hit` (D-131, D-199) | Swept hourly once expired |
 | `private.request_nonces` | `nonce text` PK (16–256 characters), `seen_at`; index `seen_at` | `/internal/*` replay check (`private.nonce_seen`, D-199) | 15 minutes |
 | `private.provider_inbox` | `provider`, `provider_event_id`, `org_id?`, `payload jsonb`, `received_at`, `processed_at?`, `attempts`, `error?`; unique `(provider, provider_event_id)` | `webhook-ingest`, `jobs.inbox` | 30 days after processing (payload nulled after 7 days) |
 | `private.event_routes` | `event_type`, `queue`, `is_active` | Outbox trigger → pgmq | Config |
@@ -29,7 +29,9 @@ Request pipeline functions).
   (an `@`, a space) is refused.
 - **Limits are exact** (D-199): at most `p_limit` allowed requests in any period of `p_window_seconds`, counted per
   key; refused requests do not count. The limiter records each allowed request's time, so a burst cannot be followed
-  by more requests as time passes, as a token bucket would allow.
+  by more requests as time passes, as a token bucket would allow. Each limit gets its own scope; even so, a count is
+  kept per key, limit and window, so a second limit used on the same key can never shorten or reset the first, and a
+  changed limit (S13) starts a new count when it takes effect.
 - **Idempotency** keys are per caller and per `route`, which is the method and the concrete path
   (`POST /v1/orgs/<org_id>/cases`), so the same key under another organisation is a new key. It runs inside the
   request's one transaction (`docs/architecture/api-boundary.md` §2 steps 6–7): a
