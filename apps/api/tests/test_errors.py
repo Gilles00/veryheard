@@ -108,6 +108,18 @@ def test_malformed_json_is_bad_request(client: Client, make_token: TokenFactory)
     assert_problem(response, 400, "BAD_REQUEST")
 
 
+def test_deeply_nested_json_is_bad_request_not_an_error(
+    client: Client, make_token: TokenFactory, caplog: pytest.LogCaptureFixture
+) -> None:
+    body = "[" * 100_000 + "]" * 100_000
+    with caplog.at_level("ERROR"):
+        response = client.post(
+            "/probe/body", data=body, content_type="application/json", secure=True, **bearer(make_token())
+        )
+    assert_problem(response, 400, "BAD_REQUEST")
+    assert not [record for record in caplog.records if record.levelname == "ERROR"]
+
+
 def test_a_body_that_is_not_json_is_415(client: Client, make_token: TokenFactory) -> None:
     response = client.post(
         "/probe/body", data="a=b", content_type="application/x-www-form-urlencoded", secure=True, **bearer(make_token())

@@ -109,7 +109,7 @@ def test_every_endpoint_declares_authentication_and_permissions() -> None:
 def test_json_only() -> None:
     framework = settings.REST_FRAMEWORK
     assert framework["DEFAULT_RENDERER_CLASSES"] == ["rest_framework.renderers.JSONRenderer"]
-    assert framework["DEFAULT_PARSER_CLASSES"] == ["rest_framework.parsers.JSONParser"]
+    assert framework["DEFAULT_PARSER_CLASSES"] == ["veryheard.core.parsers.JSONParser"]
     assert framework["DEFAULT_PERMISSION_CLASSES"] == ["rest_framework.permissions.IsAuthenticated"]
     assert framework["UNAUTHENTICATED_USER"] is None
     assert framework["DEFAULT_METADATA_CLASS"] is None
