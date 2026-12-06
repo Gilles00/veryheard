@@ -23,8 +23,10 @@ builds each one.
   support access).
 - `is_my_conversation(p_id)`, `is_my_case(p_id)`: customer visibility via `contacts.user_id = private.uid()`.
 - `is_platform(p_role) → bool`, `has_support_access(p_org_id, p_kind, p_id) → bool` (logs the read).
-- `aal2() → bool`: `(auth.jwt() ->> 'aal') = 'aal2'` (M1.1); from M1.4 also true when `private.session_step_ups` has an
-  unexpired `step_up` row for the JWT's `session_id` and `sub` (D-164). Never true for a `recovery_setup` row.
+- `aal2() → bool`: the `aal` claim is `aal2` (M1.1); from M1.4 also true when `private.session_step_ups` has an
+  unexpired `step_up` row for the JWT's `session_id` and `sub` (D-164). Never true for a `recovery_setup` row. It reads
+  `aal` and `session_id` from `request.jwt.claims` with `pg_catalog`-qualified casts, as `private.uid()` reads `sub`,
+  never through `auth.jwt()` (D-199 point 6).
 - `next_case_no(p_org_id) → bigint`.
 - `working_minutes_between(p_calendar_id, p_from, p_to) → int` (business calendars and holidays).
 - `recompute_timers(p_case_id, p_now)`, `run_escalations(p_now)` (job only), `auto_close_cases(p_now)` (job only).
