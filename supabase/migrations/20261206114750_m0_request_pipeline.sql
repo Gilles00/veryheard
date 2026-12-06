@@ -21,11 +21,15 @@ create table private.idempotency_keys (
 );
 create index idempotency_keys_created_at_idx on private.idempotency_keys (created_at);
 
+-- One count per key, limit and window, so a second limit used on a key can never shorten or reset the first.
 -- hits: times of the allowed requests still inside the window, oldest first. expires_at: when the newest leaves it.
 create table private.rate_limit_buckets (
-  key text primary key check (length(key) <= 200 and key ~ '^[a-z][a-z0-9_]*:[A-Za-z0-9_.:-]+$'),
-  hits timestamptz[] not null check (cardinality(hits) <= 1000),
-  expires_at timestamptz not null
+  key text not null check (length(key) <= 200 and key ~ '^[a-z][a-z0-9_]*:[A-Za-z0-9_.:-]+$'),
+  hit_limit integer not null check (hit_limit between 1 and 1000),
+  window_seconds integer not null check (window_seconds between 1 and 604800),
+  hits timestamptz[] not null check (cardinality(hits) <= hit_limit),
+  expires_at timestamptz not null,
+  primary key (key, hit_limit, window_seconds)
 );
 create index rate_limit_buckets_expires_at_idx on private.rate_limit_buckets (expires_at);
 
@@ -100,16 +104,16 @@ begin
   end if;
   v_window := pg_catalog.make_interval(secs => p_window_seconds);
 
-  -- The row lock makes concurrent requests on one key count one after another. If the sweep deletes the row between
+  -- The row lock makes concurrent requests on one count go one after another. If the sweep deletes the row between
   -- the insert and the lock, the select finds nothing and the loop inserts it again.
   loop
-    insert into private.rate_limit_buckets (key, hits, expires_at)
-    values (p_key, '{}', v_now)
-    on conflict (key) do nothing;
+    insert into private.rate_limit_buckets (key, hit_limit, window_seconds, hits, expires_at)
+    values (p_key, p_limit, p_window_seconds, '{}', v_now)
+    on conflict (key, hit_limit, window_seconds) do nothing;
 
     select b.hits into v_hits
     from private.rate_limit_buckets b
-    where b.key = p_key
+    where b.key = p_key and b.hit_limit = p_limit and b.window_seconds = p_window_seconds
     for update;
     exit when found;
 
@@ -142,7 +146,7 @@ begin
   update private.rate_limit_buckets b
   set hits = v_hits,
       expires_at = (select pg_catalog.max(u.h) from pg_catalog.unnest(v_hits) as u(h)) + v_window
-  where b.key = p_key;
+  where b.key = p_key and b.hit_limit = p_limit and b.window_seconds = p_window_seconds;
 end;
 $$;
 
