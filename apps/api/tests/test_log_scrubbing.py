@@ -20,8 +20,16 @@ from sentry_sdk.transport import Transport
 
 from tests.conftest import FakeJWKS, TokenFactory, bearer
 from veryheard.core import health
+from veryheard.core import logging as veryheard_logging
 from veryheard.core.errors import to_api_error
-from veryheard.core.logging import exception_message, init_sentry, json_formatter, scrub, scrub_sentry_event
+from veryheard.core.logging import (
+    RepeatLimiter,
+    exception_message,
+    init_sentry,
+    json_formatter,
+    scrub,
+    scrub_sentry_event,
+)
 
 pytestmark = pytest.mark.urls("tests.probe_urls")
 
@@ -159,6 +167,7 @@ class CapturingTransport(Transport):
 @pytest.fixture
 def sentry(monkeypatch: pytest.MonkeyPatch) -> Iterator[CapturingTransport]:
     """The real init_sentry (options, integrations, scrubbers) with a transport that keeps what would be sent."""
+    monkeypatch.setattr(veryheard_logging, "sentry_repeats", RepeatLimiter(clock=Clock()))
     transport = CapturingTransport()
     real_init = sentry_sdk.init
     monkeypatch.setattr(
@@ -310,3 +319,64 @@ def test_a_database_outage_seen_by_health_is_a_sentry_event(
     assert client.get("/v1/health", secure=True).status_code == 503
     sentry_sdk.flush()
     assert [event["message"] for event in sentry_events(sentry)] == ["health_database_failed"]
+
+
+class Clock:
+    def __init__(self) -> None:
+        self.now = 1000.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+def test_repeats_of_one_error_send_one_event_per_minute(sentry: CapturingTransport) -> None:
+    clock = veryheard_logging.sentry_repeats.clock
+    log = structlog.get_logger("veryheard.test")
+    for _ in range(5):
+        log.error("database_unavailable", error="OperationalError")
+    sentry_sdk.flush()
+    assert len(sentry_events(sentry)) == 1
+    assert sentry_events(sentry)[0]["contexts"]["log"]["repeats_held_back"] == 0
+
+    clock.now += 61  # type: ignore[attr-defined]
+    log.error("database_unavailable", error="OperationalError")
+    sentry_sdk.flush()
+    events = sentry_events(sentry)
+    assert len(events) == 2
+    assert events[1]["contexts"]["log"]["repeats_held_back"] == 4
+
+
+def test_different_errors_in_one_minute_are_each_reported(sentry: CapturingTransport) -> None:
+    log = structlog.get_logger("veryheard.test")
+    log.error("database_unavailable")
+    log.error("database_pool_timeout")
+    sentry_sdk.flush()
+    assert sorted(event["message"] for event in sentry_events(sentry)) == [
+        "database_pool_timeout",
+        "database_unavailable",
+    ]
+
+
+def test_two_different_crashes_in_one_minute_are_both_reported(sentry: CapturingTransport) -> None:
+    def crash(kind: type[Exception]) -> None:
+        try:
+            raise kind("boom")
+        except Exception as exc:  # noqa: BLE001
+            to_api_error(exc)
+
+    crash(KeyError)
+    crash(ValueError)
+    crash(ValueError)  # the same crash again, same place: held back
+    sentry_sdk.flush()
+    types = [event["exception"]["values"][-1]["type"] for event in sentry_events(sentry)]
+    assert types == ["KeyError", "ValueError"]
+
+
+def test_the_limiter_forgets_old_keys_when_full() -> None:
+    clock = Clock()
+    limiter = RepeatLimiter(window_seconds=60, max_keys=2, clock=clock)
+    assert limiter.admit("a") == 0
+    assert limiter.admit("b") == 0
+    assert limiter.admit("c") == 0  # full: the oldest goes
+    assert len(limiter._seen) == 2
+    assert limiter.admit("c") is None

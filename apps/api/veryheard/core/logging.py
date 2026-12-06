@@ -10,6 +10,8 @@ from __future__ import annotations
 import logging
 import re
 import sys
+import threading
+import time
 import traceback
 from collections.abc import Callable, MutableMapping
 from typing import Any, cast
@@ -152,21 +154,68 @@ _SENTRY_LEVELS = frozenset({"error", "critical", "exception", "fatal"})
 _NOT_SENT = ("django.request",)
 
 
+class RepeatLimiter:
+    """One Sentry event per key per window (D-209), counting the repeats it holds back. Per instance: Vercel instances
+    share no memory, so N warm instances send at most N events per key per window."""
+
+    def __init__(self, window_seconds: float = 60.0, max_keys: int = 1000, clock: Callable[[], float] = time.monotonic):
+        self.window = window_seconds
+        self.max_keys = max_keys
+        self.clock = clock
+        self._lock = threading.Lock()
+        self._seen: dict[str, tuple[float, int]] = {}  # key -> (when last sent, repeats held back since)
+
+    def admit(self, key: str) -> int | None:
+        """None: hold this one back. Otherwise send it, with the number of repeats held back since the last one."""
+        now = self.clock()
+        with self._lock:
+            last = self._seen.get(key)
+            if last is not None and now - last[0] < self.window:
+                self._seen[key] = (last[0], last[1] + 1)
+                return None
+            if last is None and len(self._seen) >= self.max_keys:
+                # Forget keys whose window has passed; if all are recent, the oldest goes.
+                expired = [name for name, (sent, _) in self._seen.items() if now - sent >= self.window]
+                for name in expired or [min(self._seen, key=lambda name: self._seen[name][0])]:
+                    del self._seen[name]
+            self._seen[key] = (now, 0)
+            return last[1] if last is not None else 0
+
+
+sentry_repeats = RepeatLimiter()
+
+
+def _sentry_key(event_dict: MutableMapping[str, Any], exc: BaseException | None) -> str:
+    """The error's name: the line's event name and, for an exception, its type and where it was raised, so two
+    different crashes in one minute are both reported."""
+    name = str(event_dict.get("event", ""))
+    if exc is None:
+        return name
+    frames = traceback.extract_tb(exc.__traceback__)
+    where = f"{frames[-1].filename}:{frames[-1].lineno}" if frames else ""
+    return f"{name}|{type(exc).__module__}.{type(exc).__qualname__}|{where}"
+
+
 def send_errors_to_sentry(_logger: Any, method: str, event_dict: MutableMapping[str, Any]) -> MutableMapping[str, Any]:
-    """structlog processor: every error-level line becomes one Sentry event (D-207). With an exception, the event
-    carries its type, message and stack; without one, the line's event name is the message, so repeats group into one
-    issue. The line's other fields ride along as context, scrubbed. Runs while the exception is still an object, before
-    format_exception turns it into text, and before the log record exists."""
+    """structlog processor: error-level lines become Sentry events (D-208), at most one per error name per minute
+    (D-209). With an exception, the event carries its type, message and stack; without one, the line's event name is
+    the message, so repeats group into one issue. The line's other fields ride along as context, scrubbed, with the
+    number of repeats held back since the last event. Runs while the exception is still an object, before
+    format_exception turns it into text, and before the log record exists. The log line itself is always written."""
     if method not in _SENTRY_LEVELS or str(event_dict.get("logger", "")).startswith(_NOT_SENT):
         return event_dict
     if not sentry_sdk.get_client().is_active():
         return event_dict
     exc = _exception(event_dict.get("exc_info"))
+    held_back = sentry_repeats.admit(_sentry_key(event_dict, exc))
+    if held_back is None:
+        return event_dict
     fields = {key: value for key, value in event_dict.items() if not key.startswith("_") and key not in {"exc_info"}}
-    context = scrub(None, method, fields)
+    context = dict(scrub(None, method, fields))
+    context["repeats_held_back"] = held_back
     with sentry_sdk.new_scope() as scope:
         scope.set_tag("log_event", redact(str(event_dict.get("event", ""))))
-        scope.set_context("log", dict(context))
+        scope.set_context("log", context)
         if exc is not None:
             sentry_sdk.capture_exception(exc)
         else:
