@@ -152,7 +152,10 @@ def test_a_key_of_another_algorithm_in_the_jwks_is_never_used(
 def test_an_es256_key_published_with_another_alg_label_is_not_used(
     client: Client, make_token: TokenFactory, jwks: FakeJWKS, signing_keys: SigningKeys
 ) -> None:
-    jwks.keys = [public_jwk(signing_keys.current, "kid-current", alg="ES384")]
+    jwks.keys = [
+        public_jwk(signing_keys.current, "kid-current", alg="ES384"),
+        public_jwk(signing_keys.standby, "kid-standby"),
+    ]
     assert_not_authenticated(get(client, "/probe/token", **bearer(make_token())))
 
 
@@ -239,6 +242,41 @@ def test_unreachable_key_set_after_expiry_is_503_not_stale_keys(
     jwks.fail = True
     jwks.now += 601
     assert_problem(get(client, "/probe/token", **bearer(make_token())), 503, "UPSTREAM_UNAVAILABLE")
+
+
+def test_a_key_set_without_usable_keys_is_503_not_401(client: Client, make_token: TokenFactory, jwks: FakeJWKS) -> None:
+    """A project still on the shared secret, or a bad body, must not sign every user out."""
+    jwks.keys = []
+    assert_problem(get(client, "/probe/token", **bearer(make_token())), 503, "UPSTREAM_UNAVAILABLE")
+
+
+def test_an_empty_refresh_keeps_the_keys_still_in_date(
+    client: Client, make_token: TokenFactory, signing_keys: SigningKeys, jwks: FakeJWKS
+) -> None:
+    assert get(client, "/probe/token", **bearer(make_token())).status_code == 200
+    kept = list(jwks.keys)
+    jwks.keys = []
+    jwks.now += 60
+    # An unknown kid triggers a refresh that comes back empty: 503, and the cached keys stay usable.
+    unknown = make_token(key=signing_keys.rogue, kid="kid-unknown")
+    assert_problem(get(client, "/probe/token", **bearer(unknown)), 503, "UPSTREAM_UNAVAILABLE")
+    jwks.keys = kept
+    assert get(client, "/probe/token", **bearer(make_token())).status_code == 200
+
+
+def test_an_outage_makes_a_bounded_number_of_fetches(client: Client, make_token: TokenFactory, jwks: FakeJWKS) -> None:
+    assert get(client, "/probe/token", **bearer(make_token())).status_code == 200
+    jwks.fail = True
+    jwks.now += 601
+    for _ in range(10):
+        assert_problem(get(client, "/probe/token", **bearer(make_token())), 503, "UPSTREAM_UNAVAILABLE")
+    assert jwks.fetches == 2
+    jwks.now += 31
+    get(client, "/probe/token", **bearer(make_token()))
+    assert jwks.fetches == 3
+    jwks.fail = False
+    jwks.now += 31
+    assert get(client, "/probe/token", **bearer(make_token())).status_code == 200
 
 
 def test_cache_parses_only_es256_p256_signing_keys(signing_keys: SigningKeys) -> None:

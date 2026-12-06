@@ -102,6 +102,7 @@ class JWKSCache:
         self._last_attempt: float | None = None
 
     def _refresh(self, now: float) -> None:
+        """Replaces the keys only with a set that holds at least one usable key; otherwise raises and keeps them."""
         self._last_attempt = now
         try:
             keys = _usable_keys(self._fetch(self._url))
@@ -109,16 +110,22 @@ class JWKSCache:
             log.warning("jwks_fetch_failed", error=type(exc).__name__)
             raise KeysUnavailableError from exc
         if not keys:
+            # An empty set (a project still on the shared secret, a bad body) must not sign everyone out: 503, not 401.
             log.warning("jwks_without_usable_keys")
+            raise KeysUnavailableError
         self._keys = keys
         self._fetched_at = now
 
     def _ensure_fresh(self, now: float) -> None:
-        if self._fetched_at is None or now - self._fetched_at >= self._ttl:
-            # No stale keys: a key Supabase removed must stop working once the cache would have expired.
-            self._keys = {}
-            self._fetched_at = None
-            self._refresh(now)
+        if self._fetched_at is not None and now - self._fetched_at < self._ttl:
+            return
+        # No stale keys: a key Supabase removed must stop working once the cache would have expired.
+        self._keys = {}
+        self._fetched_at = None
+        # During an outage, fetch at most once per minimum gap; the requests in between get 503 without waiting.
+        if self._last_attempt is not None and now - self._last_attempt < self._min_refresh:
+            raise KeysUnavailableError
+        self._refresh(now)
 
     def get_key(self, kid: str) -> jwt.PyJWK:
         now = self._clock()
