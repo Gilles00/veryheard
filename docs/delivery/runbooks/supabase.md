@@ -7,8 +7,8 @@ organisations: D-145.
 
 | Project | Plan | Used by |
 |---|---|---|
-| `veryheard-dev` | Free (Free Plan organisation) | Local development through the guard script |
-| `veryheard-staging` | Free (same Free Plan organisation) | Staging; Vercel previews read it |
+| `veryheard-dev` | Free (Free Plan organisation) | Local development through the guard script; API previews until M0.10 (D-202) |
+| `veryheard-staging` | Free (same Free Plan organisation) | Staging; Vercel previews read it from M0.10 |
 | `veryheard-prod` | Pro + PITR add-on (Pro organisation) | Production |
 
 ## One-time settings per project (Gordon)
@@ -33,7 +33,10 @@ organisations: D-145.
    Never type a plain password into an `alter role` statement: logs and the editor's history would keep it. Use the
    **Supavisor transaction pooler** URL with user `veryheard_api.<ref>`.
 4. **Storage**: buckets come from migrations; check that no bucket is public except `public-assets`.
-5. **Network**: SSL enforcement on; consider network restrictions when static egress exists.
+5. **Network**: SSL enforcement on; consider network restrictions when static egress exists. The API checks the
+   server's certificate (`sslmode=verify-full`, D-206) against `apps/api/veryheard/certs/supabase-ca.crt`; if
+   Supabase announces a new root CA, download it from Project Settings → Database → SSL Configuration and replace the
+   file in a PR before the old one expires (a test fails once it has).
 6. **Backups**: PITR on production; nightly R2 backups via `backup.yml`.
 7. **Secrets for edge functions**: set by `deploy.yml` from GitHub Environment secrets.
 

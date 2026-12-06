@@ -6,7 +6,7 @@
 |---|---|---|---|---|
 | Local | `pnpm dev` (three Next.js apps), `pnpm api:dev` (Django), against the dev project | `veryheard-dev` (cloud, D-053), ref in `.env.local` | `dev` flavour on a simulator / device | Claude Code through `scripts/supabase-dev.sh` |
 | CI | GitHub Actions runner | `supabase start` (local stack on the runner, Postgres 17) | Flutter tests only | Every PR |
-| Preview | Vercel preview per PR (web apps and API) | **Staging** database, read-mostly; PRs with migrations are tested against dev, not previews | — | Vercel Git integration |
+| Preview | Vercel preview per PR (web apps and API) | **Staging** database, read-mostly, from M0.10; until then API previews read `veryheard-dev` (D-202). PRs with migrations are tested against dev, not previews | — | Vercel Git integration |
 | Staging | `staging.veryheard.com`, `work.staging…`, `console.staging…`, `api.staging.veryheard.com` | `veryheard-staging` (Free, D-145) | `staging` flavour: TestFlight, Play internal | `deploy.yml` (staging) after `ci-ok` on `develop` |
 | Production | `veryheard.com`, `work.veryheard.com`, `console.veryheard.com`, `api.veryheard.com` | `veryheard-prod` (Pro + PITR) | `prod` flavour in the stores | `deploy.yml` (production) after `ci-ok` on `main`, with approval |
 
@@ -42,10 +42,10 @@ Region: Supabase `eu-west-1` (Ireland); Vercel Functions `dub1` (Dublin) (D-125,
 |---|---|---|---|
 | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | all web apps (`NEXT_PUBLIC_` prefix), Flutter, API | No | D-111 |
 | `SUPABASE_JWKS_URL`, `SUPABASE_JWT_ISSUER` | API | No | D-128 |
-| `DATABASE_URL` (Supavisor transaction pooler, user `veryheard_api`) | API | Yes | D-113 |
+| `DATABASE_URL` (Supavisor transaction pooler, user `veryheard_api`) | API | Yes | D-113; connected with `sslmode=verify-full` against the bundled Supabase root CA (D-206); a URL asking for a weaker `sslmode` is refused |
 | `SUPABASE_SECRET_KEY` | API (storage signing, auth admin for deletion), edge functions | Yes | Never in clients |
 | `API_BASE_URL` | web apps, Flutter | No | `https://api.veryheard.com/v1` |
-| `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS` | API | Key yes | — |
+| `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS` | API | Key yes | Previews add Vercel's `VERCEL_URL` and `VERCEL_BRANCH_URL` to the allowed hosts themselves |
 | `INTERNAL_JOBS_HMAC_SECRET` | API + Vault (for `pg_net`) | Yes | Rotation dual-key |
 | `CRON_SECRET` | API (Vercel Cron) | Yes | Vercel-managed |
 | `TURNSTILE_SITE_KEY_*` / `TURNSTILE_SECRET_KEY` | web apps, Flutter / API, Supabase Auth settings | Secret yes | Per app and environment |
@@ -64,6 +64,6 @@ Region: Supabase `eu-west-1` (Ireland); Vercel Functions `dub1` (Dublin) (D-125,
 | Per-company channel tokens | Supabase Vault only | Yes | D-023 |
 | Per-company AI provider keys (bring your own key) | Supabase Vault only; read only by the gateway's key loader | Yes | D-179 |
 | Deploy credentials (`SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_REF`, `SUPABASE_DB_PASSWORD`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID_*`) and the edge-function secrets `deploy.yml` sets (`STRIPE_WEBHOOK_SECRET`, `META_APP_SECRET`, `SEND_EMAIL_HOOK_SECRET`, `BREVO_API_KEY`, `BREVO_WEBHOOK_TOKEN`), each environment holding its own values | GitHub Environments `staging`, `production`; forwarded by name to `deploy.yml` (`docs/delivery/runbooks/ci-cd.md`) | Yes | D-055 |
-| `SUPABASE_DEV_PROJECT_REF`, `SUPABASE_DEV_DB_PASSWORD`, `DEV_TEST_PASSWORD` | root `.env.local` (guard script) | Password yes | Never in CI |
+| `SUPABASE_DEV_PROJECT_REF`, `SUPABASE_DEV_DB_PASSWORD`, `DEV_TEST_PASSWORD`, `SUPABASE_DEV_PUBLISHABLE_KEY`, `VERCEL_AUTOMATION_BYPASS_SECRET` | root `.env.local` (guard script, dev test users, spike scripts against API previews) | Passwords and the bypass secret yes | Never in CI |
 
 Rotation and ownership: `docs/delivery/runbooks/secrets-and-rotation.md`.

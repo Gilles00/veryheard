@@ -37,6 +37,7 @@ export default tseslint.config(
       '**/coverage/**',
       'packages/api-client/**',
       'apps/mobile/**',
+      'apps/api/**',
       'docs/**',
       '.claude/**',
       '.github/**',

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "django",
+  "installCommand": "uv sync --locked --no-dev --no-editable",
+  "buildCommand": "python manage.py check",
+  "regions": ["dub1"],
+  "functions": {
+    "veryheard/wsgi.py": {
+      "maxDuration": 60,
+      "excludeFiles": "{tests/**,.venv/**,**/__pycache__/**,.mypy_cache/**,.ruff_cache/**,.pytest_cache/**}"
+    }
+  },
+  "git": {
+    "deploymentEnabled": {
+      "main": false,
+      "develop": false
+    }
+  }
+}

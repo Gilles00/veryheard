@@ -23,9 +23,10 @@ repository settings only through a prompt Gordon approves (D-188).
    reviewers apply (D-191), and your questions. Wait for answers to blocking questions.
 3. Build on a branch in this order: contract → security tests from the contract (committed before the
    implementation) → migration → API → UI. Commit in the format of `docs/delivery/runbooks/git-and-prs.md`.
-4. Run the checks, then review per D-191: `reviewer` on every code PR, plus `security-reviewer` for auth, two-step
-   sign-in, RLS, command functions, billing, AI safety, webhooks, uploads, secrets or CI. Fix every P0/P1, open the
-   PR, post the report with `gh pr comment` ending with the agent line of D-189, and stop.
+4. Run the checks and open a code PR as a **draft** so CI runs (D-204). Then review per D-191: `reviewer` on every
+   code PR, plus `security-reviewer` for auth, two-step sign-in, RLS, command functions, billing, AI safety, webhooks,
+   uploads, secrets or CI. Fix every P0/P1, mark the PR ready, post the report with `gh pr comment` ending with the
+   agent line of D-189, and stop.
 5. After Gordon reviews: read his comments (`gh pr view <n> --comments` and
    `gh api repos/{owner}/{repo}/pulls/<n>/comments`), fix each P0/P1 or reply with evidence, push, re-check only the
    fix commits, and stop.

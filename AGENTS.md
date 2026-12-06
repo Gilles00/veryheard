@@ -89,7 +89,8 @@ work item says so.
   agent for docs-only PRs) and fix every P0 and P1. Docs-only means every changed file is Markdown under `docs/` or
   at the root; any change under `.claude/`, `.github/`, `scripts/`, `supabase/`, `apps/` or `packages/` is a code PR,
   and `.claude/settings.json`, `.claude/hooks/` or `.github/workflows/` also get `security-reviewer`. Open the PR with `gh pr create` using
-  `.github/pull_request_template.md`, post the review report as a comment, then stop. After Gordon's review, fix every
+  `.github/pull_request_template.md` (a code PR as a draft first, so CI runs before the review, D-204), post the review
+  report as a comment, then stop. After Gordon's review, fix every
   P0 and P1 finding (or explain in a reply why it is wrong), push, re-check the fix commits, and stop again
   (`docs/delivery/runbooks/code-review.md`). Never merge without Gordon's approval; on a branch under review add
   commits rather than rewriting them (`--force-with-lease` on your own branch is allowed, D-188); never deploy staging
@@ -190,6 +191,8 @@ finding. Docs: `docs/delivery/testing/README.md` lists the tests each kind of ch
   helper; missing Turnstile check on an anonymous or abuse-prone endpoint; new personal-data fields not in
   `docs/features/privacy-and-data-rights/README.md`; a customer phone number, date of birth or location
   being stored (D-095).
+- Treat as P1: customer content (message or note text, AI text, names, emails, phone numbers) put into an exception
+  message or a log field; crash reports keep exception messages, redacted, so the content itself must stay out (D-207).
 - Treat as P1: CORS wider than the app origins; CSP or security headers weakened; cookies without
   `Secure`, `HttpOnly` (where possible) and `SameSite`.
 

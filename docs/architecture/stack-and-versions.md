@@ -13,8 +13,8 @@ re-checks and bumps (`docs/delivery/runbooks/dependency-updates.md`).
 | Node.js | 26 LTS (26.13.x) | Web apps, tooling (`.nvmrc` = `26`) | 26.13.1 (`engines.node` `>=26 <27`) |
 | pnpm | 12.23 | JS package manager (`packageManager` field, with its sha512) | 12.24.0 |
 | Turborepo | 2.11 | JS task runner | 2.11.13 |
-| Python | 3.14 (3.14.10) | Django API; Vercel supports 3.12–3.14 | |
-| uv | 0.13 | Python packages, lockfile, venvs | |
+| Python | 3.14 (3.14.10) | Django API; Vercel supports 3.12–3.14 | 3.14 (`apps/api/.python-version`; 3.14.8 through uv on the Mac) |
+| uv | 0.13 | Python packages, lockfile, venvs | 0.12.23 on the Mac; CI's `setup-uv` installs the latest |
 | Flutter / Dart | 3.50.1 / 3.14.0 | Mobile | |
 | Deno | 2.9 | Supabase edge functions | |
 | Supabase CLI | 3.4 (npm `supabase`) | Migrations, local stack, tests, functions | |
@@ -25,24 +25,24 @@ re-checks and bumps (`docs/delivery/runbooks/dependency-updates.md`).
 
 ## Python (apps/api)
 
-| Package | Latest seen | Notes |
-|---|---|---|
-| Django | 6.1.3 | Move to 6.2 LTS after April 2027 (D-126) |
-| djangorestframework | 3.18.3 | |
-| drf-spectacular | 0.30.0 | Schema generation for the drift check (D-115) |
-| psycopg (binary, pool) | 3.3.9 | Supavisor transaction mode: prepared statements off |
-| pyjwt + cryptography | 2.15.1 / 50.0.2 | JWKS verification (D-128) |
-| stripe | 17.1.0 | Pin `stripe.api_version` explicitly |
-| anthropic, openai, google-genai, mistralai | 2.14.0, 3.59.0, 3.6.1, 3.9.0 | AI adapters (only those approved, Q-037) |
-| pgvector (python) | 0.5.1 | Vector parameter adapters |
-| httpx | 0.28.1 | Outbound HTTP (through `safe_fetch` for user-supplied URLs) |
-| django-cors-headers | 4.9.0 | CORS allow-list |
-| pydantic | 2.14.4 | Typed settings and AI schemas |
-| structlog | 26.1.0 | JSON logs with scrubbing |
-| sentry-sdk | 3.0.0 | Errors (D-182) |
-| opentelemetry-sdk | 1.45.2 | Traces |
-| pytest, pytest-django, hypothesis, schemathesis | 9.2.0, 4.14.0, 6.170, 4.34 | Tests, property tests, contract fuzzing |
-| ruff, mypy, django-stubs, bandit, pip-audit | 0.17.6, 2.4.1, 6.1.2, 1.9.4, 2.10.1 | Lint, types, security lint, audit |
+| Package | Latest seen | Notes | Installed (M0.4) |
+|---|---|---|---|
+| Django | 6.1.3 | Move to 6.2 LTS after April 2027 (D-126) | 6.1.3 |
+| djangorestframework | 3.18.3 | | 3.18.3 (stubs 3.18.2) |
+| drf-spectacular | 0.30.0 | Schema generation for the drift check (D-115) | 0.30.0 |
+| psycopg (binary, pool) | 3.3.9 | Supavisor transaction mode: prepared statements off | 3.3.9, pool 3.3.3 (LGPL, D-203) |
+| pyjwt + cryptography | 2.15.1 / 50.0.2 | JWKS verification (D-128) | 2.15.1 / 50.0.2 |
+| stripe | 17.1.0 | Pin `stripe.api_version` explicitly | |
+| anthropic, openai, google-genai, mistralai | 2.14.0, 3.59.0, 3.6.1, 3.9.0 | AI adapters (only those approved, Q-037) | |
+| pgvector (python) | 0.5.1 | Vector parameter adapters | |
+| httpx | 0.28.1 | Outbound HTTP (through `safe_fetch` for user-supplied URLs) | 0.29.0 |
+| django-cors-headers | 4.9.0 | CORS allow-list | |
+| pydantic | 2.14.4 | Typed settings and AI schemas | — (settings read the environment with `veryheard/settings/env.py`) |
+| structlog | 26.1.0 | JSON logs with scrubbing | 26.1.0 |
+| sentry-sdk | 3.0.0 | Errors (D-182) | 3.0.1 |
+| opentelemetry-sdk | 1.45.2 | Traces | |
+| pytest, pytest-django, hypothesis, schemathesis | 9.2.0, 4.14.0, 6.170, 4.34 | Tests, property tests, contract fuzzing | pytest 9.2.0, pytest-django 4.14.0 |
+| ruff, mypy, django-stubs, bandit, pip-audit | 0.17.6, 2.4.1, 6.1.2, 1.9.4, 2.10.1 | Lint, types, security lint, audit | 0.17.6, 2.4.1, 6.1.2, 1.9.4, 2.10.1 |
 
 ## JavaScript / TypeScript (apps/customer, workspace, console, packages)
 

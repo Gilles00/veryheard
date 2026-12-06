@@ -11,12 +11,19 @@
 
 ## Settings
 
-- Function region `dub1` for every project (matches Supabase `eu-west-1`, D-194); Fluid compute on; API
-  `maxDuration` 60 s for normal routes, 300 s for AI turn streaming and job consumers (`vercel.json`).
-- Python version from `apps/api/pyproject.toml` (`requires-python`), dependencies from `uv.lock`.
+- Function region `dub1` for every project (matches Supabase `eu-west-1`, D-194); Fluid compute on. Vercel builds the
+  Django API as **one function** (`veryheard/wsgi.py`), so `maxDuration` is one value for every route: 60 s in M0
+  (`vercel.json`). The AI turn stream (M8) gets its own entrypoint or a longer limit, decided with spike (c) (D-202).
+  Settings: `veryheard.settings.prod` (the default of `manage.py` and `wsgi.py`).
+- Python version from `apps/api/.python-version` and `pyproject.toml` (`requires-python`). Vercel sees the root
+  `turbo.json` and would run `pnpm install` and `turbo run build` (empty values count as unset), so
+  `apps/api/vercel.json` sets `framework: django`, `installCommand: uv sync --locked --no-dev --no-editable` (into the
+  Python builder's virtual environment, exactly as `uv.lock` says) and `buildCommand: python manage.py check`, which
+  imports the settings and URLs and fails the build when a variable is missing or malformed.
 - Environments: **Production**; a **Custom Environment `staging`** (Pro) with the staging domains, deployed by
-  `deploy.yml` with `--target=staging`; **Preview** for PR previews (staging database values). Variables per
-  environment; secrets marked **Sensitive**; never `NEXT_PUBLIC_` for anything secret.
+  `deploy.yml` with `--target=staging`; **Preview** for PR previews (staging database values from M0.10;
+  `veryheard-dev` values until then, D-202). Variables per environment; secrets marked **Sensitive**; never
+  `NEXT_PUBLIC_` for anything secret.
 - Deployment Protection on previews (Vercel Authentication); production domains public.
 - Git: previews on PR branches; automatic deployments for `develop`/`main` disabled (`git.deploymentEnabled`), the
   GitHub workflows deploy in order.

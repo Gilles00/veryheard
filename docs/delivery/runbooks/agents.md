@@ -38,8 +38,8 @@ not repeat it.
    change and command function is its own PR (D-052).
 3. Run the full checks (`pnpm lint`, `typecheck`, `test`, `api:test`, `contracts:check`); pgTAP runs in CI (D-195).
 4. Review per D-191: `reviewer` on every code PR, plus `security-reviewer` where it applies; none for docs-only PRs.
-   Fix every P0/P1, re-check only the fix commits, open the PR and post the final report as a comment
-   (`code-review.md`). Stop.
+   A code PR is opened as a draft first so CI runs (D-204). Fix every P0/P1, re-check only the fix commits, mark the
+   PR ready and post the final report as a comment (`code-review.md`). Stop.
 5. After Gordon's review: read his comments, fix each P0/P1 or reply with evidence, push, re-check the fix commits,
    stop. `/clear` after the PR merges.
 

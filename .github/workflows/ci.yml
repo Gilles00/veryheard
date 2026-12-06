@@ -262,6 +262,10 @@ jobs:
         run: uv run pytest -q
         env:
           DJANGO_SETTINGS_MODULE: veryheard.settings.test
+          # The throwaway local stack started above, with the Supabase CLI's published local credentials. The tests
+          # use it to give veryheard_api a password for the run and to create their probe schema; requests connect as
+          # veryheard_api, as in production.
+          TEST_ADMIN_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
       - if: always()
         working-directory: .
         run: supabase stop --no-backup
@@ -351,7 +355,10 @@ jobs:
         with:
           fail-on-severity: moderate
           # The single allow-list: scripts/check-licences.mjs reads this line.
-          allow-licenses: MIT, BSD-2-Clause, BSD-3-Clause, Apache-2.0, ISC, MPL-2.0, 0BSD, Unlicense, Python-2.0, PSF-2.0, CC0-1.0, BlueOak-1.0.0
+          allow-licenses: MIT, MIT-0, BSD-2-Clause, BSD-3-Clause, Apache-2.0, ISC, MPL-2.0, 0BSD, Unlicense, Python-2.0, PSF-2.0, CC0-1.0, BlueOak-1.0.0
+          # Allowed by name whatever their licence, each approved by Gordon (D-203: psycopg is LGPL-3.0-only, and
+          # Django's PostgreSQL backend supports only psycopg). scripts/check-licences.mjs reads this line too.
+          allow-dependencies-licenses: pkg:pypi/psycopg, pkg:pypi/psycopg-binary, pkg:pypi/psycopg-pool
       - if: needs.changes.outputs.dependencies == 'true' && needs.changes.outputs.has_js == 'true'
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - if: needs.changes.outputs.dependencies == 'true' && needs.changes.outputs.has_js == 'true'
@@ -364,6 +371,15 @@ jobs:
           pnpm fetch
           pnpm fetch --dir .github/deploy-tools
           node scripts/check-licences.mjs
+      - if: needs.changes.outputs.dependencies == 'true' && needs.changes.outputs.has_api == 'true'
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: apps/api/uv.lock
+      # Every package in apps/api's uv.lock, dev tools included, installed exactly as locked (D-203).
+      - name: Licences of Python dependencies (allow-list above)
+        if: needs.changes.outputs.dependencies == 'true' && needs.changes.outputs.has_api == 'true'
+        run: node scripts/check-licences.mjs --python
       # The scans below still run when an earlier check fails, so every problem shows in one run.
       - name: Known vulnerabilities in lockfiles
         if: "!cancelled() && (needs.changes.outputs.has_js == 'true' || needs.changes.outputs.has_api == 'true' || needs.changes.outputs.has_mobile == 'true')"

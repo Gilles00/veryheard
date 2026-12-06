@@ -37,6 +37,8 @@ export const ERROR_CODES = [
   'AI_UNAVAILABLE',
   'UPSTREAM_UNAVAILABLE',
   'INTERNAL',
+  'BAD_REQUEST',
+  'METHOD_NOT_ALLOWED',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];
