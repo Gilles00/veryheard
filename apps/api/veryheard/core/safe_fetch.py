@@ -26,7 +26,7 @@ from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
 from dataclasses import dataclass
 from typing import Any
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import quote, urljoin, urlsplit
 
 import httpcore
 import httpx
@@ -146,9 +146,13 @@ def _checked_target(url: str, resolve: Resolver, deadline: _Deadline) -> tuple[s
         raise SafeFetchError("credentials")
     if port not in {None, 443}:
         raise SafeFetchError("port")
-    host = parts.hostname
-    if not host:
+    if not parts.hostname:
         raise SafeFetchError("address")
+    try:
+        # One ASCII spelling for DNS, the Host header and TLS (SNI): exämple.com becomes xn--exmple-cua.com.
+        host = parts.hostname.encode("idna").decode("ascii")
+    except UnicodeError as exc:
+        raise SafeFetchError("address") from exc
     try:
         literal: IPAddress | None = ipaddress.ip_address(host)
     except ValueError:
@@ -157,7 +161,10 @@ def _checked_target(url: str, resolve: Resolver, deadline: _Deadline) -> tuple[s
     if not addresses:
         raise SafeFetchError("address")
     checked = [check_address(address) for address in addresses]  # every answer, so one bad one refuses the host
-    return host, parts.path or "/", parts.query, checked[0]
+    # Non-ASCII paths and queries are percent-encoded (existing escapes kept), as browsers send them.
+    path = quote(parts.path or "/", safe="/%:@!$&'()*+,;=-._~")
+    query = quote(parts.query, safe="=&%/:?@!$'()*+,;-._~")
+    return host, path, query, checked[0]
 
 
 # --- One deadline for every socket operation -----------------------------------------------------------------------
@@ -287,13 +294,14 @@ def safe_fetch(
     timeout: float = TIMEOUT_SECONDS,
     max_redirects: int = MAX_REDIRECTS,
     resolve: Resolver = resolve_host,
-    transport: httpx.BaseTransport | None = None,
+    _transport: httpx.BaseTransport | None = None,
 ) -> Fetched:
+    """`resolve` and `_transport` are for tests: a transport passed in replaces the per-socket deadline."""
     allowed = {content_type.lower() for content_type in content_types}
     deadline = _Deadline(timeout)
     current = url
     with httpx.Client(
-        transport=transport or _DeadlineTransport(deadline), follow_redirects=False, trust_env=False
+        transport=_transport or _DeadlineTransport(deadline), follow_redirects=False, trust_env=False
     ) as client:
         for _hop in range(max_redirects + 1):
             host, path, query, address = _checked_target(current, resolve, deadline)

@@ -53,7 +53,7 @@ def fetch(world: World, url: str, **options: object) -> object:
         url,
         content_types=options.pop("content_types", HTML),  # type: ignore[arg-type]
         resolve=world.resolve,
-        transport=httpx.MockTransport(world.handler),
+        _transport=httpx.MockTransport(world.handler),
         **options,  # type: ignore[arg-type]
     )
 
@@ -282,7 +282,7 @@ def test_a_slow_dns_lookup_hits_the_deadline(world: World) -> None:
             "https://example.com/",
             content_types=HTML,
             resolve=slow,
-            transport=httpx.MockTransport(world.handler),
+            _transport=httpx.MockTransport(world.handler),
             timeout=0.3,
         )
     assert caught.value.reason == "timeout"
@@ -321,3 +321,22 @@ def test_every_socket_read_gets_only_the_time_left() -> None:
         read_until_refused()
     assert all(timeout is not None and timeout <= 0.3 for timeout in inner.timeouts)
     assert len(inner.timeouts) < 10
+
+
+def test_an_international_host_name_is_fetched_by_its_ascii_form(world: World) -> None:
+    world.dns["xn--exmple-cua.com"] = [PUBLIC]
+    result = fetch(world, "https://exämple.com/")
+    assert result.body == b"<html>ok</html>"  # type: ignore[attr-defined]
+    assert world.lookups == ["xn--exmple-cua.com"]
+    assert world.requests[0].headers["host"] == "xn--exmple-cua.com"
+    assert world.requests[0].extensions["sni_hostname"] == "xn--exmple-cua.com"
+
+
+def test_a_host_name_that_cannot_be_spelled_in_ascii_is_refused(world: World) -> None:
+    refused(world, "https://" + "ä" * 70 + ".com/", "address")
+
+
+def test_a_non_ascii_path_and_query_are_percent_encoded(world: World) -> None:
+    fetch(world, "https://example.com/wiki/Zoë?q=ä&x=%41")
+    request = world.requests[0]
+    assert request.url.raw_path == b"/wiki/Zo%C3%AB?q=%C3%A4&x=%41"
