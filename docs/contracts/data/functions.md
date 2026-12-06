@@ -6,8 +6,13 @@ builds each one.
 
 ## Helper functions (`private`)
 
-- `set_updated_at()`, `forbid_mutation()` (append-only tables), `emit_event(org_id, type, version, aggregate,
-  aggregate_id, payload)`.
+- `set_updated_at() → trigger` (M0.2): `before update … for each row` on mutable tables; sets `new.updated_at` to
+  `now()` (the transaction time).
+- `forbid_mutation() → trigger` (M0.2): `before update or delete … for each row` and `before truncate … for each
+  statement` on append-only tables; raises `P0001` `FORBIDDEN` (detail names the operation and table). Inserts pass.
+- Both are plain `plpgsql` (not `security definer`), `set search_path = ''`, and executable by no role: a trigger
+  fires without `execute`, so none is granted.
+- `emit_event(org_id, type, version, aggregate, aggregate_id, payload)`.
 - `is_member(p_org_id) → bool`: active membership, active profile, organisation `active` or `onboarding`.
 - `has_perm(p_org_id, p_perm) → bool`: membership's role holds the permission.
 - `in_scope(p_org_id, p_queue_id, p_branch_id) → bool`: membership scopes allow the object.

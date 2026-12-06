@@ -56,8 +56,8 @@ not prerequisites**: nothing waits for them to start. The PR named in *Recorded 
 marks it here and says so in its description; Gordon approves it by merging. Only a fallback that changes D-110,
 D-113 or D-125 also gets a new decision row. Each fallback is **DEFAULT** until Gordon confirms it.
 
-Status on 2026-12-05: **none run yet**. There is no `veryheard-dev` Supabase project and no `apps/api` yet (D-061:
-nothing from another project is used).
+Status on 2026-12-06: **(a) passed** on the local stack in CI and on `veryheard-dev` (M0.2, its database half; M0.4
+repeats tests 2–3 through the API). (b)–(d) wait for `apps/api` (M0.4).
 
 Spike endpoints (`/v1/_spike/*`) live only on a spike branch deployed to a Vercel preview; they are never merged, so
 the drift check and the contract stay clean.
@@ -85,9 +85,24 @@ the drift check and the contract stay clean.
   unchanged; `tests.as_user` switches to the new role. Prove it with the same tests 2–3 plus a Realtime join test.
   If this fails too, stop and ask Gordon: connecting the API as `postgres` or `service_role` is never acceptable.
 - **Recorded by**: M0.2 (the grants), M0.4 (through the API).
-- **Result**: *Not run.*
-- **What works**: —
-- **Fallback taken**: —
+- **Result**: **Pass** on 2026-12-06 (M0.2, PR #9), on the local stack in CI and on `veryheard-dev`, both
+  `PostgreSQL 17.12` (CI: x86_64; dev: aarch64). The migration runs as `postgres`, and test 1 succeeds on both.
+  Test 4 shows the three grants (`anon`, `authenticated`, `service_worker`) recorded identically on both:
+  grantor `postgres`, `admin_option` false, `inherit_option` false, `set_option` true. Tests 2–3, from
+  `000_roles.test.sql` in CI and read-only catalog queries on dev:
+  - `pg_has_role('veryheard_api', 'authenticated', …)` is true for `MEMBER` and false for `USAGE`.
+  - `SET` is true for `authenticated`, `anon` and `service_worker`, and false for `service_role`, `postgres` and
+    `authenticator`.
+  - Without `set role`, `veryheard_api` has no `select` or `insert` on a table where `authenticated` and `anon` have
+    both. That was checked in CI with a probe table in each of `app`, `private` and `audit`; dev has no tables yet.
+  - `veryheard_api` owns nothing. `veryheard_api` is LOGIN NOINHERIT, and neither role has superuser, createrole,
+    createdb, replication or bypassrls.
+  - Before the migration, `postgres` held ADMIN OPTION on `authenticated`, `anon` and `service_role` (grantor
+    `supabase_admin`), which is what lets the grant succeed.
+- **What works**: the primary path. `grant authenticated, anon, service_worker to veryheard_api with inherit false,
+  set true` from the migration. The API owns nothing and acts only after `set local role`; M0.4 confirms this with a
+  real login through Supavisor.
+- **Fallback taken**: none.
 
 ### (b) Tenant identity through the pooled database connection
 

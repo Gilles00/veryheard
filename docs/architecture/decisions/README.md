@@ -32,7 +32,7 @@ Open questions (`Q-xxx`) are in `open-questions.md`; nothing that depends on a *
 
 ## Next free IDs
 
-`D-199`, `Q-057` (D-196 and D-197 are on PR #9).
+`D-199`, `Q-057`.
 
 ## Decisions changed by the stack choice (2026-11-25)
 

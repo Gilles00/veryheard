@@ -10,7 +10,7 @@ creates, alters or drops anything.
 | Schemas, tables, columns, indexes, constraints, enums | SQL migrations | `supabase/migrations/<timestamp>_m<N>_<what>.sql` |
 | RLS policies (tables, `realtime.messages`, `storage.objects`) | SQL migrations | same |
 | Command functions (`app.*`), helpers and system functions (`private.*`), triggers | SQL migrations | same |
-| `pg_cron` jobs, pgmq queues, buckets, Vault entries' *references*, extensions (`vector`, `pg_trgm`, `pgmq`, `pg_cron`, `pg_net`, `pgtap` in tests) | SQL migrations | same (extension versions are not pinned: Supabase installs the default) |
+| `pg_cron` jobs, pgmq queues, buckets, Vault entries' *references*, extensions (`vector`, `pg_trgm`, `pgmq`, `pg_cron`, `pg_net` from M1.2b (D-197), `pgtap` in tests) | SQL migrations | same (extension versions are not pinned: Supabase installs the default) |
 | Roles `veryheard_api`, `service_worker` and their grants | SQL migration (no passwords) | Passwords set once per environment by the user (`docs/delivery/runbooks/supabase.md`) |
 | Seed data needed in every environment (permission catalogue, role templates, industries, public milestones, workflow templates, plans) | SQL migrations (idempotent `insert … on conflict do nothing`) | same |
 | Local/dev-only sample data | `supabase/seed.sql` (CI) and `pnpm db:seed-users` (dev project) | never staging or production |
@@ -57,8 +57,15 @@ finds the failure and approved by Gordon when he merges it).
   `revoke all … from anon, authenticated`, then explicit `grant select` where a policy allows reads.
 - Every function: `security definer` only when needed, `set search_path = ''`, fully qualified names,
   `revoke execute … from public, anon`, explicit grants; errors raised as `P0001` with the code as message.
-- Append-only tables (`case_events`, audit tables, `domain_events`): no update/delete grants plus a trigger
-  that raises.
+  Since M0.2, `alter default privileges for role postgres revoke execute on functions from public` means a new
+  function is executable by nobody until its migration grants it; the per-function revoke stays as a second lock.
+  In schema `public`, the M0.2 migration also removes Supabase's defaults for `anon`, `authenticated` and
+  `service_role` (tables, sequences, functions), and pgTAP checks that `public` holds nothing, so a name written
+  without its schema fails a test instead of reaching request roles.
+- Schemas `app`, `private` and `audit` grant nothing to `public`, `anon` or `authenticated` by default; each
+  migration grants `usage` with the first object that needs it.
+- Append-only tables (`case_events`, audit tables, `domain_events`): no update/delete grants plus a
+  `private.forbid_mutation()` trigger that raises `FORBIDDEN`.
 - Large tables: indexes created `concurrently` in their own migration; never lock a hot table for long.
 - Each migration ships pgTAP tests in `supabase/tests/` (`docs/delivery/testing/tenant-isolation.md`).
 - `supabase db lint` and Supabase security and performance advisors run in CI; no new warnings.
