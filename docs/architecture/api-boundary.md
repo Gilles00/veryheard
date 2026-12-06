@@ -33,11 +33,13 @@ Three ways code reaches data (D-111, D-113). Anything not listed here is not all
      unknown `kid` after one JWKS refresh, wrong `iss`/`aud`, expired tokens. Anonymous Supabase users
      (`is_anonymous = true`) are accepted only on endpoints marked `bearer-or-anonymous`.
   4. Throttles (D-131) by scope: `private.rate_limit_hit` as the request's role (`authenticated`, or `anon` for
-     endpoints marked `none`), with personal-data subjects hashed (D-199); `429` with `Retry-After`.
+     endpoints marked `none`), with personal-data subjects hashed, in its own short transaction committed before
+     step 7, so a request that fails later has still been counted (D-199); `429` with `Retry-After` set to the
+     function's `retry_after_seconds`.
   5. Turnstile verification for marked endpoints (`CF-Turnstile-Token` header, verified server-side,
      single use).
   6. Idempotency: creates require `Idempotency-Key` (UUID) or a `client_id` field. For a key, step 7's transaction
-     starts with `private.idempotency_begin` (caller, route, request hash): a replay returns the stored response; a
+     starts with `private.idempotency_begin` (caller, method and concrete path, request hash): a replay returns the stored response; a
      different body with the same key → `422 IDEMPOTENCY_MISMATCH`. It ends with `private.idempotency_finish`, which
      keeps a 2xx response for 24 hours; a failed request keeps nothing, so its retry runs again (D-199).
   7. One database transaction: `set local role authenticated` (or `anon` for `none`),
@@ -68,7 +70,7 @@ Three ways code reaches data (D-111, D-113). Anything not listed here is not all
 - One function per business operation (`app.send_message`, `app.report_issue`, …): `security definer`,
   `set search_path = ''`, `revoke execute from public, anon`, `grant execute to authenticated` (customer and
   staff commands) or to `service_worker` (system commands in `private`).
-- Shape: authenticate (`auth.uid()` not null, profile active) → load target row → derive `org_id` from the
+- Shape: authenticate (`private.uid()` not null, profile active) → load target row → derive `org_id` from the
   row → organisation active → `private.can_act(org_id, permission, queue, branch)` → `aal2` where required
   → validate → change → `case_events` (where relevant) and `private.emit_event(...)` → return a JSON object
   that matches the contract's response schema.

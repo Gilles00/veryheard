@@ -56,7 +56,10 @@ finds the failure and approved by Gordon when he merges it).
   `updated_at` via trigger, RLS enabled and forced (`alter table … force row level security`), default-deny,
   `revoke all … from anon, authenticated`, then explicit `grant select` where a policy allows reads.
 - Every function: `security definer` only when needed, `set search_path = ''`, fully qualified names,
-  `revoke execute … from public, anon`, explicit grants; errors raised as `P0001` with the code as message.
+  `revoke execute … from public, anon`, explicit grants; in a `security definer` body, type names too
+  (`pg_catalog.uuid`, `pg_catalog.text`, `pg_catalog.jsonb`, `pg_catalog.timestamptz`), because with an empty
+  `search_path` Postgres still looks types and tables up in the session's temporary schema first, and the caller
+  read with `private.uid()`, never `auth.uid()` or `auth.jwt()` (D-199); errors raised as `P0001` with the code as message.
   Since M0.2, `alter default privileges for role postgres revoke execute on functions from public` means a new
   function is executable by nobody until its migration grants it; the per-function revoke stays as a second lock.
   In schema `public`, the M0.2 migration also removes Supabase's defaults for `anon`, `authenticated` and

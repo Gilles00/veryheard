@@ -38,7 +38,8 @@ domain file. Ownership and migration rules: `docs/architecture/database-ownershi
   (D-013).
 - RLS enabled **and forced** on every table, default deny. Privileges: `revoke all … from anon, authenticated`,
   then `grant select` where a policy allows reads; writes only through command functions.
-- Functions: `security definer` only where needed, `set search_path = ''`, fully qualified names,
+- Functions: `security definer` only where needed, `set search_path = ''`, fully qualified names (type names too in
+  definer bodies, and the caller from `private.uid()`, D-199),
   `revoke execute … from public, anon`, explicit grants (`authenticated`, `anon` for public commands,
   `service_worker` for system functions).
 - Every command starts with: authenticated → active profile → load target row → `org_id` from the row → active

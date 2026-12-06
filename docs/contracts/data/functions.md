@@ -40,22 +40,26 @@ builds each one.
 - `layer_visible(p_layer, p_org_id, p_object_kind, p_object_id) → bool` (D-122).
 - `emit_event(...)` also routes to pgmq queues via `private.event_routes` and sends realtime hints.
 - `rate_limit_hit`, `idempotency_begin`, `idempotency_finish`, `nonce_seen`: below, *Request pipeline functions*.
+- `uid() → uuid` (M0.3, D-199): the `sub` claim of `request.jwt.claims`, or null. Security definer functions read the
+  caller with it, never with `auth.uid()`, whose unqualified casts would look types up in the session's temporary
+  schema. Plain SQL, `set search_path = ''`, executable by no role (definer functions run it as its owner).
 - `entitlements(p_org_id) → jsonb` (M12).
 - `ingest_provider_event(p_provider, p_event_id, p_payload)` (edge function only).
 - `ping_consumer(p_queue)` (pg_cron → pg_net → `/internal/jobs/<queue>`).
 
 ## Request pipeline functions (M0.3, D-199)
 
-All `security definer`, `set search_path = ''`, owned by `postgres`, time from `now()` (the transaction time). Errors
-are `P0001` with the code as message. Tables and key format: `platform-internals.md`.
+All `security definer`, `set search_path = ''`, owned by `postgres`, time from `now()` (the transaction time); every
+type name in their bodies is written `pg_catalog.<type>` and the caller comes from `private.uid()` (D-199). Errors are
+`P0001` with the code as message. Tables and key format: `platform-internals.md`.
 
 | Function | Executed by | Errors | Behaviour |
 |---|---|---|---|
-| `private.rate_limit_hit(p_key text, p_limit int, p_window_seconds int) → boolean` | `anon`, `authenticated`, `service_worker` | `VALIDATION_FAILED` (key format; limit 1–100000; window 1–604800 seconds) | Token bucket holding `p_limit` tokens, refilled continuously at `p_limit` per window. **true**: allowed, one token taken. **false**: refuse with `429 RATE_LIMITED` and `Retry-After: ceil(p_window_seconds / p_limit)` (the longest wait for the next token). The bucket row is locked while it is counted, so concurrent hits each take one token |
-| `private.idempotency_begin(p_route text, p_key uuid, p_request_hash text) → jsonb` | `authenticated` | `NOT_AUTHENTICATED` (no `sub` claim), `VALIDATION_FAILED`, `IDEMPOTENCY_MISMATCH` (same actor, route and key with another hash) | The actor is `auth.uid()`, never a parameter. Takes a transaction-level advisory lock on (actor, route, key), so a duplicate waits until the first request's transaction ends. Returns `null` (new: run the command, then `idempotency_finish` in the same transaction) or `{ "status_code", "response" }` (replay). A stored key older than 24 hours is removed and counts as new |
+| `private.rate_limit_hit(p_key text, p_limit int, p_window_seconds int, out allowed boolean, out retry_after_seconds int)` | `anon`, `authenticated`, `service_worker` | `VALIDATION_FAILED` (key format; limit 1–1000; window 1–604800 seconds) | Exact rolling window: allowed while fewer than `p_limit` requests were allowed in the last `p_window_seconds`, and then the request is counted. **allowed true**: `retry_after_seconds` 0. **allowed false**: refuse with `429 RATE_LIMITED` and `Retry-After: retry_after_seconds` (when the oldest counted request leaves the window, at least 1); a refused request is not counted. The key's row is locked while it is counted, so concurrent requests are counted one after another. Django calls it in its own short transaction and commits before the request's transaction (api-boundary §2 step 4), so a request that fails later has still been counted |
+| `private.idempotency_begin(p_route text, p_key uuid, p_request_hash text) → jsonb` | `authenticated` | `NOT_AUTHENTICATED` (no `sub` claim), `VALIDATION_FAILED`, `IDEMPOTENCY_MISMATCH` (same actor, route and key with another hash) | `p_route` is the method and the concrete path (path parameters included); `p_request_hash` the SHA-256 hex of the canonical body. The actor is `private.uid()`, never a parameter. Takes a transaction-level advisory lock on (actor, route, key), so a duplicate waits until the first request's transaction ends. Returns `null` (new: run the command, then `idempotency_finish` in the same transaction) or `{ "status_code", "response" }` (replay). A stored key older than 24 hours is removed and counts as new |
 | `private.idempotency_finish(p_route text, p_key uuid, p_request_hash text, p_status_code int, p_response jsonb) → void` | `authenticated` | `NOT_AUTHENTICATED`, `VALIDATION_FAILED` (status not 200–299, response missing), `CONFLICT` (a response is already stored for the key) | Stores the 2xx response for 24 hours. Called last in the request's transaction, so a request that fails stores nothing |
-| `private.nonce_seen(p_nonce text) → boolean` | `service_worker` (the `/internal/*` handler, after the signature check) | `VALIDATION_FAILED` (16–256 characters of `A-Za-z0-9+/=_.:-`) | **true**: seen before, refuse. **false**: first use, now recorded |
-| `private.cleanup_ephemeral(p_now timestamptz) → jsonb` | `service_worker`; `pg_cron` hourly (job `cleanup_ephemeral`) | `VALIDATION_FAILED` (`p_now` null or more than 5 minutes after `now()`) | Deletes idempotency keys created at or before `p_now − 24 hours`, nonces seen at or before `p_now − 10 minutes`, buckets whose `full_at ≤ p_now` and cron runs started at or before `p_now − 30 days`; writes one `cron_runs` row (`job = 'cleanup_ephemeral'`) and returns `{ "now", "idempotency_keys", "request_nonces", "rate_limit_buckets", "cron_runs" }` (rows deleted). A second run with the same `p_now` deletes nothing |
+| `private.nonce_seen(p_nonce text) → boolean` | `service_worker` (the `/internal/*` handler, after the signature check) | `VALIDATION_FAILED` (16–256 characters of `A-Za-z0-9+/=_.:-`) | **true**: seen before, refuse. **false**: first use, now recorded (kept 15 minutes) |
+| `private.cleanup_ephemeral(p_now timestamptz) → jsonb` | `service_worker`; `pg_cron` hourly (job `cleanup_ephemeral`) | `VALIDATION_FAILED` (`p_now` null or later than `now()`, so a wrong call cannot drop keys or nonces early) | Deletes idempotency keys created at or before `p_now − 24 hours`, nonces seen at or before `p_now − 15 minutes`, buckets whose `expires_at ≤ p_now` and cron runs started at or before `p_now − 30 days`; writes one `cron_runs` row (`job = 'cleanup_ephemeral'`) and returns `{ "now", "idempotency_keys", "request_nonces", "rate_limit_buckets", "cron_runs" }` (rows deleted). A second run with the same `p_now` deletes nothing |
 
 ## Commands by milestone
 
