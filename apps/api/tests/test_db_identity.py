@@ -113,6 +113,48 @@ def test_a_client_sent_sub_cannot_widen_access(client: Client, make_token: Token
     assert response.json() == {"labels": ["b1"]}
 
 
+def test_the_claims_never_appear_in_the_statement_text(
+    client: Client, make_token: TokenFactory, database: ProbeUsers
+) -> None:
+    """Bound on the server: pg_stat_activity and the server log show placeholders, not the email or the user id."""
+    user_id = uuid.uuid4()
+    body = get(
+        client, "/probe/last-statement", **bearer(make_token(sub=str(user_id), email="maya.chen@veryheard.test"))
+    )
+    query = body.json()["query"]
+    assert query is not None
+    assert query != "<insufficient privilege>", "the test's admin role must be able to read pg_stat_activity"
+    assert "set_config('role'" in query
+    assert "$2" in query
+    assert "maya.chen" not in query
+    assert str(user_id) not in query
+
+
+def test_a_session_level_claim_left_on_a_connection_cannot_change_the_caller(
+    client: Client, make_token: TokenFactory, database: ProbeUsers
+) -> None:
+    """auth.uid() reads request.jwt.claim.sub before request.jwt.claims; the request transaction clears it locally."""
+    connections["default"].close()
+    pool = connections["default"].pool
+    assert pool is not None
+    poisoned = [pool.getconn(timeout=5) for _ in range(pool.max_size)]
+    try:
+        for raw in poisoned:
+            raw.execute("select set_config('request.jwt.claim.sub', %s, false)", (str(database.a),))
+    finally:
+        for raw in poisoned:
+            pool.putconn(raw)
+    try:
+        user_id = uuid.uuid4()
+        body = get(client, "/probe/whoami", **bearer(make_token(sub=str(user_id)))).json()
+        assert body["uid"] == str(user_id)
+        assert get(client, "/probe/rows", **bearer(make_token(sub=str(user_id)))).json() == {"labels": []}
+    finally:
+        # Throw the poisoned connections away so no later test inherits them.
+        connections["default"].close()
+        connections["default"].close_pool()
+
+
 def test_nothing_is_left_on_the_pooled_connection(
     client: Client, make_token: TokenFactory, database: ProbeUsers
 ) -> None:

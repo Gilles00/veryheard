@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 import re
 import sys
+import traceback
 from collections.abc import Callable, MutableMapping
 from typing import Any, cast
 
@@ -93,6 +94,40 @@ def scrub(_logger: Any, _method: str, event_dict: MutableMapping[str, Any]) -> M
     return event_dict
 
 
+def _exception(exc_info: Any) -> BaseException | None:
+    if isinstance(exc_info, BaseException):
+        return exc_info
+    if exc_info is True:
+        return sys.exc_info()[1]
+    if isinstance(exc_info, tuple) and len(exc_info) == 3:  # noqa: PLR2004
+        return exc_info[1]  # type: ignore[no-any-return]
+    return None
+
+
+def render_exception(exc: BaseException) -> str:
+    """The stack and the exception types of the chain, never their messages: a message can quote anything (a body, a
+    row's values, an input), and no pattern catches free text. The stack shows where; the type shows what."""
+    parts: list[str] = []
+    seen: set[int] = set()
+    current: BaseException | None = exc
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        frames = "".join(traceback.format_tb(current.__traceback__))
+        parts.append(f"{frames}{type(current).__module__}.{type(current).__qualname__}")
+        current = current.__cause__ or (None if current.__suppress_context__ else current.__context__)
+    return "\n\nwhile handling:\n".join(reversed(parts))
+
+
+def format_exc_without_message(
+    _logger: Any, _method: str, event_dict: MutableMapping[str, Any]
+) -> MutableMapping[str, Any]:
+    """structlog processor in place of format_exc_info: the traceback without exception messages."""
+    exc = _exception(event_dict.pop("exc_info", None))
+    if exc is not None:
+        event_dict["exception"] = render_exception(exc)
+    return event_dict
+
+
 _SHARED: list[Callable[..., Any]] = [
     structlog.contextvars.merge_contextvars,
     structlog.stdlib.add_log_level,
@@ -107,7 +142,7 @@ def json_formatter() -> logging.Formatter:
         foreign_pre_chain=_SHARED,
         processors=[
             structlog.stdlib.ProcessorFormatter.remove_processors_meta,
-            structlog.processors.format_exc_info,
+            format_exc_without_message,
             scrub,
             structlog.processors.JSONRenderer(),
         ],
@@ -141,7 +176,6 @@ def current_request_id() -> str:
 # --- Sentry (D-182) -----------------------------------------------------------------------------------------------
 
 _HEADER_ALLOW = frozenset({"content-type", "content-length", "user-agent", "x-request-id"})
-_DB_MODULES = ("psycopg", "django.db")
 
 
 def scrub_sentry_event(event: dict[str, Any], _hint: dict[str, Any]) -> dict[str, Any] | None:
@@ -158,8 +192,7 @@ def scrub_sentry_event(event: dict[str, Any], _hint: dict[str, Any]) -> dict[str
     if isinstance(user, dict):
         event["user"] = {"id": user["id"]} if "id" in user else {}
     for value in (event.get("exception") or {}).get("values", []):
-        if str(value.get("module") or "").startswith(_DB_MODULES):
-            value["value"] = ""  # Postgres messages can quote row values
+        value["value"] = ""  # messages can quote anything (a body, a row, an input); type and stack stay
     for key in ("exception", "breadcrumbs", "logentry", "message", "extra", "contexts", "tags"):
         if key in event:
             event[key] = _sentry_clean(event[key])
@@ -188,9 +221,13 @@ def _sentry_clean(value: Any) -> Any:
 
 def init_sentry(dsn: str, *, environment: str, release: str) -> None:
     import sentry_sdk  # noqa: PLC0415  (only deployed environments with a DSN load it)
+    from sentry_sdk.integrations.logging import LoggingIntegration  # noqa: PLC0415
 
     sentry_sdk.init(
         dsn=dsn,
+        # Errors reach Sentry through capture_exception only. Its logging integration would read log records before
+        # the scrubbing formatter runs, so it is off.
+        disabled_integrations=[LoggingIntegration],
         environment=environment,
         release=release,
         traces_sample_rate=0.0,

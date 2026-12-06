@@ -10,10 +10,12 @@ from collections.abc import Iterator
 from typing import Any
 
 import pytest
+import sentry_sdk
 from django.test import Client
+from sentry_sdk.transport import Transport
 
 from tests.conftest import TokenFactory, bearer
-from veryheard.core.logging import json_formatter, scrub, scrub_sentry_event
+from veryheard.core.logging import init_sentry, json_formatter, scrub, scrub_sentry_event
 
 pytestmark = pytest.mark.urls("tests.probe_urls")
 
@@ -130,3 +132,53 @@ def test_sentry_events_are_scrubbed(make_token: TokenFactory) -> None:
     assert "203.0.113.9" not in rendered
     assert "hello" not in rendered
     assert cleaned["user"] == {"id": "u1"}
+
+
+class CapturingTransport(Transport):
+    def __init__(self, options: dict[str, Any] | None = None) -> None:
+        super().__init__(options)
+        self.payloads: list[Any] = []
+
+    def capture_envelope(self, envelope: Any) -> None:
+        for item in envelope.items:
+            self.payloads.append(item.payload.json if item.payload.json is not None else item.payload.bytes)
+
+    def flush(self, *args: Any, **kwargs: Any) -> None:
+        return None
+
+    def kill(self) -> None:
+        return None
+
+
+@pytest.fixture
+def sentry(monkeypatch: pytest.MonkeyPatch) -> Iterator[CapturingTransport]:
+    """The real init_sentry (options, integrations, scrubbers) with a transport that keeps what would be sent."""
+    transport = CapturingTransport()
+    real_init = sentry_sdk.init
+    monkeypatch.setattr(
+        sentry_sdk, "init", lambda *args, **kwargs: real_init(*args, **{**kwargs, "transport": transport})
+    )
+    init_sentry("https://public@o0.ingest.invalid/1", environment="test", release="test")
+    yield transport
+    sentry_sdk.get_client().close()
+    real_init()  # no DSN: nothing is sent by later tests
+
+
+def test_sentry_events_from_a_failing_request_carry_no_personal_data(
+    client: Client, make_token: TokenFactory, sentry: CapturingTransport
+) -> None:
+    token = make_token(email=EMAIL)
+    response = client.post(
+        f"/probe/crash?email={EMAIL}&code=123456",
+        data={"email": EMAIL, "message": "my order never arrived"},
+        content_type="application/json",
+        secure=True,
+        HTTP_COOKIE="session=abc123secret",
+        **bearer(token),
+    )
+    assert response.status_code == 500
+    sentry_sdk.flush()
+    sent = json.dumps(sentry.payloads, default=str)
+    assert sentry.payloads, "the failure must reach Sentry"
+    for needle in (token, token.split(".")[1], EMAIL, "123456", "my order never arrived", "abc123secret"):
+        assert needle not in sent, needle

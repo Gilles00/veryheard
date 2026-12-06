@@ -19,26 +19,34 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any
 
+import psycopg
 from django.core.exceptions import ImproperlyConfigured
 from django.db import connection, transaction
 
 REQUEST_STATEMENT_TIMEOUT = "5s"  # AI and exports use job queues instead of long statements
 SYSTEM_STATEMENT_TIMEOUT = "30s"
 
-# One round trip: the role, the claims and the timeout, each local to the transaction (is_local = true).
+# One round trip, everything local to the transaction (is_local = true): the role, the claims, the timeout, and the
+# legacy per-claim settings cleared, because Supabase's auth.uid(), auth.role() and auth.email() read those first; a
+# session-level value left on a pooled connection (by injected SQL, D-199 note) can then never decide who the caller is.
 _SET_TRANSACTION_CONTEXT = (
     "select set_config('role', %s, true), set_config('request.jwt.claims', %s, true),"
-    " set_config('statement_timeout', %s, true)"
+    " set_config('request.jwt.claim.sub', '', true), set_config('request.jwt.claim.role', '', true),"
+    " set_config('request.jwt.claim.email', '', true), set_config('statement_timeout', %s, true)"
 )
 
 _in_system_task: ContextVar[bool] = ContextVar("veryheard_in_system_task", default=False)
 
 
 def _begin(role: str, claims: Mapping[str, Any], statement_timeout: str) -> None:
-    with connection.cursor() as cursor:
+    # psycopg's own cursor binds on the server, so the claims (email, phone, names) travel as a bind parameter and never
+    # appear in the statement text that pg_stat_activity and the server's error log show. Django's cursors bind on the
+    # client. No statement is prepared (prepare_threshold is None), which transaction pooling needs.
+    connection.ensure_connection()
+    with psycopg.Cursor(connection.connection) as cursor:
         cursor.execute(
             _SET_TRANSACTION_CONTEXT,
-            [role, json.dumps(dict(claims), separators=(",", ":"), default=str), statement_timeout],
+            (role, json.dumps(dict(claims), separators=(",", ":"), default=str), statement_timeout),
         )
 
 

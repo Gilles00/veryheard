@@ -10,12 +10,14 @@ import json
 import time
 from typing import Any, ClassVar
 
+import psycopg
 from django.db import connection
 from django.urls import path
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from tests.conftest import ADMIN_URL
 from veryheard.core.views import ApiView, AuthMode
 from veryheard.urls import handler400, handler403, handler404, handler500  # noqa: F401  (Django reads them here)
 from veryheard.urls import urlpatterns as api_urlpatterns
@@ -135,6 +137,31 @@ class Fail(ApiView):
         return Response({"mode": mode, "at": time.time()})
 
 
+class Crash(ApiView):
+    """No database: fails with an exception whose text carries personal data, as a careless message might."""
+
+    auth_mode = AuthMode.BEARER
+    permission_classes: ClassVar = [IsAuthenticated]
+    uses_database = False
+
+    def post(self, request: Request) -> Response:
+        raise RuntimeError(f"failed for {request.data.get('email')} with {request.data.get('message')}")
+
+
+class LastStatement(ApiView):
+    """The statement text the server holds for this request's backend, read from another session, right after the
+    request transaction began: what pg_stat_activity (and the dashboard) would show."""
+
+    auth_mode = AuthMode.BEARER
+    permission_classes: ClassVar = [IsAuthenticated]
+
+    def get(self, request: Request) -> Response:
+        pid = connection.connection.info.backend_pid
+        with psycopg.connect(ADMIN_URL, autocommit=True) as admin:
+            row = admin.execute("select query from pg_catalog.pg_stat_activity where pid = %s", (pid,)).fetchone()
+        return Response({"query": row[0] if row else None})
+
+
 urlpatterns = [
     *api_urlpatterns,
     path("probe/token", TokenEcho.as_view()),
@@ -146,4 +173,6 @@ urlpatterns = [
     path("probe/rows", Rows.as_view()),
     path("probe/anon-rows", AnonRows.as_view()),
     path("probe/fail", Fail.as_view()),
+    path("probe/last-statement", LastStatement.as_view()),
+    path("probe/crash", Crash.as_view()),
 ]
