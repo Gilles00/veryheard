@@ -32,12 +32,14 @@ Three ways code reaches data (D-111, D-113). Anything not listed here is not all
   3. `SupabaseJWTAuthentication`: verify the bearer token against JWKS (D-128); reject `alg=none`,
      unknown `kid` after one JWKS refresh, wrong `iss`/`aud`, expired tokens. Anonymous Supabase users
      (`is_anonymous = true`) are accepted only on endpoints marked `bearer-or-anonymous`.
-  4. Throttles (D-131) by scope; `429` with `Retry-After`.
+  4. Throttles (D-131) by scope: `private.rate_limit_hit` as the request's role (`authenticated`, or `anon` for
+     endpoints marked `none`), with personal-data subjects hashed (D-199); `429` with `Retry-After`.
   5. Turnstile verification for marked endpoints (`CF-Turnstile-Token` header, verified server-side,
      single use).
-  6. Idempotency: creates require `Idempotency-Key` (UUID) or a `client_id` field; the key, caller and request
-     hash are stored in `private.idempotency_keys` for 24 hours; a replay returns the stored response; a
-     different body with the same key → `422 IDEMPOTENCY_MISMATCH`.
+  6. Idempotency: creates require `Idempotency-Key` (UUID) or a `client_id` field. For a key, step 7's transaction
+     starts with `private.idempotency_begin` (caller, route, request hash): a replay returns the stored response; a
+     different body with the same key → `422 IDEMPOTENCY_MISMATCH`. It ends with `private.idempotency_finish`, which
+     keeps a 2xx response for 24 hours; a failed request keeps nothing, so its retry runs again (D-199).
   7. One database transaction: `set local role authenticated` (or `anon` for `none`),
      `set_config('request.jwt.claims', …, true)`, `set local statement_timeout = '5s'` (AI and exports use
      job queues instead of long statements).
@@ -53,9 +55,11 @@ Three ways code reaches data (D-111, D-113). Anything not listed here is not all
 
 - `POST /internal/jobs/{queue}`: drains up to N messages from a pgmq queue (`docs/architecture/events-and-jobs.md`).
 - `POST /internal/hooks/{name}`: reserved for Supabase hooks that must run in Python (none at launch).
-- Authentication: `X-VH-Signature: t=<unix>,v1=<hmac_sha256(secret, t + "." + body)>`; requests older than
-  5 minutes or replayed (nonce table) are refused. Vercel Cron requests carry `Authorization: Bearer
-  $CRON_SECRET` instead. Not in the public OpenAPI file; documented in `docs/contracts/http/internal.md`.
+- Authentication: `X-VH-Signature: t=<unix>,v1=<hmac_sha256(secret, t + "." + nonce + "." + body)>` with the nonce
+  from `X-VH-Nonce`, so a captured request cannot be sent again under a new nonce (D-199); requests older than 5
+  minutes or whose nonce was seen before (`private.nonce_seen`) are refused. Vercel Cron requests carry
+  `Authorization: Bearer $CRON_SECRET` instead. Not in the public OpenAPI file; documented in
+  `docs/contracts/http/internal.md`.
 - Vercel Firewall blocks `/internal/*` from everything except Supabase egress and Vercel Cron where
   possible; the signature is the real control.
 

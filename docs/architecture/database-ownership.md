@@ -27,7 +27,7 @@ Django settings: `MIGRATION_MODULES = {app: None for every veryheard app}`; `INS
 | Schema | Holds | Exposed through Data API? | Who may use it |
 |---|---|---|---|
 | `app` | Business tables, views (`security_invoker = true`), command functions | No | `authenticated`, `anon` (public views and public commands only) via Django; RLS on every table |
-| `private` | Helpers called by policies, system functions, inboxes, job state, rate limits, idempotency keys, nonces, AI route health | No | `service_worker` (execute); `authenticated` gets `usage` only for helpers that policies call |
+| `private` | Helpers called by policies, system functions, inboxes, job state, rate limits, idempotency keys, nonces, AI route health | No | `service_worker` (execute); `authenticated` and `anon` get `usage` only for the request pipeline functions (M0.3, D-199) and helpers that policies call |
 | `public` | Nothing (kept empty) | — | — |
 | `audit` | Append-only audit tables (`org_audit_log`, `platform_audit_log`) | No | Insert via functions only; select via views with RLS |
 | `auth`, `storage`, `realtime`, `extensions`, `pgmq`, `cron`, `net`, `vault` | Supabase-managed | — | Never altered except policies on `storage.objects` and `realtime.messages` |
