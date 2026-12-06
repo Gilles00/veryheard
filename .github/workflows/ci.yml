@@ -40,6 +40,7 @@ jobs:
       has_functions: ${{ steps.exists.outputs.has_functions }}
       has_api: ${{ steps.exists.outputs.has_api }}
       has_mobile: ${{ steps.exists.outputs.has_mobile }}
+      has_contracts_check: ${{ steps.exists.outputs.has_contracts_check }}
     steps:
       - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
@@ -125,6 +126,10 @@ jobs:
             [ -d supabase/functions ] && echo "has_functions=true" || echo "has_functions=false"
             [ -f apps/api/pyproject.toml ] && echo "has_api=true" || echo "has_api=false"
             [ -f apps/mobile/pubspec.yaml ] && echo "has_mobile=true" || echo "has_mobile=false"
+            # `pnpm contracts:check` is a placeholder that exits 1 until M0.5 brings the real check; the job turns on
+            # by itself once the script no longer calls scripts/not-yet.mjs.
+            grep -q '"contracts:check": "node scripts/not-yet.mjs' package.json \
+              && echo "has_contracts_check=false" || echo "has_contracts_check=true"
           } >> "$GITHUB_OUTPUT"
 
   docs:
@@ -152,7 +157,9 @@ jobs:
 
   contracts:
     needs: changes
-    if: needs.changes.outputs.contracts == 'true' && needs.changes.outputs.has_js == 'true'
+    if: >-
+      needs.changes.outputs.contracts == 'true' && needs.changes.outputs.has_js == 'true' &&
+      needs.changes.outputs.has_contracts_check == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
