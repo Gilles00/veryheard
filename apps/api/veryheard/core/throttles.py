@@ -33,19 +33,26 @@ SUBJECTS = ("ip", "ip_prefix", "user")
 _HASHED = frozenset({"ip", "ip_prefix"})
 
 
+def normalise_ip(raw: str) -> str | None:
+    """One spelling per address: zone id dropped, IPv4-mapped IPv6 as plain IPv4. None when it is not an address."""
+    try:
+        ip = ipaddress.ip_address(raw.strip().split("%", 1)[0])
+    except ValueError:
+        return None
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        return str(ip.ipv4_mapped)
+    return str(ip)
+
+
 def client_ip(request: Request) -> str:
     """The caller's address: on Vercel the header Vercel overwrites on every request (CLIENT_IP_META_KEY), so a client
-    cannot choose it; on this machine REMOTE_ADDR. Normalised, so one address is always one subject."""
-    raw = str(request.META.get(settings.CLIENT_IP_META_KEY) or "").split(",", 1)[0].strip()
-    try:
-        return str(ipaddress.ip_address(raw))
-    except ValueError:
-        fallback = str(request.META.get("REMOTE_ADDR") or "")
+    cannot choose it; on this machine REMOTE_ADDR. Client-sent X-Forwarded-For or X-Real-IP are never read."""
+    address = normalise_ip(str(request.META.get(settings.CLIENT_IP_META_KEY) or "").split(",", 1)[0])
+    if address is not None:
+        return address
+    if settings.CLIENT_IP_META_KEY != "REMOTE_ADDR":
         log.warning("client_ip_missing", header=settings.CLIENT_IP_META_KEY)
-        try:
-            return str(ipaddress.ip_address(fallback))
-        except ValueError:
-            return "unknown"
+    return normalise_ip(str(request.META.get("REMOTE_ADDR") or "")) or "unknown"
 
 
 def ip_prefix(address: str) -> str:
@@ -92,12 +99,14 @@ def check(scope: str, request: Request, claims: Mapping[str, Any] | None, *, fai
                 execute_bound("select allowed, retry_after_seconds from private.rate_limit_hit(%s, %s, %s)", hit)[0]
                 for hit in hits
             ]
+            waits = [int(retry_after) for allowed, retry_after in results if not allowed]
+            if waits:
+                # Raised inside the transaction, so it rolls back: a request one limit refuses is counted by none
+                # of the scope's other limits either (D-199 point 5).
+                log.info("throttled", scope=scope)
+                raise ApiError("RATE_LIMITED", headers={"Retry-After": str(max(1, *waits))})
     except (DatabaseError, PoolTimeout) as exc:
         if fail_open:
             log.warning("throttle_unavailable_let_through", scope=scope, error=type(exc).__name__)
             return
         raise
-    waits = [int(retry_after) for allowed, retry_after in results if not allowed]
-    if waits:
-        log.info("throttled", scope=scope)
-        raise ApiError("RATE_LIMITED", headers={"Retry-After": str(max(1, *waits))})

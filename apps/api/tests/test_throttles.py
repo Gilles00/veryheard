@@ -152,3 +152,78 @@ def test_every_scope_is_well_formed(settings: SettingsWrapper) -> None:
             assert subject in throttles.SUBJECTS
             assert 1 <= count <= 1000
             assert 1 <= window <= 604800
+
+
+@pytest.mark.database
+def test_a_request_one_limit_refuses_is_counted_by_none(
+    client: Client, database: ProbeUsers, settings: SettingsWrapper
+) -> None:
+    """D-199 point 5 with several limits: the refused request leaves the other limits' counts as they were."""
+    settings.THROTTLES_ENABLED = True
+    settings.THROTTLE_SCOPES = {**settings.THROTTLE_SCOPES, "probe_tiny": [("ip", 5, 60), ("ip_prefix", 1, 60)]}
+    ip = an_ip()
+    assert get(client, "/probe/throttled", ip).status_code == 200
+    assert get(client, "/probe/throttled", ip).status_code == 429  # refused by the prefix limit
+    assert get(client, "/probe/throttled", ip).status_code == 429
+    key = throttles.limit_key("probe_tiny", "ip", ip)
+    assert admin_query("select cardinality(hits) from private.rate_limit_buckets where key = %s", (key,)) == [(1,)]
+
+
+# --- Where the client's address comes from -------------------------------------------------------------------------
+
+
+def a_request(**meta: str) -> Any:
+    from rest_framework.request import Request
+    from rest_framework.test import APIRequestFactory
+
+    return Request(APIRequestFactory().get("/", **meta))
+
+
+@pytest.fixture
+def on_vercel(settings: SettingsWrapper) -> None:
+    settings.CLIENT_IP_META_KEY = "HTTP_X_VERCEL_FORWARDED_FOR"
+
+
+@pytest.mark.usefixtures("on_vercel")
+def test_on_vercel_the_address_is_the_header_vercel_overwrites() -> None:
+    request = a_request(
+        HTTP_X_VERCEL_FORWARDED_FOR="203.0.113.5",
+        HTTP_X_FORWARDED_FOR="198.51.100.66",  # sent by the client: ignored
+        HTTP_X_REAL_IP="198.51.100.67",
+        REMOTE_ADDR="10.0.0.1",
+    )
+    assert throttles.client_ip(request) == "203.0.113.5"
+
+
+@pytest.mark.usefixtures("on_vercel")
+@pytest.mark.parametrize(
+    ("header", "expected"),
+    [
+        ("203.0.113.5, 10.0.0.1", "203.0.113.5"),
+        ("2001:DB8::0001", "2001:db8::1"),
+        ("::ffff:203.0.113.5", "203.0.113.5"),
+        ("fe80::1%eth0", "fe80::1"),
+    ],
+)
+def test_on_vercel_the_address_is_normalised(header: str, expected: str) -> None:
+    assert throttles.client_ip(a_request(HTTP_X_VERCEL_FORWARDED_FOR=header, REMOTE_ADDR="10.0.0.1")) == expected
+
+
+@pytest.mark.usefixtures("on_vercel")
+@pytest.mark.parametrize("header", [None, "", "not-an-ip", "999.1.1.1"])
+def test_on_vercel_a_missing_or_malformed_header_falls_back_to_the_socket(header: str | None) -> None:
+    meta = {"REMOTE_ADDR": "10.0.0.1", "HTTP_X_FORWARDED_FOR": "198.51.100.66"}
+    if header is not None:
+        meta["HTTP_X_VERCEL_FORWARDED_FOR"] = header
+    assert throttles.client_ip(a_request(**meta)) == "10.0.0.1"
+
+
+def test_prod_reads_the_vercel_header() -> None:
+    from pathlib import Path
+
+    prod = (Path(throttles.__file__).resolve().parents[1] / "settings" / "prod.py").read_text()
+    assert 'CLIENT_IP_META_KEY = "HTTP_X_VERCEL_FORWARDED_FOR"' in prod
+
+
+def test_a_mapped_address_has_its_ipv4_prefix() -> None:
+    assert throttles.ip_prefix(throttles.normalise_ip("::ffff:203.0.113.77") or "") == "203.0.113.0/24"
