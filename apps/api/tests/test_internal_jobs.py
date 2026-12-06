@@ -23,6 +23,7 @@ from django.test import Client
 from pytest_django.fixtures import Settings as SettingsWrapper
 
 from tests.conftest import ProbeUsers
+from veryheard.jobs import signature
 
 # Made at run time, so no value in the repository looks like a secret.
 SECRET = secrets.token_hex(32)
@@ -78,10 +79,33 @@ def test_a_wrong_secret_is_401(client: Client) -> None:
     assert_problem(post(client, BODY, signed_headers(BODY, secret="wrong-" + SECRET)), 401, "NOT_AUTHENTICATED")
 
 
+NOW = 1_800_000_000
+
+
+@pytest.fixture
+def frozen(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(signature, "clock", lambda: float(NOW))
+
+
+@pytest.mark.usefixtures("frozen")
 @pytest.mark.parametrize("offset", [-301, -3600, 301, 3600])
 def test_a_timestamp_outside_five_minutes_is_401(client: Client, offset: int) -> None:
-    headers = signed_headers(BODY, t=int(time.time()) + offset)
+    headers = signed_headers(BODY, t=NOW + offset)
     assert_problem(post(client, BODY, headers), 401, "NOT_AUTHENTICATED")
+
+
+@pytest.mark.parametrize(("offset", "accepted"), [(-300, True), (300, True), (-301, False), (301, False), (0, True)])
+def test_the_window_is_exactly_300_seconds(offset: int, accepted: bool) -> None:
+    nonce = secrets.token_urlsafe(24)
+    header = signature.sign(SECRET, NOW + offset, nonce, BODY)
+    assert signature.verify(header, nonce, BODY, [SECRET], NOW) is accepted
+
+
+@pytest.mark.database
+@pytest.mark.usefixtures("frozen")
+@pytest.mark.parametrize("offset", [-300, 300])
+def test_the_edges_of_the_window_are_accepted(client: Client, database: ProbeUsers, offset: int) -> None:
+    assert post(client, BODY, signed_headers(BODY, t=NOW + offset)).status_code == 200
 
 
 def test_a_changed_body_is_401(client: Client) -> None:

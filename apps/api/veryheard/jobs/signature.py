@@ -11,11 +11,15 @@ from __future__ import annotations
 import hashlib
 import hmac
 import re
-from collections.abc import Iterable
+import time
+from collections.abc import Callable, Iterable
 
 MAX_SKEW_SECONDS = 300
 NONCE = re.compile(r"[A-Za-z0-9+/=_.:-]{16,256}")  # the shape private.nonce_seen accepts
 _HEADER = re.compile(r"t=(?P<t>[0-9]{1,12}),v1=(?P<v1>[0-9a-f]{64})")
+
+# The clock the endpoint checks `t` against; tests freeze it.
+clock: Callable[[], float] = time.time
 
 
 def sign(secret: str, t: int, nonce: str, body: bytes) -> str:

@@ -8,7 +8,6 @@ exists yet, so every count is 0.
 from __future__ import annotations
 
 import json
-import time
 from typing import Any
 
 import structlog
@@ -86,7 +85,7 @@ class InternalJobsView(ApiView):
         raw = request.body
         secrets = (settings.INTERNAL_JOBS_HMAC_SECRET, settings.INTERNAL_JOBS_HMAC_SECRET_PREVIOUS)
         nonce = request.META.get("HTTP_X_VH_NONCE")
-        if not signature.verify(request.META.get("HTTP_X_VH_SIGNATURE"), nonce, raw, secrets, int(time.time())):
+        if not signature.verify(request.META.get("HTTP_X_VH_SIGNATURE"), nonce, raw, secrets, int(signature.clock())):
             log.warning("internal_signature_refused")
             raise ApiError("NOT_AUTHENTICATED")
         if nonce_seen(str(nonce)):
