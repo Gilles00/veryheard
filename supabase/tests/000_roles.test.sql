@@ -1,0 +1,145 @@
+-- Roles, schemas and default privileges of the M0.2 foundation (docs/architecture/database-ownership.md §2–§4).
+-- Also spike (a), tests 2–4 (docs/architecture/decisions/stack-and-architecture.md › M0 spike results): the checks
+-- use the catalog functions, which follow each grant's inherit and set options, so no role switch is needed; M0.4
+-- repeats them through a real login as veryheard_api.
+begin;
+\ir _helpers.psql
+
+select plan(35);
+
+-- Spike (a) test 4: the server and the three grants as this database records them (printed for the PR).
+select diag('server: ' || pg_catalog.version());
+select diag(pg_catalog.format(
+  'grant %s to veryheard_api: grantor %s, admin %s, inherit %s, set %s',
+  r.rolname, g.rolname, a.admin_option, a.inherit_option, a.set_option
+))
+from pg_catalog.pg_auth_members a
+join pg_catalog.pg_roles r on r.oid = a.roleid
+join pg_catalog.pg_roles m on m.oid = a.member
+join pg_catalog.pg_roles g on g.oid = a.grantor
+where m.rolname = 'veryheard_api'
+order by r.rolname;
+
+-- The two roles and their attributes.
+select has_role('veryheard_api', 'role veryheard_api exists');
+select has_role('service_worker', 'role service_worker exists');
+select ok((select rolcanlogin from pg_catalog.pg_roles where rolname = 'veryheard_api'), 'veryheard_api can log in');
+select ok(not (select rolinherit from pg_catalog.pg_roles where rolname = 'veryheard_api'), 'veryheard_api is NOINHERIT');
+select ok(
+  not (select rolsuper or rolcreaterole or rolcreatedb or rolreplication or rolbypassrls
+       from pg_catalog.pg_roles where rolname = 'veryheard_api'),
+  'veryheard_api has no superuser, createrole, createdb, replication or bypassrls'
+);
+select ok(not (select rolcanlogin from pg_catalog.pg_roles where rolname = 'service_worker'), 'service_worker cannot log in');
+select ok(
+  not (select rolsuper or rolcreaterole or rolcreatedb or rolreplication or rolbypassrls
+       from pg_catalog.pg_roles where rolname = 'service_worker'),
+  'service_worker has no superuser, createrole, createdb, replication or bypassrls'
+);
+
+-- Spike (a) test 2: members of authenticated, anon and service_worker, set-only (inherit false, set true).
+select results_eq(
+  $$select r.rolname::text, a.admin_option, a.inherit_option, a.set_option
+    from pg_catalog.pg_auth_members a
+    join pg_catalog.pg_roles r on r.oid = a.roleid
+    join pg_catalog.pg_roles m on m.oid = a.member
+    where m.rolname = 'veryheard_api'
+    order by 1$$,
+  $$values ('anon', false, false, true), ('authenticated', false, false, true), ('service_worker', false, false, true)$$,
+  'veryheard_api holds exactly three memberships, each with set and without inherit or admin'
+);
+select ok(pg_catalog.pg_has_role('veryheard_api', 'authenticated', 'MEMBER'), 'veryheard_api is a member of authenticated');
+select ok(not pg_catalog.pg_has_role('veryheard_api', 'authenticated', 'USAGE'), 'veryheard_api does not use authenticated''s privileges');
+select ok(not pg_catalog.pg_has_role('veryheard_api', 'anon', 'USAGE'), 'veryheard_api does not use anon''s privileges');
+select ok(not pg_catalog.pg_has_role('veryheard_api', 'service_worker', 'USAGE'), 'veryheard_api does not use service_worker''s privileges');
+
+-- Spike (a) test 3: set role authenticated and anon allowed; service_role, postgres and authenticator not.
+select ok(pg_catalog.pg_has_role('veryheard_api', 'authenticated', 'SET'), 'veryheard_api may set role authenticated');
+select ok(pg_catalog.pg_has_role('veryheard_api', 'anon', 'SET'), 'veryheard_api may set role anon');
+select ok(pg_catalog.pg_has_role('veryheard_api', 'service_worker', 'SET'), 'veryheard_api may set role service_worker');
+select ok(not pg_catalog.pg_has_role('veryheard_api', 'service_role', 'SET'), 'veryheard_api may not set role service_role');
+select ok(not pg_catalog.pg_has_role('veryheard_api', 'postgres', 'SET'), 'veryheard_api may not set role postgres');
+select ok(not pg_catalog.pg_has_role('veryheard_api', 'authenticator', 'SET'), 'veryheard_api may not set role authenticator');
+
+select is(
+  (select count(*) from pg_catalog.pg_class where relowner = 'veryheard_api'::regrole)
+  + (select count(*) from pg_catalog.pg_namespace where nspowner = 'veryheard_api'::regrole)
+  + (select count(*) from pg_catalog.pg_proc where proowner = 'veryheard_api'::regrole),
+  0::bigint,
+  'veryheard_api owns nothing'
+);
+
+-- Schemas: present, and nothing granted on them by default.
+select has_schema('app', 'schema app exists');
+select has_schema('private', 'schema private exists');
+select has_schema('audit', 'schema audit exists');
+select is(
+  (select count(*)
+   from unnest(array['anon', 'authenticated', 'veryheard_api', 'service_worker']) as r(role)
+   cross join unnest(array['app', 'private', 'audit']) as s(schema)
+   where pg_catalog.has_schema_privilege(r.role, s.schema, 'USAGE, CREATE')),
+  0::bigint,
+  'no request or API role has usage or create on app, private or audit yet'
+);
+
+-- A new table or function in these schemas reaches nobody (probes live only in this transaction).
+create table app.m0_probe (id int);
+create table private.m0_probe (id int);
+create table audit.m0_probe (id int);
+create function app.m0_probe_fn() returns int language sql as 'select 1';
+
+select is(
+  (select count(*)
+   from unnest(array['anon', 'authenticated', 'veryheard_api', 'service_worker']) as r(role)
+   cross join unnest(array['app.m0_probe', 'private.m0_probe', 'audit.m0_probe']) as t(tbl)
+   where pg_catalog.has_table_privilege(r.role, t.tbl, 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER')),
+  0::bigint,
+  'a new table in app, private or audit grants nothing to anon, authenticated, veryheard_api or service_worker'
+);
+select is(
+  (select count(*)
+   from unnest(array['anon', 'authenticated', 'veryheard_api', 'service_worker']) as r(role)
+   where pg_catalog.has_function_privilege(r.role, 'app.m0_probe_fn()', 'EXECUTE')),
+  0::bigint,
+  'a new function is executable by nobody until a migration grants it'
+);
+
+-- Work item test: without set role, veryheard_api cannot select or insert even where authenticated and anon can.
+grant select, insert on app.m0_probe, private.m0_probe, audit.m0_probe to authenticated, anon;
+select ok(pg_catalog.has_table_privilege('authenticated', 'app.m0_probe', 'SELECT'), 'the probe grant reached authenticated');
+select is(
+  (select count(*)
+   from unnest(array['app.m0_probe', 'private.m0_probe', 'audit.m0_probe']) as t(tbl)
+   where pg_catalog.has_table_privilege('veryheard_api', t.tbl, 'SELECT')),
+  0::bigint,
+  'veryheard_api cannot select in app, private or audit without set role'
+);
+select is(
+  (select count(*)
+   from unnest(array['app.m0_probe', 'private.m0_probe', 'audit.m0_probe']) as t(tbl)
+   where pg_catalog.has_table_privilege('veryheard_api', t.tbl, 'INSERT')),
+  0::bigint,
+  'veryheard_api cannot insert in app, private or audit without set role'
+);
+
+-- Extensions from the roadmap (M0.2).
+select has_extension('pgcrypto', 'pgcrypto is installed');
+select has_extension('pg_trgm', 'pg_trgm is installed');
+select has_extension('vector', 'vector is installed');
+select has_extension('pgmq', 'pgmq is installed');
+select has_extension('pg_cron', 'pg_cron is installed');
+select has_extension('pg_net', 'pg_net is installed');
+
+-- HTTP calls, scheduled jobs and queues are for the database's own jobs, never for request roles.
+select is(
+  (select count(*)
+   from unnest(array['anon', 'authenticated']) as r(role)
+   cross join unnest(array['net', 'cron', 'pgmq']) as s(schema)
+   where pg_catalog.to_regnamespace(s.schema) is not null
+     and pg_catalog.has_schema_privilege(r.role, s.schema, 'USAGE')),
+  0::bigint,
+  'anon and authenticated have no usage on the net, cron or pgmq schemas'
+);
+
+select * from finish();
+rollback;
