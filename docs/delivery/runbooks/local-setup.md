@@ -65,7 +65,8 @@ projects do not count. Settings per project: `docs/delivery/runbooks/supabase.md
    two values yourself (agents never read or write `.env` files).
 2. `supabase login`, then `pnpm db:link` once M0.2 has added `scripts/supabase-dev.sh` (it refuses every other
    project).
-3. After M0.2: set the `veryheard_api` password on dev (`docs/delivery/runbooks/supabase.md`) and put the pooler URL
+3. After M0.2: set the `veryheard_api` password on dev with `pnpm db:role-password veryheard_api` (D-198;
+   `docs/delivery/runbooks/supabase.md` step 3) and put the pooler URL
    in `apps/api/.env.local` as `DATABASE_URL`.
 4. Auth settings per `docs/delivery/runbooks/supabase.md` (the dev project uses the built-in email until Brevo is set up, then Brevo with the dev API key, D-183; local runs use the mail catcher).
 5. `veryheard-staging` before M0.10 turns on deployments, and `veryheard-prod` before the first production release.
