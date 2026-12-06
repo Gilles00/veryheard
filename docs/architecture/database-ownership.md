@@ -57,8 +57,12 @@ finds the failure and approved by Gordon when he merges it).
   `revoke all … from anon, authenticated`, then explicit `grant select` where a policy allows reads.
 - Every function: `security definer` only when needed, `set search_path = ''`, fully qualified names,
   `revoke execute … from public, anon`, explicit grants; errors raised as `P0001` with the code as message.
-- Append-only tables (`case_events`, audit tables, `domain_events`): no update/delete grants plus a trigger
-  that raises.
+  Since M0.2, `alter default privileges for role postgres revoke execute on functions from public` means a new
+  function is executable by nobody until its migration grants it; the per-function revoke stays as a second lock.
+- Schemas `app`, `private` and `audit` grant nothing to `public`, `anon` or `authenticated` by default; each
+  migration grants `usage` with the first object that needs it.
+- Append-only tables (`case_events`, audit tables, `domain_events`): no update/delete grants plus a
+  `private.forbid_mutation()` trigger that raises `FORBIDDEN`.
 - Large tables: indexes created `concurrently` in their own migration; never lock a hot table for long.
 - Each migration ships pgTAP tests in `supabase/tests/` (`docs/delivery/testing/tenant-isolation.md`).
 - `supabase db lint` and Supabase security and performance advisors run in CI; no new warnings.
