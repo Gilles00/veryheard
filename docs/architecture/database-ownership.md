@@ -27,7 +27,7 @@ Django settings: `MIGRATION_MODULES = {app: None for every veryheard app}`; `INS
 | Schema | Holds | Exposed through Data API? | Who may use it |
 |---|---|---|---|
 | `app` | Business tables, views (`security_invoker = true`), command functions | No | `authenticated`, `anon` (public views and public commands only) via Django; RLS on every table |
-| `private` | Helpers called by policies, system functions, inboxes, job state, rate limits, idempotency keys, nonces, AI route health | No | `service_worker` (execute); `authenticated` gets `usage` only for helpers that policies call |
+| `private` | Helpers called by policies, system functions, inboxes, job state, rate limits, idempotency keys, nonces, AI route health | No | `service_worker` (execute); `authenticated` and `anon` get `usage` only for the request pipeline functions (M0.3, D-199) and helpers that policies call |
 | `public` | Nothing (kept empty) | — | — |
 | `audit` | Append-only audit tables (`org_audit_log`, `platform_audit_log`) | No | Insert via functions only; select via views with RLS |
 | `auth`, `storage`, `realtime`, `extensions`, `pgmq`, `cron`, `net`, `vault` | Supabase-managed | — | Never altered except policies on `storage.objects` and `realtime.messages` |
@@ -56,7 +56,10 @@ finds the failure and approved by Gordon when he merges it).
   `updated_at` via trigger, RLS enabled and forced (`alter table … force row level security`), default-deny,
   `revoke all … from anon, authenticated`, then explicit `grant select` where a policy allows reads.
 - Every function: `security definer` only when needed, `set search_path = ''`, fully qualified names,
-  `revoke execute … from public, anon`, explicit grants; errors raised as `P0001` with the code as message.
+  `revoke execute … from public, anon`, explicit grants; in a `security definer` body, type names too
+  (`pg_catalog.uuid`, `pg_catalog.text`, `pg_catalog.jsonb`, `pg_catalog.timestamptz`), because with an empty
+  `search_path` Postgres still looks types and tables up in the session's temporary schema first, and the caller
+  read with `private.uid()`, never `auth.uid()` or `auth.jwt()` (D-199); errors raised as `P0001` with the code as message.
   Since M0.2, `alter default privileges for role postgres revoke execute on functions from public` means a new
   function is executable by nobody until its migration grants it; the per-function revoke stays as a second lock.
   In schema `public`, the M0.2 migration also removes Supabase's defaults for `anon`, `authenticated` and

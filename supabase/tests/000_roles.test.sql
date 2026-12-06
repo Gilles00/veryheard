@@ -90,17 +90,19 @@ select is(
   'veryheard_api owns nothing'
 );
 
--- Schemas: present, and nothing granted on them by default.
+-- Schemas: present, and only what a migration granted. M0.3 grants usage on private for the request pipeline
+-- functions (D-199); nobody may create objects in any of the three. Lists role:schema:privilege pairs.
 select has_schema('app', 'schema app exists');
 select has_schema('private', 'schema private exists');
 select has_schema('audit', 'schema audit exists');
 select is(
-  (select count(*)
+  (select pg_catalog.string_agg(r.role || ':' || s.schema || ':' || p.priv, ',' order by r.role, s.schema, p.priv)
    from unnest(array['anon', 'authenticated', 'veryheard_api', 'service_worker']) as r(role)
    cross join unnest(array['app', 'private', 'audit']) as s(schema)
-   where pg_catalog.has_schema_privilege(r.role, s.schema, 'USAGE, CREATE')),
-  0::bigint,
-  'no request or API role has usage or create on app, private or audit yet'
+   cross join unnest(array['CREATE', 'USAGE']) as p(priv)
+   where pg_catalog.has_schema_privilege(r.role, s.schema, p.priv)),
+  'anon:private:USAGE,authenticated:private:USAGE,service_worker:private:USAGE',
+  'request and API roles hold only usage on private, and nothing on app or audit'
 );
 
 -- Schema public stays empty (database-ownership §2): nothing of ours in it (extension members aside).

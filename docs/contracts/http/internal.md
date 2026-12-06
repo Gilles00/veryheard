@@ -4,7 +4,7 @@ Not part of the public OpenAPI contract and never called by clients. Implemented
 
 | Endpoint | Called by | Auth | Body | Response |
 |---|---|---|---|---|
-| `POST /internal/jobs/{queue}` | `pg_cron` + `pg_net` (`private.ping_consumer`) | `X-VH-Signature: t=<unix>,v1=<hex hmac>` over `t + "." + raw body` with `INTERNAL_JOBS_HMAC_SECRET`; clock skew ≤ 300 s; nonce (`X-VH-Nonce`) unique for 10 minutes | `{ "max_messages": 50 }` | `200 { "processed": n, "retried": n, "dead_lettered": n, "remaining": n }` |
+| `POST /internal/jobs/{queue}` | `pg_cron` + `pg_net` (`private.ping_consumer`) | `X-VH-Signature: t=<unix>,v1=<hex hmac>` over `t + "." + nonce + "." + raw body` with `INTERNAL_JOBS_HMAC_SECRET`, where `nonce` is the `X-VH-Nonce` header (16–256 characters, unique for 15 minutes, checked with `private.nonce_seen` after the signature, D-199); clock skew ≤ 300 s | `{ "max_messages": 50 }` | `200 { "processed": n, "retried": n, "dead_lettered": n, "remaining": n }` |
 | `GET /internal/jobs/{queue}` | Vercel Cron (safety net) | `Authorization: Bearer $CRON_SECRET` | — | Same as above |
 | `GET /v1/health` | Uptime checks | none | — | `200 { "status": "ok", "db": "ok", "queues": "ok", "jwks": "ok", "version": "<git sha>" }`; `503` if a dependency fails (public, no detail beyond component names) |
 

@@ -57,7 +57,9 @@
 | Profile edits (`profile_writes`) | 30 per hour per user | user |
 | Team changes (`team_changes`: roles, suspend, remove, two-step reset, security policy) | 60 per hour per organisation | org |
 
-Every limit answers `429 RATE_LIMITED` with `Retry-After`; repeated hits create a trust signal in S04.
+Every limit answers `429 RATE_LIMITED` with `Retry-After`; repeated hits create a trust signal in S04. Each limit
+applies to its key (one email, device, IP, user or organisation, as listed), never to the platform as a whole, and is
+exact: at most that many allowed requests in any period of that length; refused requests do not count (D-199).
 
 ## Moderation
 

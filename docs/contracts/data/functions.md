@@ -21,10 +21,12 @@ builds each one.
   `(has_perm and in_scope) or grant_allows`.
 - `can_see_conversation(p_id)`, `can_see_case(p_id)`: staff visibility (can_act view + collaborator task rule +
   support access).
-- `is_my_conversation(p_id)`, `is_my_case(p_id)`: customer visibility via `contacts.user_id = auth.uid()`.
+- `is_my_conversation(p_id)`, `is_my_case(p_id)`: customer visibility via `contacts.user_id = private.uid()`.
 - `is_platform(p_role) → bool`, `has_support_access(p_org_id, p_kind, p_id) → bool` (logs the read).
-- `aal2() → bool`: `(auth.jwt() ->> 'aal') = 'aal2'` (M1.1); from M1.4 also true when `private.session_step_ups` has an
-  unexpired `step_up` row for the JWT's `session_id` and `sub` (D-164). Never true for a `recovery_setup` row.
+- `aal2() → bool`: the `aal` claim is `aal2` (M1.1); from M1.4 also true when `private.session_step_ups` has an
+  unexpired `step_up` row for the JWT's `session_id` and `sub` (D-164). Never true for a `recovery_setup` row. It reads
+  `aal` and `session_id` from `request.jwt.claims` with `pg_catalog`-qualified casts, as `private.uid()` reads `sub`,
+  never through `auth.jwt()` (D-199 point 6).
 - `next_case_no(p_org_id) → bigint`.
 - `working_minutes_between(p_calendar_id, p_from, p_to) → int` (business calendars and holidays).
 - `recompute_timers(p_case_id, p_now)`, `run_escalations(p_now)` (job only), `auto_close_cases(p_now)` (job only).
@@ -39,10 +41,27 @@ builds each one.
 
 - `layer_visible(p_layer, p_org_id, p_object_kind, p_object_id) → bool` (D-122).
 - `emit_event(...)` also routes to pgmq queues via `private.event_routes` and sends realtime hints.
-- `rate_limit_hit(p_key, p_limit, p_window) → bool`, `idempotency_begin(...)`, `idempotency_finish(...)`.
+- `rate_limit_hit`, `idempotency_begin`, `idempotency_finish`, `nonce_seen`: below, *Request pipeline functions*.
+- `uid() → uuid` (M0.3, D-199): the `sub` claim of `request.jwt.claims`, or null. Security definer functions read the
+  caller with it, never with `auth.uid()`, whose unqualified casts would look types up in the session's temporary
+  schema. Plain SQL, `set search_path = ''`, executable by no role (definer functions run it as its owner).
 - `entitlements(p_org_id) → jsonb` (M12).
 - `ingest_provider_event(p_provider, p_event_id, p_payload)` (edge function only).
 - `ping_consumer(p_queue)` (pg_cron → pg_net → `/internal/jobs/<queue>`).
+
+## Request pipeline functions (M0.3, D-199)
+
+All `security definer`, `set search_path = ''`, owned by `postgres`, time from `now()` (the transaction time); every
+type name in their bodies is written `pg_catalog.<type>` and the caller comes from `private.uid()` (D-199). Errors are
+`P0001` with the code as message. Tables and key format: `platform-internals.md`.
+
+| Function | Executed by | Errors | Behaviour |
+|---|---|---|---|
+| `private.rate_limit_hit(p_key text, p_limit int, p_window_seconds int, out allowed boolean, out retry_after_seconds int)` | `anon`, `authenticated`, `service_worker` | `VALIDATION_FAILED` (key format; limit 1–1000; window 1–604800 seconds) | Exact rolling window: allowed while fewer than `p_limit` requests were allowed in the last `p_window_seconds`, and then the request is counted. **allowed true**: `retry_after_seconds` 0. **allowed false**: refuse with `429 RATE_LIMITED` and `Retry-After: retry_after_seconds` (when the oldest counted request leaves the window, at least 1); a refused request is not counted. Counts are kept per key, limit and window, so another limit on the same key never touches this one. The row is locked while it is counted, so concurrent requests are counted one after another. Django calls it in its own short transaction and commits before the request's transaction (api-boundary §2 step 4), so a request that fails later has still been counted |
+| `private.idempotency_begin(p_route text, p_key uuid, p_request_hash text) → jsonb` | `authenticated` | `NOT_AUTHENTICATED` (no `sub` claim), `VALIDATION_FAILED`, `IDEMPOTENCY_MISMATCH` (same actor, route and key with another hash) | `p_route` is the method and the concrete path (path parameters included); `p_request_hash` the SHA-256 hex of the canonical body. The actor is `private.uid()`, never a parameter. Takes a transaction-level advisory lock on (actor, route, key), so a duplicate waits until the first request's transaction ends. Returns `null` (new: run the command, then `idempotency_finish` in the same transaction) or `{ "status_code", "response" }` (replay). A stored key older than 24 hours is removed and counts as new |
+| `private.idempotency_finish(p_route text, p_key uuid, p_request_hash text, p_status_code int, p_response jsonb) → void` | `authenticated` | `NOT_AUTHENTICATED`, `VALIDATION_FAILED` (status not 200–299, response missing), `CONFLICT` (a response is already stored for the key) | Stores the 2xx response for 24 hours. Called last in the request's transaction, so a request that fails stores nothing |
+| `private.nonce_seen(p_nonce text) → boolean` | `service_worker` (the `/internal/*` handler, after the signature check) | `VALIDATION_FAILED` (16–256 characters of `A-Za-z0-9+/=_.:-`) | **true**: seen before, refuse. **false**: first use, now recorded (kept 15 minutes) |
+| `private.cleanup_ephemeral(p_now timestamptz) → jsonb` | `service_worker`; `pg_cron` hourly (job `cleanup_ephemeral`) | `VALIDATION_FAILED` (`p_now` null or later than `now()`, so a wrong call cannot drop keys or nonces early) | Deletes idempotency keys created at or before `p_now − 24 hours`, nonces seen at or before `p_now − 15 minutes`, buckets whose `expires_at ≤ p_now` and cron runs started at or before `p_now − 30 days`; writes one `cron_runs` row (`job = 'cleanup_ephemeral'`) and returns `{ "now", "idempotency_keys", "request_nonces", "rate_limit_buckets", "cron_runs" }` (rows deleted). A second run with the same `p_now` deletes nothing |
 
 ## Commands by milestone
 
@@ -109,7 +128,7 @@ intent of the same kind for the same person raises `CONFLICT` (a sign-out reuses
 | `verify_email_step_up(p_challenge_id, p_code_hmac) → jsonb` (`StepUpResult`) | `authenticated`, same user and session | `NOT_FOUND`, `LINK_EXPIRED`, `CODE_INVALID` (attempts + 1), `RATE_LIMITED` (5 attempts) | `consumed_at`; `session_step_ups` (`email_code`, `step_up`); `security_events` `sign_in` step |
 | `remove_my_two_step_method(p_factor_id) → void` | `authenticated`, `aal2` | `MFA_REQUIRED`, `NOT_FOUND`, `LAST_REQUIRED_METHOD` | `security_events` `method_removed`; audit (staff); event `security.notice`; then admin call: delete the factor |
 | `change_my_password() → void` | `authenticated` with a membership or platform role | `FORBIDDEN` (customer, or no fresh password sign-in), `MFA_REQUIRED` (rules in `PUT /v1/me/password`) | `security_events` `password_changed`; audit per organisation; event `security.notice`; then admin calls: set the password, sign out other sessions |
-| `my_auth_sessions() → jsonb` (`AuthSessionList`), `revoke_my_session(p_session_id)`, `revoke_my_other_sessions()` | `authenticated` | `NOT_FOUND`, `INVALID_STATE` (current session) | Read `auth.sessions` for `auth.uid()`; revoke by deleting the `auth.sessions` row (or the admin call, per M1.4's check); `security_events` `sessions_revoked` |
+| `my_auth_sessions() → jsonb` (`AuthSessionList`), `revoke_my_session(p_session_id)`, `revoke_my_other_sessions()` | `authenticated` | `NOT_FOUND`, `INVALID_STATE` (current session) | Read `auth.sessions` for `private.uid()`; revoke by deleting the `auth.sessions` row (or the admin call, per M1.4's check); `security_events` `sessions_revoked` |
 | `org_update_security_policy(p_org_id, p_two_step_required_for, p_role_keys, p_allowed_methods, p_passkeys_required_for_admins, p_session_idle_hours) → jsonb` | `settings.manage` and `aal2` | `NOT_FOUND`, `MFA_REQUIRED`, `VALIDATION_FAILED` (`METHOD_REQUIRED`, `UNKNOWN_ROLE`) | `org_security_policies`; audit with before and after |
 | `org_preview_security_policy(…same…) → jsonb` | `settings.manage` | as above | Read only |
 | `org_reset_member_two_step(p_membership_id, p_reason) → void` | `team.manage` and `aal2` on the row's org | `NOT_FOUND`, `FORBIDDEN` (yourself; an owner by a non-owner), `MFA_REQUIRED` | Deletes the member's backup codes and step-ups; `security_events` `two_step_reset`; audit with reason; event `security.notice`; then admin calls: delete each of the member's factors |
@@ -137,7 +156,7 @@ intent of the same kind for the same person raises `CONFLICT` (a sign-out reuses
 
 `private.audit_org(p_org_id, p_action, p_entity, p_entity_id, p_before jsonb, p_after jsonb, p_reason)` and
 `private.audit_platform(p_action, p_entity, p_entity_id, p_before, p_after, p_reason)` take the actor from
-`auth.uid()` (or `system` under `service_worker`), keep `ip` as the IP prefix Django sets for the transaction
+`private.uid()` (or `system` under `service_worker`), keep `ip` as the IP prefix Django sets for the transaction
 (`set_config('request.vh.ip_prefix', …, true)`), never store bodies,
 emails or tokens in `before`/`after`, and for the platform log compute `hash = sha256(prev_hash || canonical row)`
 under `pg_advisory_xact_lock` so the chain has one order. `private.verify_platform_audit_chain()` returns the first
