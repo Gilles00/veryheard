@@ -20,7 +20,7 @@ comment (D-124); Dependabot updates them. Workflows start with `permissions: {}`
 | Job | Runs when | Steps |
 |---|---|---|
 | `docs` | `docs/**`, `*.md` | markdownlint, lychee link check (offline for internal links) |
-| `contracts` | `docs/contracts/**`, `apps/api/**`, generated clients | Redocly lint, `oasdiff breaking` vs `develop`, drift (Django schema vs contract), codegen leaves no diff |
+| `contracts` | `docs/contracts/**`, `apps/api/**`, generated clients | Redocly lint, `oasdiff breaking` vs `develop`, drift (Django schema vs contract), codegen leaves no diff; skipped until M0.5 replaces the `contracts:check` placeholder (D-196) |
 | `db` | `supabase/**` | `supabase start`, `supabase db reset`, `supabase test db` (pgTAP), `supabase db lint`, advisors |
 | `functions` | `supabase/functions/**` | `deno fmt --check`, `deno lint`, `deno check`, `deno test` |
 | `api` | `apps/api/**`, `supabase/**` | `uv sync --locked`, ruff, mypy, bandit, pip-audit, `supabase start` + migrations, pytest (authz matrix, contract conformance, schemathesis), AI evals on fixtures when `ai/**` changed |

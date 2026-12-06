@@ -32,7 +32,7 @@ Open questions (`Q-xxx`) are in `open-questions.md`; nothing that depends on a *
 
 ## Next free IDs
 
-`D-196`, `Q-057` (D-194 is the region decision on its own PR).
+`D-198`, `Q-057`.
 
 ## Decisions changed by the stack choice (2026-11-25)
 
