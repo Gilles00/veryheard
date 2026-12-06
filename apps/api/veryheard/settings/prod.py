@@ -12,7 +12,7 @@ env = Env()
 SECRET_KEY = env.text("DJANGO_SECRET_KEY", min_length=50)
 DATABASES = {
     "default": database_from_url(
-        env, "DATABASE_URL", pool_max_size=env.number("DATABASE_POOL_MAX_SIZE", 4, minimum=1, maximum=20)
+        env, "DATABASE_URL", pool_max_size=env.number("DATABASE_POOL_MAX_SIZE", 2, minimum=1, maximum=20)
     )
 }
 

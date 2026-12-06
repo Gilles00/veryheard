@@ -40,6 +40,8 @@ class RequestContextMiddleware:
         try:
             response = self.get_response(request)
             response["X-Request-Id"] = request_id
+            # Spike (d): the time spent inside the API, readable by the load-test client.
+            response["Server-Timing"] = f"app;dur={(time.perf_counter() - started) * 1000:.1f}"
             match = request.resolver_match
             log.info(
                 "request",
