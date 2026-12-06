@@ -38,14 +38,16 @@ select ok(
 );
 
 -- Spike (a) test 2: members of authenticated, anon and service_worker, set-only (inherit false, set true).
-select results_eq(
-  $$select r.rolname::text, a.admin_option, a.inherit_option, a.set_option
-    from pg_catalog.pg_auth_members a
-    join pg_catalog.pg_roles r on r.oid = a.roleid
-    join pg_catalog.pg_roles m on m.oid = a.member
-    where m.rolname = 'veryheard_api'
-    order by 1$$,
-  $$values ('anon', false, false, true), ('authenticated', false, false, true), ('service_worker', false, false, true)$$,
+-- role:admin:inherit:set; rolname is a `name` (collation "C"), so it is cast to text with the default collation.
+select is(
+  (select pg_catalog.string_agg(
+            pg_catalog.format('%s:%s:%s:%s', r.rolname::text collate "default", a.admin_option, a.inherit_option, a.set_option),
+            ',' order by r.rolname::text collate "default")
+   from pg_catalog.pg_auth_members a
+   join pg_catalog.pg_roles r on r.oid = a.roleid
+   join pg_catalog.pg_roles m on m.oid = a.member
+   where m.rolname = 'veryheard_api'),
+  'anon:f:f:t,authenticated:f:f:t,service_worker:f:f:t',
   'veryheard_api holds exactly three memberships, each with set and without inherit or admin'
 );
 select ok(pg_catalog.pg_has_role('veryheard_api', 'authenticated', 'MEMBER'), 'veryheard_api is a member of authenticated');
