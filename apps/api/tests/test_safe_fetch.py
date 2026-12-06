@@ -13,6 +13,7 @@ from collections.abc import Callable
 
 import httpx
 import pytest
+
 from veryheard.core.safe_fetch import SafeFetchError, safe_fetch
 
 PUBLIC = "93.184.215.14"

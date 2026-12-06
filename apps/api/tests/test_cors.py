@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 from django.test import Client
-from pytest_django.fixtures import SettingsWrapper
+from pytest_django.fixtures import Settings as SettingsWrapper
 
 pytestmark = pytest.mark.urls("tests.probe_urls")
 ALLOWED = "https://app.veryheard.test"
