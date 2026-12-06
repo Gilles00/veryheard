@@ -10,7 +10,7 @@
 | Staging | `staging.veryheard.com`, `work.staging…`, `console.staging…`, `api.staging.veryheard.com` | `veryheard-staging` (Free, D-145) | `staging` flavour: TestFlight, Play internal | `deploy.yml` (staging) after `ci-ok` on `develop` |
 | Production | `veryheard.com`, `work.veryheard.com`, `console.veryheard.com`, `api.veryheard.com` | `veryheard-prod` (Pro + PITR) | `prod` flavour in the stores | `deploy.yml` (production) after `ci-ok` on `main`, with approval |
 
-Region: Supabase `eu-west-3`; Vercel Functions `cdg1` (D-125).
+Region: Supabase `eu-west-1` (Ireland); Vercel Functions `dub1` (Dublin) (D-125, D-194).
 
 ## 2. Domains
 

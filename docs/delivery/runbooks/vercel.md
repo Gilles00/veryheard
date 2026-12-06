@@ -11,7 +11,7 @@
 
 ## Settings
 
-- Function region `cdg1` for every project (matches Supabase `eu-west-3`, D-125); Fluid compute on; API
+- Function region `dub1` for every project (matches Supabase `eu-west-1`, D-194); Fluid compute on; API
   `maxDuration` 60 s for normal routes, 300 s for AI turn streaming and job consumers (`vercel.json`).
 - Python version from `apps/api/pyproject.toml` (`requires-python`), dependencies from `uv.lock`.
 - Environments: **Production**; a **Custom Environment `staging`** (Pro) with the staging domains, deployed by
