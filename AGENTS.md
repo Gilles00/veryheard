@@ -191,6 +191,8 @@ finding. Docs: `docs/delivery/testing/README.md` lists the tests each kind of ch
   helper; missing Turnstile check on an anonymous or abuse-prone endpoint; new personal-data fields not in
   `docs/features/privacy-and-data-rights/README.md`; a customer phone number, date of birth or location
   being stored (D-095).
+- Treat as P1: customer content (message or note text, AI text, names, emails, phone numbers) put into an exception
+  message or a log field; crash reports keep exception messages, redacted, so the content itself must stay out (D-207).
 - Treat as P1: CORS wider than the app origins; CSP or security headers weakened; cookies without
   `Secure`, `HttpOnly` (where possible) and `SameSite`.
 

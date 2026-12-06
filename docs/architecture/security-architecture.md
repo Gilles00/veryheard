@@ -113,7 +113,8 @@ is per device; suspension and removal take effect on the next request.
   person, shown to them as *Login activity* (D-164).
 - `app.case_events`: append-only case history.
 - Application logs: structured JSON, request id, user id (UUID), org id, route, status, latency — never
-  message bodies, emails, phones, tokens, codes or AI prompts with customer content.
+  message bodies, emails, phones, tokens, codes or AI prompts with customer content. Crash reports (logs and Sentry)
+  keep the exception's type, message and stack, redacted; database errors keep their first line only (D-207).
 
 ## 7. Privacy engineering
 
