@@ -51,7 +51,8 @@ function main(argv) {
   process.stdout.write(
     [
       '',
-      `1. Password for ${role} (save it in your password manager and in Vercel as a sensitive variable; it is not shown again):`,
+      `1. Password for ${role}. Save it in your password manager and in Vercel as a sensitive variable (on dev, also in`,
+      '   apps/api/.env.local as part of DATABASE_URL). It is not shown again:',
       '',
       `   ${password}`,
       '',
@@ -59,7 +60,7 @@ function main(argv) {
       '',
       `   ${sql}`,
       '',
-      '3. Clear this terminal (Cmd+K) once both are saved.',
+      '3. Clear this terminal (Cmd+K; in tmux also `tmux clear-history`) once both are saved.',
       '',
     ].join('\n'),
   );
