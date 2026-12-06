@@ -7,6 +7,7 @@ exception text. No database is needed.
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
 from typing import Any
 
@@ -123,6 +124,57 @@ def test_json_within_the_limit_and_brackets_inside_strings_are_fine(client: Clie
         "/probe/body", data=body, content_type="application/json", secure=True, **bearer(make_token())
     )
     assert response.status_code == 200, response.content
+
+
+def test_the_depth_scan_is_linear(client: Client, make_token: TokenFactory) -> None:
+    """A body of escaped quotes made a regex rescan to the end at every quote: quadratic. One pass now."""
+    body = '"' + '\\"' * 500_000  # about 1 MB, an unterminated string of escaped quotes
+    started = time.perf_counter()
+    response = client.post(
+        "/probe/body", data=body, content_type="application/json", secure=True, **bearer(make_token())
+    )
+    assert time.perf_counter() - started < 2.0
+    assert_problem(response, 400, "BAD_REQUEST")
+
+
+@pytest.mark.parametrize(
+    ("charset", "body"),
+    [
+        # Text: the test client encodes it with the declared charset, as a hostile client would.
+        ("utf-16-le", '["\\"", ' + "[" * 2000 + "]" * 2000 + ', "x"]'),
+        ("cp037", "[" * 2000 + "]" * 2000),
+        ("latin-1", '{"a": "Zoë"}'),
+    ],
+)
+def test_only_utf8_bodies_are_read(client: Client, make_token: TokenFactory, charset: str, body: str) -> None:
+    """A charset the depth scan does not read would let deep nesting past it (RFC 8259: JSON is UTF-8)."""
+    response = client.post(
+        "/probe/body",
+        data=body,
+        content_type=f"application/json; charset={charset}",
+        secure=True,
+        **bearer(make_token()),
+    )
+    assert_problem(response, 415, "BAD_REQUEST")
+
+
+def test_bytes_that_are_not_utf8_are_bad_request(client: Client, make_token: TokenFactory) -> None:
+    response = client.post(
+        "/probe/body", data=b'{"a": "\xff\xfe"}', content_type="application/json", secure=True, **bearer(make_token())
+    )
+    assert_problem(response, 400, "BAD_REQUEST")
+
+
+def test_utf8_named_explicitly_is_fine(client: Client, make_token: TokenFactory) -> None:
+    response = client.post(
+        "/probe/body",
+        data='{"name": "Zoë"}'.encode(),
+        content_type="application/json; charset=UTF-8",
+        secure=True,
+        **bearer(make_token()),
+    )
+    assert response.status_code == 200
+    assert response.json() == {"received": {"name": "Zoë"}}
 
 
 def test_deeply_nested_json_is_bad_request_not_an_error(

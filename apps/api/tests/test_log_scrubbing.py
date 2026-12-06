@@ -161,7 +161,7 @@ def sentry(monkeypatch: pytest.MonkeyPatch) -> Iterator[CapturingTransport]:
     init_sentry("https://public@o0.ingest.invalid/1", environment="test", release="test")
     yield transport
     sentry_sdk.get_client().close()
-    real_init(dsn=None)  # explicitly no DSN, whatever SENTRY_DSN says: later tests send nothing
+    real_init(dsn="")  # an empty DSN turns Sentry off (None would fall back to SENTRY_DSN)
 
 
 def test_sentry_events_from_a_failing_request_carry_no_personal_data(
