@@ -8,5 +8,5 @@
       "entry": ["src/*/index.ts", "src/index.ts"]
     }
   },
-  "ignoreBinaries": ["playwright"]
+  "ignoreBinaries": ["playwright", "uv"]
 }
