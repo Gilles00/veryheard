@@ -79,6 +79,28 @@ def test_unsupported_method_is_405_with_allow(client: Client, make_token: TokenF
     assert "GET" in response["Allow"]
 
 
+def test_options_is_not_answered(client: Client, make_token: TokenFactory) -> None:
+    """No DRF metadata: OPTIONS would publish the view's docstring and is not in the contract."""
+    for path in ("/v1/health", "/probe/token"):
+        response = client.options(path, secure=True, **bearer(make_token()))
+        body = assert_problem(response, 405, "METHOD_NOT_ALLOWED")
+        assert "description" not in body
+        assert "OPTIONS" not in response["Allow"]
+
+
+@pytest.mark.parametrize("length", ["²", "abc", "-1", "1e3", " 12"])
+def test_a_malformed_content_length_is_bad_request(client: Client, make_token: TokenFactory, length: str) -> None:
+    response = client.post(
+        "/probe/body",
+        data="{}",
+        content_type="application/json",
+        secure=True,
+        CONTENT_LENGTH=length,
+        **bearer(make_token()),
+    )
+    assert_problem(response, 400, "BAD_REQUEST")
+
+
 def test_malformed_json_is_bad_request(client: Client, make_token: TokenFactory) -> None:
     response = client.post(
         "/probe/body", data="{not json", content_type="application/json", secure=True, **bearer(make_token())

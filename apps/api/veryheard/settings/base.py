@@ -69,6 +69,8 @@ REST_FRAMEWORK = {
     "DEFAULT_CONTENT_NEGOTIATION_CLASS": "veryheard.core.negotiation.JSONOnlyNegotiation",
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "EXCEPTION_HANDLER": "veryheard.core.errors.exception_handler",
+    # No OPTIONS metadata: it is not in the contract and would publish each view's docstring.
+    "DEFAULT_METADATA_CLASS": None,
     "UNAUTHENTICATED_USER": None,
     # A DRF setting, not a password.
     "UNAUTHENTICATED_TOKEN": None,  # nosec B105

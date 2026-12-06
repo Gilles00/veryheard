@@ -87,7 +87,8 @@ class RequestGuardMiddleware:
             log.info("disallowed_host")
             return problem_http_response(ApiError("BAD_REQUEST"))
         length = request.META.get("CONTENT_LENGTH") or "0"
-        if not length.isdigit():
+        # ASCII digits only: str.isdigit() also accepts characters like "²" that int() refuses.
+        if not (length.isascii() and length.isdigit()):
             return problem_http_response(ApiError("BAD_REQUEST"))
         if int(length) > settings.API_MAX_BODY_BYTES:
             return problem_http_response(ApiError("BAD_REQUEST", status=413, detail="The body is larger than 1 MB"))

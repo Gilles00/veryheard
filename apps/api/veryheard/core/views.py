@@ -32,6 +32,9 @@ class AuthMode(StrEnum):
 
 
 class ApiView(APIView):
+    # OPTIONS is not part of the contract: it answers 405 like any other unsupported method, and `Allow` does not list
+    # it. CORS preflight is answered by middleware before any view (M0.4 part 2).
+    http_method_names: ClassVar[list[str]] = ["get", "post", "put", "patch", "delete", "head"]  # type: ignore[misc]
     auth_mode: ClassVar[AuthMode]
     # False only for endpoints that never touch the database, or that open their own transaction to report its
     # failure (health).

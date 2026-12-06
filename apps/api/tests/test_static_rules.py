@@ -112,6 +112,7 @@ def test_json_only() -> None:
     assert framework["DEFAULT_PARSER_CLASSES"] == ["rest_framework.parsers.JSONParser"]
     assert framework["DEFAULT_PERMISSION_CLASSES"] == ["rest_framework.permissions.IsAuthenticated"]
     assert framework["UNAUTHENTICATED_USER"] is None
+    assert framework["DEFAULT_METADATA_CLASS"] is None
 
 
 def test_django_keeps_no_tables_of_its_own() -> None:
