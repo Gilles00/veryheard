@@ -133,15 +133,23 @@ select has_extension('pg_cron', 'pg_cron is installed');
 select has_extension('pg_net', 'pg_net is installed');
 
 -- HTTP calls, scheduled jobs and queues are for the database's own jobs, never for request roles.
+-- Lists role:schema pairs, so a failure names them.
 select is(
-  (select count(*)
+  (select pg_catalog.string_agg(r.role || ':' || s.schema, ',' order by r.role, s.schema)
    from unnest(array['anon', 'authenticated']) as r(role)
    cross join unnest(array['net', 'cron', 'pgmq']) as s(schema)
    where pg_catalog.to_regnamespace(s.schema) is not null
      and pg_catalog.has_schema_privilege(r.role, s.schema, 'USAGE')),
-  0::bigint,
+  null,
   'anon and authenticated have no usage on the net, cron or pgmq schemas'
 );
+select diag(pg_catalog.format('%s.%s executable by %s (security definer: %s)', n.nspname, p.proname, r.role, p.prosecdef))
+from pg_catalog.pg_proc p
+join pg_catalog.pg_namespace n on n.oid = p.pronamespace
+cross join unnest(array['anon', 'authenticated']) as r(role)
+where n.nspname in ('net', 'cron', 'pgmq')
+  and pg_catalog.has_function_privilege(r.role, p.oid, 'EXECUTE')
+order by 1;
 
 select * from finish();
 rollback;
