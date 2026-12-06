@@ -45,8 +45,9 @@ Region: Supabase `eu-west-1` (Ireland); Vercel Functions `dub1` (Dublin) (D-125,
 | `DATABASE_URL` (Supavisor transaction pooler, user `veryheard_api`) | API | Yes | D-113; connected with `sslmode=verify-full` against the bundled Supabase root CA (D-206); a URL asking for a weaker `sslmode` is refused |
 | `SUPABASE_SECRET_KEY` | API (storage signing, auth admin for deletion), edge functions | Yes | Never in clients |
 | `API_BASE_URL` | web apps, Flutter | No | `https://api.veryheard.com/v1` |
-| `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS` | API | Key yes | Previews add Vercel's `VERCEL_URL` and `VERCEL_BRANCH_URL` to the allowed hosts themselves |
-| `INTERNAL_JOBS_HMAC_SECRET` | API + Vault (for `pg_net`) | Yes | Rotation dual-key |
+| `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS` | API | Key yes | Previews add Vercel's `VERCEL_URL` and `VERCEL_BRANCH_URL` to the allowed hosts themselves; `CORS_ALLOWED_ORIGINS` lists `https://` origins of our web apps, comma-separated (empty until the web apps call the API from the browser) |
+| `INTERNAL_JOBS_HMAC_SECRET`, `INTERNAL_JOBS_HMAC_SECRET_PREVIOUS` | API + Vault (for `pg_net`) | Yes | 32+ characters; the previous one is set only during a rotation (dual-key) |
+| `RATE_LIMIT_SUBJECT_PEPPER` | API | Yes | 32+ characters; HMAC key for personal-data throttle subjects (IP, IP prefix; D-199, D-202); rotating it starts every count again |
 | `CRON_SECRET` | API (Vercel Cron) | Yes | Vercel-managed |
 | `TURNSTILE_SITE_KEY_*` / `TURNSTILE_SECRET_KEY` | web apps, Flutter / API, Supabase Auth settings | Secret yes | Per app and environment |
 | `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_API_VERSION` | API / workspace / edge `webhook-ingest` | Secret, webhook yes | Test keys until the company's Stripe account is live (D-140) |

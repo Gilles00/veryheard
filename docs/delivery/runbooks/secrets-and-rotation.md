@@ -8,7 +8,8 @@
 | Supabase secret key | Vercel (API), Supabase function secrets | Gordon | 12 months, on suspicion | Create a new secret key in Supabase → update both → revoke old |
 | JWT signing key (Supabase Auth) | Supabase | Gordon | 12 months | Add standby key → rotate to active → old stays in JWKS until tokens expire → revoke |
 | `DJANGO_SECRET_KEY` | Vercel | Gordon | 12 months | Set `SECRET_KEY_FALLBACKS` with the old key for one deploy cycle |
-| `INTERNAL_JOBS_HMAC_SECRET` | Vercel + Supabase Vault | Gordon | 6 months | Dual-key: accept old and new for 24 h, switch `pg_net` signer, drop old |
+| `RATE_LIMIT_SUBJECT_PEPPER` | Vercel | Gordon | Yearly, or at once if leaked | Replace and redeploy; every IP-based count starts again (no dual key: counts are minutes to a day long) |
+| `INTERNAL_JOBS_HMAC_SECRET` | Vercel + Supabase Vault | Gordon | 6 months | Dual-key: set the old value as `INTERNAL_JOBS_HMAC_SECRET_PREVIOUS` and the new one as `INTERNAL_JOBS_HMAC_SECRET` (the API accepts both), switch the `pg_net` signer, then clear the previous after 24 h |
 | `CRON_SECRET` | Vercel | Vercel-managed | On suspicion | Regenerate in Vercel |
 | AI provider keys | Vercel per env | Gordon | 6 months | New key → deploy → revoke old at the provider |
 | Stripe secret / restricted keys, webhook secret | Vercel, Supabase function secrets | Gordon | 12 months, on staff change | Roll key in Stripe (expiry window) → update → verify webhooks |
