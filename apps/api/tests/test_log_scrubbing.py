@@ -11,9 +11,9 @@ from typing import Any
 
 import pytest
 from django.test import Client
-from veryheard.core.logging import json_formatter, scrub, scrub_sentry_event
 
 from tests.conftest import TokenFactory, bearer
+from veryheard.core.logging import json_formatter, scrub, scrub_sentry_event
 
 pytestmark = pytest.mark.urls("tests.probe_urls")
 

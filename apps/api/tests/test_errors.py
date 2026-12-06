@@ -14,9 +14,9 @@ import pytest
 import yaml
 from django.test import Client
 from rest_framework import exceptions
-from veryheard.core.errors import ERROR_STATUS, ApiError, exception_handler
 
 from tests.conftest import TokenFactory, bearer
+from veryheard.core.errors import ERROR_STATUS, ApiError, exception_handler
 
 pytestmark = pytest.mark.urls("tests.probe_urls")
 

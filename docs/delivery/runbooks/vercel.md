@@ -15,7 +15,10 @@
   Django API as **one function** (`veryheard/wsgi.py`), so `maxDuration` is one value for every route: 60 s in M0
   (`vercel.json`). The AI turn stream (M8) gets its own entrypoint or a longer limit, decided with spike (c) (D-202).
   Settings: `veryheard.settings.prod` (the default of `manage.py` and `wsgi.py`).
-- Python version from `apps/api/pyproject.toml` (`requires-python`), dependencies from `uv.lock`.
+- Python version from `apps/api/.python-version` and `pyproject.toml` (`requires-python`); dependencies from `uv.lock`,
+  installed by Vercel's Python builder (`uv sync --frozen --no-dev`). `apps/api/vercel.json` sets `framework: django`
+  and empty `installCommand` and `buildCommand`: otherwise Vercel sees the root `turbo.json`, runs `pnpm install` and
+  `turbo run build` instead, and the build fails without Django.
 - Environments: **Production**; a **Custom Environment `staging`** (Pro) with the staging domains, deployed by
   `deploy.yml` with `--target=staging`; **Preview** for PR previews (staging database values from M0.10;
   `veryheard-dev` values until then, D-202). Variables per environment; secrets marked **Sensitive**; never

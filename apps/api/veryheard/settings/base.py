@@ -54,7 +54,7 @@ SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin"
 
 # `manage.py check --deploy` warnings that do not apply to this API:
 # - security.W002: X-Frame-Options is set by ApiHeadersMiddleware (DENY), with frame-ancestors 'none' in the CSP.
-# - security.W003: no CSRF middleware because the API takes bearer tokens only, never cookies (security-architecture §3).
+# - security.W003: no CSRF middleware: the API takes bearer tokens only, never cookies (security-architecture §3).
 # - security.W008: Vercel redirects HTTP to HTTPS at the edge and HSTS is sent; the API never sees plain HTTP.
 SILENCED_SYSTEM_CHECKS = ["security.W002", "security.W003", "security.W008"]
 

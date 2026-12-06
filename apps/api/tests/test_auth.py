@@ -24,10 +24,10 @@ from django.core.exceptions import ImproperlyConfigured
 from django.test import Client
 from rest_framework.request import Request
 from rest_framework.test import APIRequestFactory
-from veryheard.core.errors import ApiError
 
 from tests.conftest import ISSUER, FakeJWKS, SigningKeys, TokenFactory, bearer, public_jwk, unsigned_token
 from veryheard.core import auth
+from veryheard.core.errors import ApiError
 
 pytestmark = pytest.mark.urls("tests.probe_urls")
 
