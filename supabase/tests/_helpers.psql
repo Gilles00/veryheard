@@ -1,0 +1,66 @@
+-- pgTAP helpers, included at the top of every test file after `begin;` with `\ir _helpers.psql` (a path relative to
+-- the test file). The file ends in .psql so pg_prove, which runs only .sql and .pg files, never runs it as a test.
+-- Everything here lives inside the test's transaction and is rolled back with it: no helper reaches a database.
+--
+-- tests.as_user(uid, aal) sets `role authenticated` and `request.jwt.claims` the way the API does for each request
+-- (docs/architecture/api-boundary.md step 7; docs/delivery/testing/tenant-isolation.md › Fixtures).
+
+create extension if not exists pgtap with schema extensions;
+
+create schema tests;
+
+-- Acts as a signed-in user: role authenticated, claims sub, role, aal and session_id, plus any extra claims.
+create function tests.as_user(p_uid uuid, p_aal text default 'aal1', p_claims jsonb default '{}')
+returns void
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if p_uid is null then
+    raise exception using errcode = 'P0001', message = 'VALIDATION_FAILED', detail = 'p_uid is required';
+  end if;
+  if p_aal is null or p_aal not in ('aal1', 'aal2') then
+    raise exception using errcode = 'P0001', message = 'VALIDATION_FAILED', detail = 'p_aal must be aal1 or aal2';
+  end if;
+  reset role;
+  perform pg_catalog.set_config(
+    'request.jwt.claims',
+    (pg_catalog.jsonb_build_object(
+      'sub', p_uid,
+      'role', 'authenticated',
+      'aal', p_aal,
+      'session_id', pg_catalog.gen_random_uuid()
+    ) || coalesce(p_claims, '{}'::jsonb))::text,
+    true
+  );
+  set local role authenticated;
+end;
+$$;
+
+-- Acts as a visitor who is not signed in: role anon, claims {"role": "anon"}.
+create function tests.as_anon()
+returns void
+language plpgsql
+set search_path = ''
+as $$
+begin
+  reset role;
+  perform pg_catalog.set_config('request.jwt.claims', '{"role": "anon"}', true);
+  set local role anon;
+end;
+$$;
+
+-- Back to the session user (the test runner) with no claims.
+create function tests.clear_auth()
+returns void
+language plpgsql
+set search_path = ''
+as $$
+begin
+  reset role;
+  perform pg_catalog.set_config('request.jwt.claims', '', true);
+end;
+$$;
+
+grant usage on schema tests to anon, authenticated;
+grant execute on all functions in schema tests to anon, authenticated;

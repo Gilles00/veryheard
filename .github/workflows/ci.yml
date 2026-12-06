@@ -92,7 +92,7 @@ jobs:
               - 'supabase/migrations/**'
               - 'supabase/tests/**'
               - 'supabase/seed.sql'
-              - 'supabase/config.toml'
+              - 'supabase/config.jsonc'
             functions:
               - 'supabase/functions/**'
             api:
