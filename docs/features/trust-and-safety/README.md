@@ -44,7 +44,7 @@
 | Staff messages | 120 per minute per member | membership |
 | Exports | 5 per day per organisation | org |
 | Own AI provider keys: add, replace or check (D-179) | 10 per hour per organisation | org |
-| Public pages (`/v1/public/*`) | 60 per minute per IP | IP |
+| Public pages (`/v1/public/*`) | 60 per minute per IP; our web servers' signed calls count per visitor, or under their own limit (D-210) | IP |
 | Claim codes | 5 tries per code, 3 codes per hour per claim | claim |
 | Company sign-ups (`org_sign_up`, D-170) | 3 per day per email, per device and per IP prefix; Turnstile always | email hash, device id, IP prefix, user |
 | Invitations sent (`invitations`) | 50 per day per organisation; 5 sends per invitation | org, invitation |
