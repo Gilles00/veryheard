@@ -22,6 +22,7 @@
     "db:push": "bash scripts/supabase-dev.sh push",
     "db:query": "bash scripts/supabase-dev.sh query",
     "db:reset-dev": "bash scripts/supabase-dev.sh reset-dev",
+    "db:role-password": "node scripts/role-password.mjs",
     "db:test": "bash scripts/supabase-dev.sh test",
     "db:types": "bash scripts/supabase-dev.sh types",
     "fn:test": "node scripts/not-yet.mjs fn:test M0.8",
