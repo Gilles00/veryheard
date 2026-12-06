@@ -132,3 +132,14 @@ def test_throttles_are_on_outside_the_tests() -> None:
         text = (PACKAGE / "settings" / f"{module}.py").read_text()
         assert "THROTTLES_ENABLED = False" not in text, module
     assert "THROTTLES_ENABLED = True" in (PACKAGE / "settings" / "base.py").read_text()
+
+
+def test_an_idempotent_view_without_the_database_is_refused_at_definition() -> None:
+    import pytest
+
+    with pytest.raises(TypeError, match="idempotent"):
+
+        class Broken(ApiView):  # pyright: ignore[reportUnusedClass]
+            auth_mode = AuthMode.BEARER
+            idempotent = True
+            uses_database = False

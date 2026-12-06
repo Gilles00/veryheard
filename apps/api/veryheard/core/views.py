@@ -52,6 +52,11 @@ class ApiView(APIView):
     # failure (health).
     uses_database: ClassVar[bool] = True
 
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        super().__init_subclass__(**kwargs)
+        if cls.idempotent and not cls.uses_database:
+            raise TypeError(f"{cls.__name__}: an idempotent create needs the request transaction (uses_database)")
+
     def get_authenticators(self) -> list[Any]:
         if self.auth_mode is AuthMode.NONE:
             return []

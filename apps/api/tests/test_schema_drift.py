@@ -7,6 +7,7 @@ the API serves is in the contract. /internal/* is not public and stays out of bo
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from drf_spectacular.generators import SchemaGenerator
@@ -65,3 +66,29 @@ def test_each_implemented_operation_matches_the_contract() -> None:
                     assert _properties(response, schema, kind) == _properties(
                         expected["responses"][code], contract(), kind
                     ), f"{where} {code} {kind}"
+
+
+def _served_views() -> dict[str, type]:
+    """The view class behind each served path, keyed like the contract (`<uuid:org_id>` becomes `{org_id}`)."""
+    from django.urls import URLPattern, get_resolver
+
+    views: dict[str, type] = {}
+    for entry in get_resolver("veryheard.urls").url_patterns:
+        if isinstance(entry, URLPattern):
+            route = re.sub(r"<(?:\w+:)?(\w+)>", r"{\1}", str(entry.pattern))
+            views["/" + route] = entry.callback.view_class  # type: ignore[attr-defined]
+    return views
+
+
+def test_each_operation_declares_the_contracts_throttle_turnstile_and_idempotency() -> None:
+    """The contract's x-throttle, x-turnstile and Idempotency-Key are what the view enforces (D-115, D-131, D-199)."""
+    views = _served_views()
+    for path, item in generated()["paths"].items():
+        view = views[path]
+        for method in (m for m in item if m in METHODS):
+            expected = contract()["paths"][path][method]
+            where = f"{method.upper()} {path}"
+            assert view.throttle_scope == expected.get("x-throttle"), where
+            assert view.turnstile == (expected.get("x-turnstile") == "required"), where
+            names = {parameter.get("name") for parameter in expected.get("parameters", [])}
+            assert view.idempotent == ("Idempotency-Key" in names), where
