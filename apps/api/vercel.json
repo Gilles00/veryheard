@@ -1,8 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "django",
-  "installCommand": "",
-  "buildCommand": "",
+  "installCommand": "uv sync --locked --no-dev --no-editable",
+  "buildCommand": "python manage.py check",
   "regions": ["dub1"],
   "functions": {
     "veryheard/wsgi.py": {
