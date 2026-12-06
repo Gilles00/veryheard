@@ -89,7 +89,8 @@ work item says so.
   agent for docs-only PRs) and fix every P0 and P1. Docs-only means every changed file is Markdown under `docs/` or
   at the root; any change under `.claude/`, `.github/`, `scripts/`, `supabase/`, `apps/` or `packages/` is a code PR,
   and `.claude/settings.json`, `.claude/hooks/` or `.github/workflows/` also get `security-reviewer`. Open the PR with `gh pr create` using
-  `.github/pull_request_template.md`, post the review report as a comment, then stop. After Gordon's review, fix every
+  `.github/pull_request_template.md` (a code PR as a draft first, so CI runs before the review, D-204), post the review
+  report as a comment, then stop. After Gordon's review, fix every
   P0 and P1 finding (or explain in a reply why it is wrong), push, re-check the fix commits, and stop again
   (`docs/delivery/runbooks/code-review.md`). Never merge without Gordon's approval; on a branch under review add
   commits rather than rewriting them (`--force-with-lease` on your own branch is allowed, D-188); never deploy staging

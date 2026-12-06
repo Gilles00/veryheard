@@ -37,6 +37,8 @@ ErrorCode:
     - RECOVERY_LOCKED
     - UPSTREAM_UNAVAILABLE
     - INTERNAL
+    - BAD_REQUEST
+    - METHOD_NOT_ALLOWED
 Problem:
   type: object
   description: RFC 9457 problem details with a stable `code`.

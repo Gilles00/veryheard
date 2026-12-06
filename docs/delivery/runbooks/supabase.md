@@ -7,8 +7,8 @@ organisations: D-145.
 
 | Project | Plan | Used by |
 |---|---|---|
-| `veryheard-dev` | Free (Free Plan organisation) | Local development through the guard script |
-| `veryheard-staging` | Free (same Free Plan organisation) | Staging; Vercel previews read it |
+| `veryheard-dev` | Free (Free Plan organisation) | Local development through the guard script; API previews until M0.10 (D-202) |
+| `veryheard-staging` | Free (same Free Plan organisation) | Staging; Vercel previews read it from M0.10 |
 | `veryheard-prod` | Pro + PITR add-on (Pro organisation) | Production |
 
 ## One-time settings per project (Gordon)
