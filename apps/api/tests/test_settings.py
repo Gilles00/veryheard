@@ -6,11 +6,14 @@ import os
 import secrets
 import subprocess
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from cryptography import x509
+from django.core.exceptions import ImproperlyConfigured
 
-from veryheard.settings.env import Env, database_from_url
+from veryheard.settings.env import SUPABASE_ROOT_CERTIFICATE, Env, database_from_url
 
 API_DIR = Path(__file__).resolve().parents[1]
 
@@ -102,7 +105,8 @@ def test_database_url_becomes_a_pool_without_prepared_statements() -> None:
     assert database["USER"] == "veryheard_api.abc"
     assert database["PORT"] == "6543"
     assert database["CONN_MAX_AGE"] == 0
-    assert database["OPTIONS"]["sslmode"] == "require"
+    assert database["OPTIONS"]["sslmode"] == "verify-full"
+    assert database["OPTIONS"]["sslrootcert"] == str(SUPABASE_ROOT_CERTIFICATE)
     assert database["OPTIONS"]["prepare_threshold"] is None
     assert database["OPTIONS"]["pool"]["max_size"] == 4
     assert "assume_role" not in database["OPTIONS"]
@@ -111,3 +115,22 @@ def test_database_url_becomes_a_pool_without_prepared_statements() -> None:
 def test_local_database_does_not_require_ssl() -> None:
     env = Env({"DATABASE_URL": database_url("veryheard_api", "127.0.0.1", 54322)})
     assert database_from_url(env, "DATABASE_URL", pool_max_size=2)["OPTIONS"]["sslmode"] == "prefer"
+
+
+@pytest.mark.parametrize("weaker", ["disable", "allow", "prefer", "require", "verify-ca"])
+def test_a_remote_database_url_cannot_lower_tls(weaker: str) -> None:
+    env = Env(
+        {"DATABASE_URL": database_url("veryheard_api.abc", "pooler.example.invalid", 6543) + f"?sslmode={weaker}"}
+    )
+    database_from_url(env, "DATABASE_URL", pool_max_size=2)
+    with pytest.raises(ImproperlyConfigured, match="verify-full"):
+        env.check()
+
+
+def test_supabase_root_certificate_is_a_ca_in_date() -> None:
+    """The file shipped with the API is an X.509 CA certificate from Supabase, valid now (D-206)."""
+    certificate = x509.load_pem_x509_certificate(SUPABASE_ROOT_CERTIFICATE.read_bytes())
+    assert certificate.extensions.get_extension_for_class(x509.BasicConstraints).value.ca
+    assert "Supabase" in certificate.subject.rfc4514_string()
+    now = datetime.now(UTC)
+    assert certificate.not_valid_before_utc <= now < certificate.not_valid_after_utc

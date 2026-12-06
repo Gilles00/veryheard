@@ -9,12 +9,17 @@ from __future__ import annotations
 
 import os
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qsl, unquote, urlsplit
 
 from django.core.exceptions import ImproperlyConfigured
 
 _MISSING: Any = object()
+
+# Supabase's root CA, downloaded from the dashboard (Project Settings → Database → SSL Configuration). Public, not a
+# secret; it signs the certificates of the database and the Supavisor poolers (D-206).
+SUPABASE_ROOT_CERTIFICATE = Path(__file__).resolve().parent.parent / "certs" / "supabase-ca.crt"
 
 
 class Env:
@@ -84,8 +89,10 @@ class Env:
 def database_from_url(env: Env, name: str, *, pool_max_size: int, pool_min_size: int = 0) -> dict[str, Any]:
     """DATABASES['default'] from a postgresql:// URL (D-113: the Supavisor transaction pooler, user veryheard_api).
 
-    Prepared statements stay off (Django's default for psycopg 3, needed by transaction pooling), the connection pool
-    hands each request one connection, and SSL is required unless the host is this machine.
+    Prepared statements stay off (Django's default for psycopg 3, needed by transaction pooling) and the connection
+    pool hands each request one connection. Any host but this machine is reached with sslmode=verify-full against
+    Supabase's root certificate shipped with the API (D-206): encrypted, and the server's certificate and host name
+    checked, so nothing in the middle can pose as the database. A URL asking for less is refused.
     """
     url = env.text(name)
     if not url:
@@ -96,6 +103,13 @@ def database_from_url(env: Env, name: str, *, pool_max_size: int, pool_min_size:
         return {}
     query = dict(parse_qsl(parts.query))
     local = parts.hostname in {"127.0.0.1", "localhost", "::1"}
+    tls: dict[str, str] = {"sslmode": query.get("sslmode", "prefer")}
+    if not local:
+        if query.get("sslmode", "verify-full") != "verify-full":
+            env.problem(f"{name} must not ask for an sslmode other than verify-full (D-206)")
+        if not SUPABASE_ROOT_CERTIFICATE.is_file():
+            env.problem(f"Supabase's root certificate is missing at {SUPABASE_ROOT_CERTIFICATE.name} (D-206)")
+        tls = {"sslmode": "verify-full", "sslrootcert": str(SUPABASE_ROOT_CERTIFICATE)}
     return {
         "ENGINE": "django.db.backends.postgresql",
         "NAME": unquote(parts.path.lstrip("/")),
@@ -108,7 +122,7 @@ def database_from_url(env: Env, name: str, *, pool_max_size: int, pool_min_size:
         "CONN_HEALTH_CHECKS": False,
         "ATOMIC_REQUESTS": False,
         "OPTIONS": {
-            "sslmode": query.get("sslmode", "prefer" if local else "require"),
+            **tls,
             "connect_timeout": 5,
             "application_name": "veryheard-api",
             "prepare_threshold": None,
