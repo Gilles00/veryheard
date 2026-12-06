@@ -3,11 +3,14 @@
 
 - HTTPS on port 443 only, no credentials in the URL.
 - The host is resolved once, and every address it resolves to must be global: no private, loopback, link-local
-  (cloud metadata), shared, multicast, reserved or documentation range, also when wrapped in an IPv6 form (mapped,
-  6to4, Teredo, NAT64). The request then goes to the checked address itself, with the host name kept for the Host
-  header and for TLS (SNI and certificate check), so a second lookup cannot answer differently (DNS rebinding).
+  (cloud metadata), shared, multicast, reserved, site-local, unspecified or documentation range, also when an IPv4
+  address is wrapped in an IPv6 form (mapped, IPv4-compatible, SIIT, 6to4, Teredo, NAT64). The request then goes to
+  the checked address itself, with the host name kept for the Host header and for TLS (SNI and certificate check), so
+  a second lookup cannot answer differently (DNS rebinding).
 - Redirects are followed by hand, at most three, and every hop is checked again from the start.
-- At most 2 MB and 5 seconds, and only the content types the caller allows.
+- At most 2 MB, uncompressed only (no decompression bombs), and only the content types the caller allows.
+- One deadline (5 seconds) for everything: DNS, every hop, and every socket connect, read and write, so a server
+  that answers one byte at a time cannot hold the fetch open.
 
 Any refusal raises SafeFetchError with a short `reason` the caller may log; the URL itself is never logged.
 """
@@ -16,18 +19,27 @@ from __future__ import annotations
 
 import ipaddress
 import socket
+import ssl
 import time
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Iterable
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FutureTimeout
 from dataclasses import dataclass
+from typing import Any
 from urllib.parse import urljoin, urlsplit
 
+import httpcore
 import httpx
 
 MAX_BYTES = 2_000_000
 TIMEOUT_SECONDS = 5.0
 MAX_REDIRECTS = 3
 _REDIRECTS = frozenset({301, 302, 303, 307, 308})
-_NAT64 = (ipaddress.ip_network("64:ff9b::/96"), ipaddress.ip_network("64:ff9b:1::/48"))
+# IPv6 ranges whose low 32 bits are an IPv4 address: NAT64 (well-known and local-use), IPv4-compatible, SIIT.
+_EMBEDS_IPV4 = tuple(
+    ipaddress.ip_network(network) for network in ("64:ff9b::/96", "64:ff9b:1::/48", "::/96", "::ffff:0:0:0/96")
+)
+_IDENTITY = frozenset({"", "identity"})
 
 IPAddress = ipaddress.IPv4Address | ipaddress.IPv6Address
 Resolver = Callable[[str, int], list[str]]
@@ -50,7 +62,7 @@ class Fetched:
 def resolve_host(host: str, port: int) -> list[str]:
     try:
         infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
-    except OSError:
+    except OSError, UnicodeError:
         return []
     addresses: list[str] = []
     for info in infos:
@@ -70,9 +82,22 @@ def _embedded(ip: IPAddress) -> list[IPAddress]:
             found.append(ip.sixtofour)
         if ip.teredo is not None:
             found.extend(ip.teredo)
-        if any(ip in network for network in _NAT64):
+        if any(ip in network for network in _EMBEDS_IPV4):
             found.append(ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF))
     return found
+
+
+def _refused(ip: IPAddress) -> bool:
+    return (
+        not ip.is_global
+        or ip.is_multicast
+        or ip.is_private
+        or ip.is_reserved
+        or ip.is_loopback
+        or ip.is_link_local
+        or ip.is_unspecified
+        or (isinstance(ip, ipaddress.IPv6Address) and ip.is_site_local)
+    )
 
 
 def check_address(raw: str) -> IPAddress:
@@ -80,23 +105,45 @@ def check_address(raw: str) -> IPAddress:
         ip = ipaddress.ip_address(raw.split("%", 1)[0])
     except ValueError as exc:
         raise SafeFetchError("address") from exc
-    for candidate in _embedded(ip):
-        if not candidate.is_global or candidate.is_multicast:
-            raise SafeFetchError("address")
+    if any(_refused(candidate) for candidate in _embedded(ip)):
+        raise SafeFetchError("address")
     return ip
 
 
-def _checked_target(url: str, resolve: Resolver) -> tuple[str, str, IPAddress]:
-    """(host name, path and query, the address to connect to) after every check."""
-    parts = urlsplit(url)
+class _Deadline:
+    def __init__(self, seconds: float) -> None:
+        self.at = time.monotonic() + seconds
+
+    def left(self) -> float:
+        remaining = self.at - time.monotonic()
+        if remaining <= 0:
+            raise SafeFetchError("timeout")
+        return remaining
+
+
+def _resolve_in_time(resolve: Resolver, host: str, deadline: _Deadline) -> list[str]:
+    """getaddrinfo has no timeout of its own, so the lookup runs aside and is abandoned at the deadline."""
+    pool = ThreadPoolExecutor(max_workers=1)
+    future = pool.submit(resolve, host, 443)
+    try:
+        return future.result(timeout=deadline.left())
+    except FutureTimeout as exc:
+        raise SafeFetchError("timeout") from exc
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
+
+
+def _checked_target(url: str, resolve: Resolver, deadline: _Deadline) -> tuple[str, str, str, IPAddress]:
+    """(host name, path, query, the address to connect to) after every check."""
+    try:
+        parts = urlsplit(url)
+        port = parts.port
+    except ValueError as exc:
+        raise SafeFetchError("address") from exc
     if parts.scheme != "https":
         raise SafeFetchError("scheme")
     if parts.username is not None or parts.password is not None:
         raise SafeFetchError("credentials")
-    try:
-        port = parts.port
-    except ValueError as exc:
-        raise SafeFetchError("port") from exc
     if port not in {None, 443}:
         raise SafeFetchError("port")
     host = parts.hostname
@@ -106,34 +153,130 @@ def _checked_target(url: str, resolve: Resolver) -> tuple[str, str, IPAddress]:
         literal: IPAddress | None = ipaddress.ip_address(host)
     except ValueError:
         literal = None
-    addresses = [str(literal)] if literal is not None else resolve(host, 443)
+    addresses = [str(literal)] if literal is not None else _resolve_in_time(resolve, host, deadline)
     if not addresses:
         raise SafeFetchError("address")
     checked = [check_address(address) for address in addresses]  # every answer, so one bad one refuses the host
-    target = parts.path or "/"
-    if parts.query:
-        target = f"{target}?{parts.query}"
-    return host, target, checked[0]
+    return host, parts.path or "/", parts.query, checked[0]
 
 
-def _read(response: httpx.Response, allowed: set[str], max_bytes: int, deadline: float) -> tuple[str, bytes]:
-    """The content type and the body of a final answer, within the status, type, size and time limits."""
+# --- One deadline for every socket operation -----------------------------------------------------------------------
+
+
+class _DeadlineStream(httpcore.NetworkStream):
+    def __init__(self, inner: httpcore.NetworkStream, deadline: _Deadline) -> None:
+        self.inner = inner
+        self.deadline = deadline
+
+    def _limit(self, timeout: float | None) -> float:
+        try:
+            left = self.deadline.left()
+        except SafeFetchError as exc:
+            raise httpcore.ReadTimeout("deadline") from exc
+        return left if timeout is None else min(timeout, left)
+
+    def read(self, max_bytes: int, timeout: float | None = None) -> bytes:
+        return self.inner.read(max_bytes, self._limit(timeout))
+
+    def write(self, buffer: bytes, timeout: float | None = None) -> None:
+        self.inner.write(buffer, self._limit(timeout))
+
+    def close(self) -> None:
+        self.inner.close()
+
+    def start_tls(
+        self, ssl_context: ssl.SSLContext, server_hostname: str | None = None, timeout: float | None = None
+    ) -> httpcore.NetworkStream:
+        return _DeadlineStream(self.inner.start_tls(ssl_context, server_hostname, self._limit(timeout)), self.deadline)
+
+    def get_extra_info(self, info: str) -> Any:
+        return self.inner.get_extra_info(info)
+
+
+class _DeadlineBackend(httpcore.NetworkBackend):
+    def __init__(self, deadline: _Deadline) -> None:
+        self.inner = httpcore.SyncBackend()
+        self.deadline = deadline
+
+    def connect_tcp(
+        self,
+        host: str,
+        port: int,
+        timeout: float | None = None,
+        local_address: str | None = None,
+        socket_options: Iterable[Any] | None = None,
+    ) -> httpcore.NetworkStream:
+        try:
+            left = self.deadline.left()
+        except SafeFetchError as exc:
+            raise httpcore.ConnectTimeout("deadline") from exc
+        limit = left if timeout is None else min(timeout, left)
+        stream = self.inner.connect_tcp(host, port, limit, local_address, socket_options)
+        return _DeadlineStream(stream, self.deadline)
+
+    def connect_unix_socket(
+        self, path: str, timeout: float | None = None, socket_options: Iterable[Any] | None = None
+    ) -> httpcore.NetworkStream:
+        raise httpcore.ConnectError("unix sockets are not fetched")
+
+    def sleep(self, seconds: float) -> None:
+        self.inner.sleep(seconds)
+
+
+class _DeadlineTransport(httpx.HTTPTransport):
+    """httpx's transport, with every socket operation of the connection pool bounded by the fetch's deadline."""
+
+    def __init__(self, deadline: _Deadline) -> None:
+        super().__init__(trust_env=False, retries=0)
+        self._pool = httpcore.ConnectionPool(
+            ssl_context=httpx.create_ssl_context(trust_env=False),
+            max_connections=1,
+            max_keepalive_connections=0,
+            network_backend=_DeadlineBackend(deadline),
+        )
+
+
+# --- Reading -------------------------------------------------------------------------------------------------------
+
+
+def _raw_chunks(response: httpx.Response) -> Iterable[bytes]:
+    """The body as sent (no decoding); a response already held in memory (a test transport) is one chunk."""
+    try:
+        yield from response.iter_raw()
+    except httpx.StreamConsumed:
+        yield response.content
+
+
+def _read(response: httpx.Response, allowed: set[str], max_bytes: int, deadline: _Deadline) -> tuple[str, bytes]:
+    """The content type and the body of a final answer, within the status, type, encoding, size and time limits."""
     if not 200 <= response.status_code < 300:  # noqa: PLR2004
         raise SafeFetchError("status")
     content_type = response.headers.get("content-type", "").split(";", 1)[0].strip().lower()
     if content_type not in allowed:
         raise SafeFetchError("content_type")
+    if response.headers.get("content-encoding", "").strip().lower() not in _IDENTITY:
+        raise SafeFetchError("encoding")  # asked for identity; anything else could expand without bound
     declared = response.headers.get("content-length", "")
     if declared.isascii() and declared.isdigit() and int(declared) > max_bytes:
         raise SafeFetchError("size")
     body = bytearray()
-    for chunk in response.iter_bytes():
+    for chunk in _raw_chunks(response):
         body += chunk
         if len(body) > max_bytes:
             raise SafeFetchError("size")
-        if time.monotonic() > deadline:
-            raise SafeFetchError("timeout")
+        deadline.left()
     return content_type, bytes(body)
+
+
+def _pinned(path: str, query: str, address: IPAddress) -> httpx.URL:
+    try:
+        return httpx.URL(scheme="https", host=str(address), path=path, query=query.encode())
+    except (httpx.InvalidURL, ValueError, UnicodeError) as exc:
+        raise SafeFetchError("address") from exc
+
+
+def _host_header(host: str) -> str:
+    return f"[{host}]" if ":" in host else host
 
 
 def safe_fetch(
@@ -147,18 +290,23 @@ def safe_fetch(
     transport: httpx.BaseTransport | None = None,
 ) -> Fetched:
     allowed = {content_type.lower() for content_type in content_types}
-    deadline = time.monotonic() + timeout
+    deadline = _Deadline(timeout)
     current = url
     with httpx.Client(
-        transport=transport, timeout=timeout, follow_redirects=False, trust_env=False, verify=True
+        transport=transport or _DeadlineTransport(deadline), follow_redirects=False, trust_env=False
     ) as client:
         for _hop in range(max_redirects + 1):
-            host, target, address = _checked_target(current, resolve)
-            pinned = httpx.URL(f"https://{host}{target}").copy_with(host=str(address))
+            host, path, query, address = _checked_target(current, resolve, deadline)
             request = client.build_request(
                 "GET",
-                pinned,
-                headers={"Host": host, "Accept": ", ".join(sorted(allowed)), "User-Agent": "Veryheard/1.0"},
+                _pinned(path, query, address),
+                headers={
+                    "Host": _host_header(host),
+                    "Accept": ", ".join(sorted(allowed)),
+                    "Accept-Encoding": "identity",
+                    "User-Agent": "Veryheard/1.0",
+                },
+                timeout=httpx.Timeout(deadline.left()),
                 extensions={"sni_hostname": host},
             )
             try:
@@ -173,6 +321,7 @@ def safe_fetch(
                     if not location:
                         raise SafeFetchError("redirect")
                     current = urljoin(current, location)
+                    deadline.left()
                     continue
                 content_type, body = _read(response, allowed, max_bytes, deadline)
                 return Fetched(url=current, status=response.status_code, content_type=content_type, body=body)

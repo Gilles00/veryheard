@@ -9,12 +9,14 @@ server are replaced.
 
 from __future__ import annotations
 
+import time
 from collections.abc import Callable
 
+import httpcore
 import httpx
 import pytest
 
-from veryheard.core.safe_fetch import SafeFetchError, safe_fetch
+from veryheard.core.safe_fetch import SafeFetchError, _Deadline, _DeadlineStream, resolve_host, safe_fetch
 
 PUBLIC = "93.184.215.14"
 HTML = ("text/html",)
@@ -114,6 +116,10 @@ def test_no_credentials_in_the_url(world: World) -> None:
         "64:ff9b::7f00:1",  # NAT64 of 127.0.0.1
         "2002:7f00:1::",  # 6to4 of 127.0.0.1
         "2001:db8::1",  # documentation
+        "::7f00:1",  # IPv4-compatible 127.0.0.1
+        "::ffff:0:7f00:1",  # SIIT 127.0.0.1
+        "fec0::1",  # site-local
+        "::a9fe:a9fe",  # IPv4-compatible 169.254.169.254
     ],
 )
 def test_private_and_special_addresses_are_refused(world: World, address: str) -> None:
@@ -216,3 +222,102 @@ def test_a_timeout_is_refused(world: World) -> None:
 def test_an_error_status_is_refused(world: World) -> None:
     world.respond = lambda _request: httpx.Response(404, headers={"content-type": "text/html"}, content=b"no")
     refused(world, "https://example.com/", "status")
+
+
+PUBLIC_V6 = "2606:4700:4700::1111"
+
+
+def test_a_public_ipv6_literal_is_fetched_with_a_bracketed_host(world: World) -> None:
+    result = fetch(world, f"https://[{PUBLIC_V6}]/page")
+    assert result.body == b"<html>ok</html>"  # type: ignore[attr-defined]
+    request = world.requests[0]
+    assert request.url.host == PUBLIC_V6
+    assert request.headers["host"] == f"[{PUBLIC_V6}]"
+    assert world.lookups == []  # a literal is not looked up
+
+
+def test_a_redirect_to_a_public_ipv6_literal_is_followed(world: World) -> None:
+    def respond(request: httpx.Request) -> httpx.Response:
+        if request.headers["host"] == "example.com":
+            return httpx.Response(302, headers={"location": f"https://[{PUBLIC_V6}]/next"})
+        return httpx.Response(200, headers={"content-type": "text/html"}, content=b"v6")
+
+    world.respond = respond
+    assert fetch(world, "https://example.com/").body == b"v6"  # type: ignore[attr-defined]
+
+
+def test_a_host_label_too_long_to_resolve_is_refused() -> None:
+    assert resolve_host("a" * 64 + ".example", 443) == []
+
+
+def test_only_uncompressed_bodies_are_read(world: World) -> None:
+    # A streamed body, as from the network: httpx would decode a body given as bytes when the response is built.
+    world.respond = lambda _request: httpx.Response(
+        200, headers={"content-type": "text/html", "content-encoding": "gzip, gzip"}, content=iter([b"\x1f\x8b..."])
+    )
+    refused(world, "https://example.com/", "encoding")
+    assert world.requests[0].headers["accept-encoding"] == "identity"
+
+
+def test_one_deadline_covers_every_hop(world: World) -> None:
+    def respond(request: httpx.Request) -> httpx.Response:
+        time.sleep(0.2)
+        return httpx.Response(302, headers={"location": f"https://example.com/{len(world.requests)}"})
+
+    world.respond = respond
+    started = time.monotonic()
+    refused(world, "https://example.com/", "timeout", timeout=0.5)
+    assert time.monotonic() - started < 1.0
+    assert len(world.requests) <= 3
+
+
+def test_a_slow_dns_lookup_hits_the_deadline(world: World) -> None:
+    def slow(host: str, port: int) -> list[str]:
+        time.sleep(1.0)
+        return [PUBLIC]
+
+    started = time.monotonic()
+    with pytest.raises(SafeFetchError) as caught:
+        safe_fetch(
+            "https://example.com/",
+            content_types=HTML,
+            resolve=slow,
+            transport=httpx.MockTransport(world.handler),
+            timeout=0.3,
+        )
+    assert caught.value.reason == "timeout"
+    assert time.monotonic() - started < 0.8
+
+
+class SlowStream(httpcore.NetworkStream):
+    """A server that sends one byte per read, and the timeouts it was asked to respect."""
+
+    def __init__(self) -> None:
+        self.timeouts: list[float | None] = []
+
+    def read(self, max_bytes: int, timeout: float | None = None) -> bytes:
+        self.timeouts.append(timeout)
+        time.sleep(0.05)
+        return b"x"
+
+    def write(self, buffer: bytes, timeout: float | None = None) -> None:
+        self.timeouts.append(timeout)
+
+    def close(self) -> None:
+        return None
+
+
+def test_every_socket_read_gets_only_the_time_left() -> None:
+    """A server sending headers one byte at a time cannot outlast the fetch: each read's timeout shrinks to the
+    deadline, and a read after it fails."""
+    inner = SlowStream()
+    stream = _DeadlineStream(inner, _Deadline(0.3))
+
+    def read_until_refused() -> None:
+        for _ in range(100):
+            stream.read(1, timeout=5.0)
+
+    with pytest.raises(httpcore.ReadTimeout):
+        read_until_refused()
+    assert all(timeout is not None and timeout <= 0.3 for timeout in inner.timeouts)
+    assert len(inner.timeouts) < 10
