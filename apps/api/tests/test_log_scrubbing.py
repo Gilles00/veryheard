@@ -6,8 +6,10 @@ from __future__ import annotations
 
 import json
 import logging
-from collections.abc import Iterator
+import sysconfig
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from pathlib import Path
 from typing import Any
 
 import psycopg
@@ -380,3 +382,43 @@ def test_the_limiter_forgets_old_keys_when_full() -> None:
     assert limiter.admit("c") == 0  # full: the oldest goes
     assert len(limiter._seen) == 2
     assert limiter.admit("c") is None
+
+
+def _library_raiser() -> Callable[[], None]:
+    """A function that lives in site-packages, as a database driver does, raising from one fixed line."""
+    library_file = str(Path(sysconfig.get_paths()["purelib"]) / "fake_driver.py")
+    namespace: dict[str, Any] = {}
+    exec(compile("def run():\n    raise ValueError('duplicate key')\n", library_file, "exec"), namespace)  # noqa: S102
+    return namespace["run"]  # type: ignore[no-any-return]
+
+
+def test_errors_raised_inside_a_library_are_told_apart_by_our_call_site(sentry: CapturingTransport) -> None:
+    run = _library_raiser()
+
+    def endpoint_a() -> None:
+        try:
+            run()
+        except ValueError as exc:
+            to_api_error(exc)
+
+    def endpoint_b() -> None:
+        try:
+            run()
+        except ValueError as exc:
+            to_api_error(exc)
+
+    endpoint_a()
+    endpoint_b()
+    endpoint_a()  # the same crash again: held back
+    sentry_sdk.flush()
+    assert len(sentry_events(sentry)) == 2
+
+
+def test_sql_errors_are_told_apart_by_state_and_constraint() -> None:
+    base = {"event": "sql_error", "sqlstate": "23505", "table": "orgs"}
+    assert veryheard_logging._sentry_key(
+        {**base, "constraint": "orgs_name_key"}, None
+    ) != veryheard_logging._sentry_key({**base, "constraint": "orgs_slug_key"}, None)
+    assert veryheard_logging._sentry_key({**base, "sqlstate": "23503"}, None) != veryheard_logging._sentry_key(
+        base, None
+    )

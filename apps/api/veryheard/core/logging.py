@@ -10,10 +10,12 @@ from __future__ import annotations
 import logging
 import re
 import sys
+import sysconfig
 import threading
 import time
 import traceback
 from collections.abc import Callable, MutableMapping
+from pathlib import Path
 from typing import Any, cast
 
 import sentry_sdk
@@ -185,15 +187,34 @@ class RepeatLimiter:
 sentry_repeats = RepeatLimiter()
 
 
-def _sentry_key(event_dict: MutableMapping[str, Any], exc: BaseException | None) -> str:
-    """The error's name: the line's event name and, for an exception, its type and where it was raised, so two
-    different crashes in one minute are both reported."""
-    name = str(event_dict.get("event", ""))
-    if exc is None:
-        return name
+# Library and standard-library code: a crash's place is the innermost frame outside these.
+_LIBRARY_PATHS = tuple(
+    str(Path(path).resolve())
+    for key, path in sysconfig.get_paths().items()
+    if key in {"stdlib", "platstdlib", "purelib", "platlib"}
+)
+# Fields of an error line that name objects (never data) and tell one database error from another.
+_KEY_FIELDS = ("sqlstate", "constraint", "table")
+
+
+def _our_frame(exc: BaseException) -> str:
+    """Where in our code the exception passed last: a library raises from the same line for every caller (psycopg
+    re-raises every SQL error from one line), so its frames cannot tell two crashes apart."""
     frames = traceback.extract_tb(exc.__traceback__)
-    where = f"{frames[-1].filename}:{frames[-1].lineno}" if frames else ""
-    return f"{name}|{type(exc).__module__}.{type(exc).__qualname__}|{where}"
+    for frame in reversed(frames):
+        if not str(Path(frame.filename).resolve()).startswith(_LIBRARY_PATHS):
+            return f"{frame.filename}:{frame.lineno}"
+    return f"{frames[-1].filename}:{frames[-1].lineno}" if frames else ""
+
+
+def _sentry_key(event_dict: MutableMapping[str, Any], exc: BaseException | None) -> str:
+    """The error's name (D-209): the line's event name, its object-name fields (SQL state, constraint, table) and, for
+    an exception, its type and the innermost place in our code it passed, so different crashes are told apart."""
+    parts = [str(event_dict.get("event", ""))]
+    parts += [f"{name}={event_dict[name]}" for name in _KEY_FIELDS if event_dict.get(name) is not None]
+    if exc is not None:
+        parts += [f"{type(exc).__module__}.{type(exc).__qualname__}", _our_frame(exc)]
+    return "|".join(parts)
 
 
 def send_errors_to_sentry(_logger: Any, method: str, event_dict: MutableMapping[str, Any]) -> MutableMapping[str, Any]:
