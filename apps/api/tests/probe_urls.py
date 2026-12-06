@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import time
+import uuid
 from typing import Any, ClassVar
 
 import psycopg
@@ -18,6 +19,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from tests.conftest import ADMIN_URL
+from veryheard.core.errors import ApiError
 from veryheard.core.views import ApiView, AuthMode
 from veryheard.urls import handler400, handler403, handler404, handler500  # noqa: F401  (Django reads them here)
 from veryheard.urls import urlpatterns as api_urlpatterns
@@ -175,4 +177,68 @@ urlpatterns = [
     path("probe/fail", Fail.as_view()),
     path("probe/last-statement", LastStatement.as_view()),
     path("probe/crash", Crash.as_view()),
+]
+
+
+# --- Part 2: throttles, idempotency, Turnstile ----------------------------------------------------------------------
+
+
+class ThrottledPublic(ApiView):
+    auth_mode = AuthMode.NONE
+    permission_classes: ClassVar = [AllowAny]
+    throttle_scope = "probe_tiny"
+    uses_database = False
+
+    def get(self, request: Request) -> Response:
+        return Response({"ok": True})
+
+
+class ThrottledPublicThenFails(ThrottledPublic):
+    throttle_scope = "probe_tiny_fail"
+
+    def get(self, request: Request) -> Response:
+        raise RuntimeError("fails after the throttle counted it")
+
+
+class ThrottledUser(ApiView):
+    auth_mode = AuthMode.BEARER
+    permission_classes: ClassVar = [IsAuthenticated]
+    throttle_scope = "probe_user"
+    uses_database = False
+
+    def get(self, request: Request) -> Response:
+        return Response({"ok": True})
+
+
+class CreateThing(ApiView):
+    """A create under an organisation's path, as /v1/orgs/{org_id}/... endpoints will be."""
+
+    auth_mode = AuthMode.BEARER
+    permission_classes: ClassVar = [IsAuthenticated]
+    idempotent = True
+
+    def post(self, request: Request, org_id: uuid.UUID) -> Response:
+        if request.query_params.get("fail") == "1":
+            raise RuntimeError("the create failed")
+        if request.query_params.get("status") == "409":
+            raise ApiError("CONFLICT")
+        return Response({"id": str(uuid.uuid4()), "org_id": str(org_id), "name": request.data.get("name")}, status=201)
+
+
+class TurnstileProtected(ApiView):
+    auth_mode = AuthMode.NONE
+    permission_classes: ClassVar = [AllowAny]
+    turnstile = True
+    uses_database = False
+
+    def post(self, request: Request) -> Response:
+        return Response({"ok": True})
+
+
+urlpatterns += [
+    path("probe/throttled", ThrottledPublic.as_view()),
+    path("probe/throttled-then-fails", ThrottledPublicThenFails.as_view()),
+    path("probe/throttled-user", ThrottledUser.as_view()),
+    path("probe/orgs/<uuid:org_id>/things", CreateThing.as_view()),
+    path("probe/turnstile", TurnstileProtected.as_view()),
 ]

@@ -103,6 +103,7 @@ def test_every_endpoint_declares_authentication_and_permissions() -> None:
         declared = {name for klass in view.__mro__ if klass not in ApiView.__mro__ for name in vars(klass)}
         assert "permission_classes" in declared, f"{route}: permission_classes must be declared on the view"
         assert "auth_mode" in declared, f"{route}: auth_mode must be declared on the view"
+        assert "throttle_scope" in declared, f"{route}: throttle_scope must be declared on the view (None if exempt)"
         assert isinstance(view.auth_mode, AuthMode), route
 
 
@@ -123,3 +124,11 @@ def test_django_keeps_no_tables_of_its_own() -> None:
         "django.contrib.contenttypes",
     ):
         assert app not in settings.INSTALLED_APPS
+
+
+def test_throttles_are_on_outside_the_tests() -> None:
+    """Only the test settings switch throttles off; the throttle tests switch them back on."""
+    for module in ("base", "dev", "prod"):
+        text = (PACKAGE / "settings" / f"{module}.py").read_text()
+        assert "THROTTLES_ENABLED = False" not in text, module
+    assert "THROTTLES_ENABLED = True" in (PACKAGE / "settings" / "base.py").read_text()
