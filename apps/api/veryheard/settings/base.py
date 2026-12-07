@@ -29,6 +29,8 @@ MIDDLEWARE = [
 
 ROOT_URLCONF = "veryheard.urls"
 WSGI_APPLICATION = "veryheard.wsgi.application"
+# Spike (c), second try: Vercel serves ASGI when this is set (spike branch only).
+ASGI_APPLICATION = "veryheard.asgi.application"
 TEMPLATES: list[dict[str, object]] = []
 
 LANGUAGE_CODE = "en"

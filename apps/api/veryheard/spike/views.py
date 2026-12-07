@@ -5,6 +5,7 @@ Only on the spike/m0-api branch and its Vercel preview (behind Vercel Authentica
 
 from __future__ import annotations
 
+import asyncio
 import json
 import time
 from collections.abc import Iterator
@@ -146,3 +147,29 @@ class Stream(ApiView):
         response["Cache-Control"] = "no-cache"
         response["X-Accel-Buffering"] = "no"
         return response
+
+
+async def astream(request: Any) -> StreamingHttpResponse:
+    """Spike (c) under ASGI: the same events from an async generator, which Django cancels when the client leaves."""
+    seconds = min(float(request.GET.get("seconds", "60")), 120.0)
+
+    async def events() -> Any:
+        started = time.monotonic()
+        count = 0
+        try:
+            yield b": stream open\n\n"
+            while time.monotonic() - started < seconds:
+                count += 1
+                data = json.dumps({"n": count, "server_s": round(time.monotonic() - started, 3)})
+                yield f"event: delta\ndata: {data}\n\n".encode()
+                await asyncio.sleep(0.2)
+            yield b"event: done\ndata: {}\n\n"
+            log.info("spike_astream_done", events=count, seconds=round(time.monotonic() - started, 2))
+        except asyncio.CancelledError:
+            log.info("spike_astream_closed_by_client", events=count, seconds=round(time.monotonic() - started, 2))
+            raise
+
+    response = StreamingHttpResponse(events(), content_type="text/event-stream")
+    response["Cache-Control"] = "no-cache"
+    response["X-Accel-Buffering"] = "no"
+    return response
