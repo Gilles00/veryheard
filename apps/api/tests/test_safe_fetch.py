@@ -340,3 +340,26 @@ def test_a_non_ascii_path_and_query_are_percent_encoded(world: World) -> None:
     fetch(world, "https://example.com/wiki/Zoë?q=ä&x=%41")
     request = world.requests[0]
     assert request.url.raw_path == b"/wiki/Zo%C3%AB?q=%C3%A4&x=%41"
+
+
+def test_international_host_names_are_spelled_as_browsers_spell_them(world: World) -> None:
+    """UTS 46 non-transitional: straße.de is xn--strae-oqa.de, not strasse.de (a different site)."""
+    world.dns["xn--strae-oqa.de"] = [PUBLIC]
+    world.dns["strasse.de"] = [PUBLIC]
+    fetch(world, "https://straße.de/")
+    assert world.lookups == ["xn--strae-oqa.de"]
+
+
+@pytest.mark.parametrize("host", ["exa\u200dmple.com", "example.com\x00.evil.test", "exa mple.com", "ex*ample.com"])
+def test_hosts_with_invisible_or_stray_characters_are_refused(world: World, host: str) -> None:
+    refused(world, f"https://{host}/", "address")
+    assert world.lookups == []
+
+
+def test_full_width_digits_are_the_literal_they_spell(world: World) -> None:
+    refused(world, "https://１２７。０。０。１/", "address")
+
+
+def test_a_url_without_a_query_sends_no_question_mark(world: World) -> None:
+    fetch(world, "https://example.com/page")
+    assert world.requests[0].url.raw_path == b"/page"

@@ -18,6 +18,7 @@ Any refusal raises SafeFetchError with a short `reason` the caller may log; the 
 from __future__ import annotations
 
 import ipaddress
+import re
 import socket
 import ssl
 import time
@@ -30,6 +31,7 @@ from urllib.parse import quote, urljoin, urlsplit
 
 import httpcore
 import httpx
+import idna
 
 MAX_BYTES = 2_000_000
 TIMEOUT_SECONDS = 5.0
@@ -40,6 +42,7 @@ _EMBEDS_IPV4 = tuple(
     ipaddress.ip_network(network) for network in ("64:ff9b::/96", "64:ff9b:1::/48", "::/96", "::ffff:0:0:0/96")
 )
 _IDENTITY = frozenset({"", "identity"})
+_HOST_CHARACTERS = re.compile(r"[a-z0-9_.-]+")
 
 IPAddress = ipaddress.IPv4Address | ipaddress.IPv6Address
 Resolver = Callable[[str, int], list[str]]
@@ -133,6 +136,25 @@ def _resolve_in_time(resolve: Resolver, host: str, deadline: _Deadline) -> list[
         pool.shutdown(wait=False, cancel_futures=True)
 
 
+def _ascii_host(raw: str) -> str:
+    """One ASCII spelling of the host for DNS, the Host header and TLS (SNI), the one browsers use: UTS 46
+    non-transitional (straße.de is xn--strae-oqa.de, as a browser opens it, not strasse.de). IP literals pass as they
+    are; any other host may hold only letters, digits, dots, hyphens and underscores (no NUL, no joiners)."""
+    try:
+        ipaddress.ip_address(raw)
+    except ValueError:
+        pass
+    else:
+        return raw
+    try:
+        host = raw.lower() if raw.isascii() else idna.encode(raw, uts46=True).decode("ascii")
+    except (idna.IDNAError, UnicodeError) as exc:
+        raise SafeFetchError("address") from exc
+    if not _HOST_CHARACTERS.fullmatch(host):
+        raise SafeFetchError("address")
+    return host
+
+
 def _checked_target(url: str, resolve: Resolver, deadline: _Deadline) -> tuple[str, str, str, IPAddress]:
     """(host name, path, query, the address to connect to) after every check."""
     try:
@@ -148,11 +170,7 @@ def _checked_target(url: str, resolve: Resolver, deadline: _Deadline) -> tuple[s
         raise SafeFetchError("port")
     if not parts.hostname:
         raise SafeFetchError("address")
-    try:
-        # One ASCII spelling for DNS, the Host header and TLS (SNI): exämple.com becomes xn--exmple-cua.com.
-        host = parts.hostname.encode("idna").decode("ascii")
-    except UnicodeError as exc:
-        raise SafeFetchError("address") from exc
+    host = _ascii_host(parts.hostname)
     try:
         literal: IPAddress | None = ipaddress.ip_address(host)
     except ValueError:
@@ -277,7 +295,10 @@ def _read(response: httpx.Response, allowed: set[str], max_bytes: int, deadline:
 
 def _pinned(path: str, query: str, address: IPAddress) -> httpx.URL:
     try:
-        return httpx.URL(scheme="https", host=str(address), path=path, query=query.encode())
+        # No query, no "?": the request target is exactly what the page's URL says.
+        if query:
+            return httpx.URL(scheme="https", host=str(address), path=path, query=query.encode())
+        return httpx.URL(scheme="https", host=str(address), path=path)
     except (httpx.InvalidURL, ValueError, UnicodeError) as exc:
         raise SafeFetchError("address") from exc
 
