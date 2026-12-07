@@ -7,10 +7,14 @@ first queue exists. A failure is a 503 naming only the failing components.
 
 from __future__ import annotations
 
+from typing import Any
+
 import structlog
 from django.conf import settings
 from django.db import DatabaseError, connection
+from drf_spectacular.utils import extend_schema
 from psycopg_pool import PoolTimeout
+from rest_framework import serializers
 from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -18,16 +22,29 @@ from rest_framework.response import Response
 from veryheard.core.auth import get_jwks_cache
 from veryheard.core.db import request_transaction
 from veryheard.core.errors import ApiError
+from veryheard.core.schema import problems
 from veryheard.core.views import ApiView, AuthMode
 
 log = structlog.get_logger(__name__)
 
 
+class HealthSerializer(serializers.Serializer[Any]):
+    status = serializers.CharField()
+    db = serializers.CharField()
+    queues = serializers.CharField()
+    jwks = serializers.CharField()
+    version = serializers.CharField()
+
+
 class HealthView(ApiView):
     auth_mode = AuthMode.NONE
     permission_classes = (AllowAny,)
+    throttle_scope = "public_ip"
+    # When the limiter's database cannot answer, health still runs and reports `db` as failing.
+    throttle_fail_open = True
     uses_database = False  # opens its own transaction, so a database failure is a 503 that names `db`
 
+    @extend_schema(operation_id="getHealth", responses={200: HealthSerializer, **problems(429, 503)})
     def get(self, request: Request) -> Response:
         components = {"db": "fail", "queues": "fail", "jwks": "fail"}
         try:

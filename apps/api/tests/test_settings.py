@@ -32,6 +32,8 @@ GOOD = {
     "SUPABASE_JWKS_URL": "https://abc.supabase.co/auth/v1/.well-known/jwks.json",
     "SUPABASE_JWT_ISSUER": "https://abc.supabase.co/auth/v1",
     "DJANGO_ALLOWED_HOSTS": "api.veryheard.com",
+    "RATE_LIMIT_SUBJECT_PEPPER": secrets.token_hex(32),
+    "INTERNAL_JOBS_HMAC_SECRET": secrets.token_hex(32),
 }
 
 
@@ -63,6 +65,8 @@ def test_prod_settings_name_every_missing_variable_and_no_value() -> None:
         "SUPABASE_JWKS_URL",
         "SUPABASE_JWT_ISSUER",
         "DJANGO_ALLOWED_HOSTS",
+        "RATE_LIMIT_SUBJECT_PEPPER",
+        "INTERNAL_JOBS_HMAC_SECRET",
     ):
         assert name in result.stderr
     assert FILLER not in result.stderr
@@ -134,3 +138,18 @@ def test_supabase_root_certificate_is_a_ca_in_date() -> None:
     assert "Supabase" in certificate.subject.rfc4514_string()
     now = datetime.now(UTC)
     assert certificate.not_valid_before_utc <= now < certificate.not_valid_after_utc
+
+
+@pytest.mark.parametrize("origins", ["http://app.veryheard.com", "https://app.veryheard.com/path", "*"])
+def test_cors_origins_must_be_https_origins(origins: str) -> None:
+    result = import_prod(GOOD | {"CORS_ALLOWED_ORIGINS": origins})
+    assert result.returncode != 0
+    assert "CORS_ALLOWED_ORIGINS" in result.stderr
+
+
+@pytest.mark.parametrize("name", ["RATE_LIMIT_SUBJECT_PEPPER", "INTERNAL_JOBS_HMAC_SECRET"])
+def test_short_secrets_are_refused(name: str) -> None:
+    result = import_prod(GOOD | {name: "too-short"})
+    assert result.returncode != 0
+    assert name in result.stderr
+    assert "too-short" not in result.stderr

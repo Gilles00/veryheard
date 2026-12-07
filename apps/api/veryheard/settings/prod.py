@@ -35,6 +35,17 @@ CLIENT_IP_META_KEY = "HTTP_X_VERCEL_FORWARDED_FOR"
 
 APP_VERSION = env.text("VERCEL_GIT_COMMIT_SHA", "unknown")
 
+RATE_LIMIT_SUBJECT_PEPPER = env.text("RATE_LIMIT_SUBJECT_PEPPER", min_length=32)
+INTERNAL_JOBS_HMAC_SECRET = env.text("INTERNAL_JOBS_HMAC_SECRET", min_length=32)
+INTERNAL_JOBS_HMAC_SECRET_PREVIOUS = env.text("INTERNAL_JOBS_HMAC_SECRET_PREVIOUS", "")
+if INTERNAL_JOBS_HMAC_SECRET_PREVIOUS and len(INTERNAL_JOBS_HMAC_SECRET_PREVIOUS) < 32:  # noqa: PLR2004
+    env.problem("INTERNAL_JOBS_HMAC_SECRET_PREVIOUS must be at least 32 characters")
+TURNSTILE_SECRET_KEY = env.text("TURNSTILE_SECRET_KEY", "")
+CORS_ALLOWED_ORIGINS = env.items("CORS_ALLOWED_ORIGINS", [])
+for _origin in CORS_ALLOWED_ORIGINS:
+    if not _origin.startswith("https://") or _origin.count("/") != 2:  # noqa: PLR2004
+        env.problem("CORS_ALLOWED_ORIGINS must list https://host origins only")
+
 SENTRY_DSN = env.url("SENTRY_DSN_API", default="")
 
 env.check()

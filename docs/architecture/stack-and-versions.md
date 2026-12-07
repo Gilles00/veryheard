@@ -36,7 +36,7 @@ re-checks and bumps (`docs/delivery/runbooks/dependency-updates.md`).
 | anthropic, openai, google-genai, mistralai | 2.14.0, 3.59.0, 3.6.1, 3.9.0 | AI adapters (only those approved, Q-037) | |
 | pgvector (python) | 0.5.1 | Vector parameter adapters | |
 | httpx | 0.28.1 | Outbound HTTP (through `safe_fetch` for user-supplied URLs) | 0.29.0 |
-| django-cors-headers | 4.9.0 | CORS allow-list | |
+| django-cors-headers | 4.9.0 | CORS allow-list | 4.9.0 |
 | pydantic | 2.14.4 | Typed settings and AI schemas | — (settings read the environment with `veryheard/settings/env.py`) |
 | structlog | 26.1.0 | JSON logs with scrubbing | 26.1.0 |
 | sentry-sdk | 3.0.0 | Errors (D-182) | 3.0.1 |
