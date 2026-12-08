@@ -48,8 +48,30 @@ def local_values() -> dict[str, str]:
     return values
 
 
+PREVIEW_PREFIX = "veryheard-api-"
+PREVIEW_SUFFIX = ".vercel.app"
+
+
 def base_url() -> str:
     return os.environ.get("SPIKE_BASE_URL", "").rstrip("/")
+
+
+def check_preview_url(url: str) -> None:
+    """Refuse every URL but an https Vercel preview of the API project (D-053): the scripts send the project's
+    bypass secret and live dev-user tokens to it, so a custom domain, staging, production or a typo gets nothing."""
+    parsed = httpx.URL(url)
+    host = parsed.host
+    if (
+        parsed.scheme != "https"
+        or parsed.userinfo
+        or parsed.port is not None
+        or not host.startswith(PREVIEW_PREFIX)
+        or not host.endswith(PREVIEW_SUFFIX)
+        or host.count(".") != 2
+    ):
+        raise RuntimeError(
+            f"SPIKE_BASE_URL must be https://{PREVIEW_PREFIX}….vercel.app (a preview of the API project); refusing"
+        )
 
 
 def public_dns(host: str) -> str:
@@ -86,6 +108,7 @@ class PinnedTransport(httpx.HTTPTransport):
 
 def preview_client(timeout: float = 30.0) -> httpx.Client:
     """An httpx client for the spike preview: the local resolver when it answers, else public DNS for that host."""
+    check_preview_url(base_url())
     host = httpx.URL(base_url()).host
     try:
         socket.getaddrinfo(host, 443)
@@ -142,6 +165,7 @@ def spike() -> Spike:
     ]
     if not base_url() or missing:
         raise RuntimeError(f"SPIKE_BASE_URL and the root .env.local values are needed; missing: {missing}")
+    check_preview_url(base_url())
     return Spike(
         base=base_url(),
         supabase=f"https://{values['SUPABASE_DEV_PROJECT_REF']}.supabase.co",

@@ -4,7 +4,8 @@ Run from apps/api:  SPIKE_BASE_URL=https://… uv run python -m tests.spikes.str
 Opens /v1/_spike/stream (one `delta` every 200 ms for 60 s, then `done`) `runs` times and reports, per run and in
 total: time to first byte, time to the first event, the largest gap between events, the events received and whether the
 stream completed. Then it opens one more stream and closes it after about 2 seconds; the server logs
-`spike_stream_closed_by_client` when its generator stops (read it with `vercel logs`).
+`spike_stream_closed_by_client` if its generator is stopped by the close, or `spike_stream_done` if it ran to the end
+(read it with `vercel logs`).
 Pass bar (stack-and-architecture.md): first byte under 1 s at p95, no gap over 1 s, every run completes.
 """
 
