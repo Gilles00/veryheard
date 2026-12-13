@@ -1058,7 +1058,11 @@ function bashDecision(cmd, currentBranch, ctx) {
     const lg = legacyGhApiDecision(line);
     if (lg) found.push(lg);
   }
-  found.push(...ASK_RULES.filter(([re]) => re.test(cmd)).map(([, why]) => ask(why)));
+  // Ask rules see the command with `\`+newline joined too, as the deny rules do: `supabase db \⏎push`
+  // must prompt, not pass (security review of #17).
+  for (const line of new Set([cmd, cmd.replace(/\\\n/g, '')])) {
+    for (const [re, why] of ASK_RULES) if (re.test(line)) found.push(ask(why));
+  }
   const worst = found.find((d) => d.decision === 'deny') ?? found[0];
   if (worst) return worst;
   // Approve by itself only one routine line written in plain words (ALLOW_LINES); everything else gets the prompt.
