@@ -35,16 +35,20 @@ Colour never carries meaning alone: every status also has a label or icon. A `#D
 
 ### Typography
 
-| Style | Font | Size / line | Weight | Use |
+| Style | Font | Size / line, tracking | Weight | Use |
 |---|---|---|---|---|
-| `display` | Bricolage Grotesque | 28 / 34 | 700 | Onboarding headlines, empty-state titles |
-| `title` | Bricolage Grotesque | 22 / 28 | 700 | Screen titles |
-| `heading` | Bricolage Grotesque | 18 / 24 | 600 | Section headings, company name in headers, case title |
+| `display` | Bricolage Grotesque | 28 / 34, −1% | 700 | Onboarding headlines, empty-state titles |
+| `title` | Bricolage Grotesque | 22 / 28, −0.5% | 700 | Screen titles |
+| `heading` | Bricolage Grotesque | 18 / 24, −0.25% | 600 | Section headings, company name in headers, case title |
 | `body` | Work Sans | 16 / 22 | 400 | Messages, inputs, most text |
 | `body-strong` | Work Sans | 16 / 22 | 600 | Names in lists, button labels |
 | `small` | Work Sans | 14 / 20 | 400 | Previews, secondary lines |
-| `caption` | Work Sans | 12 / 16 | 500 | Timestamps, pill labels, counters |
-| `wordmark` | Bricolage Grotesque | 32 | 700, −0.5px | "Veryheard" wordmark |
+| `small-strong` | Work Sans | 14 / 20 | 600 | Emphasised secondary lines ("Brightfield Solar needs a photo from you") |
+| `caption` | Work Sans | 12 / 16, 0.2% | 500 | Timestamps, pill labels, counters |
+| `wordmark` | Bricolage Grotesque | 32 / 36, −1.5% | 700 | "Veryheard" wordmark |
+| `emoji` | Work Sans | 24 / auto | 400 | Emoji set on their own |
+
+Tracking is a percentage of the size, as Figma sets it (−1.5% of 32 px is about −0.5 px).
 
 Website type (page 09, D-163). The site uses its own larger scale; titles of 22 px and below and body text of 16 px and below use the app styles above.
 
@@ -66,7 +70,7 @@ the OS text size; layouts are tested at 200%.
 ### Space, radius, elevation, motion
 
 - Spacing scale (px / dp): 2, 4, 6, 8, 10, 12, 14, 16, 20, 24, 32, 40, 48 (6, 10 and 14 are half steps for dense workspace parts, D-162). Screen side padding 20.
-- Radius: `radius-xs` 4 (small marks, bars, checkbox squares), `radius-sm` 8 (chips, sidebar items), `radius-normal` 16 (cards, inputs, sheets' inner cards), `radius-bubble` 20 with
+- Radius: `radius-xs` 4 (small marks, bars, checkbox squares), `radius-sm` 8 (chips, sidebar items), `radius-md` 16 (cards, inputs, sheets' inner cards), `radius-lg` 24 (dialogs and panels), `radius-bubble` 20 with
   a 6 tail corner, `radius-sheet` 32 (sheet top corners), `radius-full` (buttons, avatars, pills).
 - Heights: inputs and primary buttons 48; list rows ≥ 64; touch targets ≥ 44pt / 48dp (D-044).
 - Elevation: flat by default; one shadow token `shadow-raised` for sheets, the composer bar and floating buttons.

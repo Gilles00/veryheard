@@ -7,8 +7,8 @@ export interface TextStyle {
   readonly weight: number;
   /** px */
   readonly size: number;
-  /** px, or a percentage of the size (`"115%"`) */
-  readonly lineHeight: number | `${number}%`;
+  /** px, a percentage of the size (`"115%"`), or `"auto"` (the font's own) */
+  readonly lineHeight: number | `${number}%` | 'auto';
   /** `"-1%"` (of the size) or `"-0.5px"` */
   readonly letterSpacing: `${number}%` | `${number}px`;
   readonly textCase?: 'upper';
@@ -111,9 +111,11 @@ function textStyle(path: string, value: unknown): TextStyle {
     weight,
     size: nonNegative(`${path}.size`, size),
     lineHeight:
-      typeof lineHeight === 'string' && PERCENT.test(lineHeight)
-        ? (lineHeight as `${number}%`)
-        : nonNegative(`${path}.lineHeight`, lineHeight),
+      lineHeight === 'auto'
+        ? 'auto'
+        : typeof lineHeight === 'string' && PERCENT.test(lineHeight)
+          ? (lineHeight as `${number}%`)
+          : nonNegative(`${path}.lineHeight`, lineHeight),
     letterSpacing:
       typeof letterSpacing === 'string' && (PERCENT.test(letterSpacing) || PX.test(letterSpacing))
         ? (letterSpacing as TextStyle['letterSpacing'])

@@ -72,10 +72,10 @@ describe('tokens.json (the Figma export)', () => {
       expect(style.font, name).toBe(font);
       const [size, rest] = sizes.split(' / ');
       expect(style.size, name).toBe(Number(size));
-      if (rest !== undefined) {
-        const lineHeight = rest.split(',')[0]?.trim();
-        expect(String(style.lineHeight), name).toBe(lineHeight);
-      }
+      const [lineHeight, tracking] = (rest ?? '').split(',').map((part) => part.trim().split(' ')[0]);
+      expect(String(style.lineHeight), name).toBe(lineHeight);
+      // No tracking in the doc means none in Figma.
+      expect(style.letterSpacing.replace(/^0px$/, '0%'), name).toBe(tracking ?? '0%');
       expect(style.weight, name).toBe(Number(weights.split(',')[0]));
     }
     expect([...documented].sort()).toEqual(Object.keys(tokens.text).sort());
