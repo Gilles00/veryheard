@@ -6,7 +6,7 @@ readme = "README.md"
 requires-python = ">=3.14,<3.15"
 # Exact versions (D-124); uv.lock pins every transitive package. Bump through Dependabot or the milestone check.
 dependencies = [
-  "django==6.1.3",
+  "django==6.1.4",
   "djangorestframework==3.18.3",
   "drf-spectacular==0.30.0",
   "psycopg[binary,pool]==3.3.9",
