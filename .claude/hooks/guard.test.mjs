@@ -78,6 +78,10 @@ test('Vercel and Supabase writes prompt, and never carry a denied step with them
     'supabase functions deploy webhook-ingest',
     'supabase link --project-ref abc',
     'bash -c "vercel --prod"',
+    'supabase db \\\npush',
+    'pnpm exec supabase db \\\npush',
+    'supabase functions \\\ndeploy webhook-ingest',
+    'supabase \\\nlink --project-ref abc',
   ]) assert.ok(isAsk(bash(c)), `should ask: ${c}`);
   for (const c of [
     'vercel deploy --prod && cat .env.local',
@@ -85,6 +89,31 @@ test('Vercel and Supabase writes prompt, and never carry a denied step with them
     'vercel env ls && gh secret set X',
     'vercel deploy && cp x .claude/hooks/guard.mjs',
   ]) assert.ok(isDeny(bash(c)), `should deny: ${c}`);
+});
+
+test('rules also read each parsed command, so a nested shell cannot hide a split line (security review of #19)', () => {
+  // `\\` + newline: the outer shell turns it into `\` + newline, and the inner shell joins the line there.
+  const J = '\\\\\n';
+  for (const c of [
+    `pnpm exec sh -c "supabase db ${J}push"`,
+    `bash -c "supabase db ${J}push"`,
+    `pnpm exec sh -c "supabase functions ${J}deploy webhook-ingest"`,
+    `pnpm exec bash -c "supabase ${J}link --project-ref abc"`,
+    `pnpm exec sh -c "supa${J}base db push"`,
+    'supabase db "push"',
+    "supabase 'functions' deploy webhook-ingest",
+    'pnpm exec supabase "link" --project-ref abc',
+    // An unquoted heredoc body: the outer shell turns `\\` + newline into `\` + newline, the inner shell joins it.
+    `pnpm exec sh <<EOF\nsupabase db ${J}push\nEOF`,
+    `bash <<EOF\nsupabase functions ${J}deploy webhook-ingest\nEOF`,
+  ]) assert.ok(isAsk(bash(c)), `should ask: ${JSON.stringify(c)}`);
+  for (const c of [
+    `pnpm exec sh -c "playwright ${J}install"`,
+    'playwright "install"',
+    `pnpm exec sh <<EOF\nplaywright ${J}install\nEOF`,
+    `bash -c "gh ${J}secret set X"`,
+    `pnpm exec sh -c "supabase db ${J}push; git push --no-${J}verify origin feat/x"`,
+  ]) assert.ok(isDeny(bash(c)), `should deny: ${JSON.stringify(c)}`);
 });
 
 test('every commit is Gordon’s, with no agent co-author (D-186, D-187)', () => {

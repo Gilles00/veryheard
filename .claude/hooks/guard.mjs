@@ -351,7 +351,15 @@ export function simpleCommands(cmd, depth = 0) {
         const body = lines.join('\n') + '\n';
         entry.heredoc += body;
         if (!quoted) for (const m of body.matchAll(/\$\(([^()]*)\)|`([^`]*)`/g)) out.push(...simpleCommands(m[1] ?? m[2], depth + 1));
-        if (SHELLS.has(entry.program)) out.push(...simpleCommands(body, depth + 1));
+        if (SHELLS.has(entry.program)) {
+          out.push(...simpleCommands(body, depth + 1));
+          // An unquoted body goes through the outer shell's backslash step first: `\\` becomes `\` and `\⏎` joins
+          // lines, so the inner shell can see a command the raw body hides (security review of #19).
+          if (!quoted) {
+            const outer = body.replace(/\\([\\$`\n])/g, (_, ch) => (ch === '\n' ? '' : ch));
+            if (outer !== body) out.push(...simpleCommands(outer, depth + 1));
+          }
+        }
       }
       pending = [];
       next = pos;
@@ -989,6 +997,14 @@ function bashDecision(cmd, currentBranch, ctx) {
   }
 
   const cmds = simpleCommands(cmd);
+  // The rules also read each command as the parser sees it. A nested shell joins a `\`+newline that the outer text
+  // keeps (`sh -c "supabase db \\⏎push"`), so the raw line alone can hide a step (security review of #19).
+  // A deny still wins over an ask.
+  for (const c of cmds) {
+    const text = [c.programPath, ...c.args].join(' ');
+    for (const [re, why] of DENY_RULES) if (why !== null && re.test(text)) found.push(deny(why));
+    for (const [re, why] of ASK_RULES) if (re.test(text)) found.push(ask(why));
+  }
   // The branch a bare push targets is only known when nothing in the line moves to another branch or directory.
   const moves = cmds.some((c) => ['cd', 'pushd', 'popd'].includes(c.program)
     || (c.program === 'git' && ['switch', 'checkout', 'worktree'].includes(parseGit(c.args).sub)));
@@ -1058,7 +1074,11 @@ function bashDecision(cmd, currentBranch, ctx) {
     const lg = legacyGhApiDecision(line);
     if (lg) found.push(lg);
   }
-  found.push(...ASK_RULES.filter(([re]) => re.test(cmd)).map(([, why]) => ask(why)));
+  // Ask rules see the command with `\`+newline joined too, as the deny rules do: `supabase db \⏎push`
+  // must prompt, not pass (security review of #17).
+  for (const line of new Set([cmd, cmd.replace(/\\\n/g, '')])) {
+    for (const [re, why] of ASK_RULES) if (re.test(line)) found.push(ask(why));
+  }
   const worst = found.find((d) => d.decision === 'deny') ?? found[0];
   if (worst) return worst;
   // Approve by itself only one routine line written in plain words (ALLOW_LINES); everything else gets the prompt.
