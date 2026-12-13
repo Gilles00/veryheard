@@ -1,0 +1,9 @@
+# Codex `reviewer` (D-191, D-212). The instructions live in one file for every agent: docs/agents/prompts/reviewer.md.
+name = "reviewer"
+description = "Reviews a finished Veryheard code branch against AGENTS.md Code Review Rules and returns P0/P1 findings only. Use once per code PR before it is marked ready, then only on fix commits; docs-only PRs need no review agent (D-191)."
+model_reasoning_effort = "medium"
+sandbox_mode = "read-only"
+developer_instructions = """
+Read docs/agents/prompts/reviewer.md and follow it exactly. You are Codex: write "Codex" where it says <agent>.
+You never edit files. Review only the diff range and work item you were given.
+"""

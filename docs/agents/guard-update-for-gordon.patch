@@ -1,0 +1,71 @@
+diff -ru a/.claude/hooks/guard.mjs b/.claude/hooks/guard.mjs
+--- a/.claude/hooks/guard.mjs	2026-12-13 15:16:47.169006553 +0000
++++ b/.claude/hooks/guard.mjs	2026-12-13 15:17:09.231006564 +0000
+@@ -51,6 +51,7 @@
+   [/(^|[\s'"=<>:(])(\.\/)?([\w.\/-]*\/)?\.env(\.(?!example\b)[\w.-]+)?(?=$|[\s'";|&)])/, 'reading or writing .env files (secrets, D-130)'],
+   [/\b(sed\s+-i|tee|cp|mv|rm)\b[^;&|\n]*(packages\/api-client\/|apps\/mobile\/packages\/api_client\/|database\.types\.)/, 'editing generated files: change the contract and run `pnpm codegen`'],
+   [/(\.claude\/settings(\.local)?\.json|\.claude\/hooks\/)[^;&|\n]*$/, null], // checked below: only reading is allowed
++  [/(\.agents\/|\.codex\/|\.opencode\/|opencode\.jsonc?\b)[^;&|\n]*$/, null], // the Codex and OpenCode guardrails (D-212), same check
+   // Backstops for D-186 and the Vercel CLI; the tokenised checks below do the precise work.
+   [/(^|[;&|(\s])(export\s+)?GIT_(AUTHOR|COMMITTER)_(NAME|EMAIL)=/, 'overriding the commit identity through GIT_AUTHOR_* or GIT_COMMITTER_* (D-186)'],
+   [/(^|[;&|(\s])(export\s+)?GIT_CONFIG_(COUNT|PARAMETERS|KEY_\d+|VALUE_\d+)=/, 'setting git configuration through GIT_CONFIG_* (D-186)'],
+@@ -899,11 +900,14 @@
+ 
+ // Any argument naming .claude (any case, any spelling of the path) except the editable agents/ and worktrees/.
+ const norm = (p) => String(p).toLowerCase().replace(/\/+/g, '/').replace(/\/(\.\/)+/g, '/').replace(/^(\.\/)+/, '');
+-const GUARDRAIL_PATHS = ['.claude', '.claude/settings.json', '.claude/settings.local.json', '.claude/hooks', '.claude/hooks/guard.mjs', '.claude/hooks/guard.test.mjs'];
++const GUARDRAIL_PATHS = ['.claude', '.claude/settings.json', '.claude/settings.local.json', '.claude/hooks', '.claude/hooks/guard.mjs', '.claude/hooks/guard.test.mjs', '.agents', '.codex', '.opencode', 'opencode.jsonc'];
++// The Codex and OpenCode guardrails (D-212): the adapters, their configuration and their rules.
++const AGENT_GUARDRAIL = /(^|\/)(\.agents|\.codex|\.opencode)(\/|$)|(^|\/)opencode\.jsonc?$/;
+ const globRe = (g) => new RegExp(`(^|/)${g.replace(/[.+^${}()|\\]/g, '\\$&').replace(/\*/g, '[^/]*').replace(/\?/g, '[^/]').replace(/\\\[/g, '[').replace(/\\\]/g, ']')}(/|$)`);
+ const TOUCHES_GUARDRAIL = (a) => {
+   const n = norm(a);
+   if (/\.claude/.test(n) && !/\.claude\/(agents|worktrees)\//.test(n)) return true;
++  if (AGENT_GUARDRAIL.test(n)) return true;
+   if (!/[*?[]/.test(n)) return false;
+   try { const re = globRe(n); return GUARDRAIL_PATHS.some((g) => re.test(g)); } catch { return true; }
+ };
+@@ -941,7 +945,7 @@
+ 
+ // ---------------------------------------------------------------------------------------------------------------
+ 
+-const WRITE_VERBS = /\b(sed\s+-i|tee|cp|mv|rm|chmod|truncate|cat\s*>|echo[^|]*>|printf[^|]*>)\b|>>?\s*\S*\.claude\//;
++const WRITE_VERBS = /\b(sed\s+-i|tee|cp|mv|rm|chmod|truncate|cat\s*>|echo[^|]*>|printf[^|]*>)\b|>>?\s*\S*(\.claude|\.agents|\.codex|\.opencode)\/|>>?\s*\S*opencode\.jsonc?\b/;
+ 
+ // Paths no agent may edit with the file tools.
+ export const PATH_RULES = [
+@@ -951,6 +955,7 @@
+   [/(^|\/)\.env(\.(?!example$)[^/]+)?$/, '.env files hold secrets (D-130)'],
+   [/(^|\/)\.git\//, 'git internals'],
+   [/(^|\/)\.claude\/(settings(\.local)?\.json|hooks\/)/, 'agent guardrails are changed by Gordon only (D-169)'],
++  [/(^|\/)(\.agents\/|\.codex\/|\.opencode\/|opencode\.jsonc?$)/, 'the Codex and OpenCode guardrails are changed by Gordon only (D-169, D-212)'],
+ ];
+ 
+ // Files no agent may read.
+Only in b/.claude/hooks: guard.test.mjs
+diff -ru a/.claude/settings.json b/.claude/settings.json
+--- a/.claude/settings.json	2026-12-13 15:16:47.170006553 +0000
++++ b/.claude/settings.json	2026-12-13 15:17:09.231006564 +0000
+@@ -40,6 +40,9 @@
+       "Bash(uv run python -V)",
+       "Bash(uv sync *)",
+       "Bash(node --test .claude/hooks/guard.test.mjs)",
++      "Bash(node --test .agents/guard/adapter.test.mjs)",
++      "Bash(node scripts/agent-status.mjs)",
++      "Bash(pnpm agent:status)",
+       "Bash(node --test scripts/check-licences.test.mjs)",
+       "Bash(node --test scripts/deploy-tools-lock.test.mjs)",
+       "Bash(node --test scripts/lint-boundaries.test.mjs)",
+@@ -136,7 +139,11 @@
+       "Edit(./packages/api-client/**)",
+       "Edit(./apps/mobile/packages/api_client/**)",
+       "Edit(./.claude/settings.json)",
+-      "Edit(./.claude/hooks/**)"
++      "Edit(./.claude/hooks/**)",
++      "Edit(./.agents/**)",
++      "Edit(./.codex/**)",
++      "Edit(./.opencode/**)",
++      "Edit(./opencode.jsonc)"
+     ]
+   },
+   "hooks": {
