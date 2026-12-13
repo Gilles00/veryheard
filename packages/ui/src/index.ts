@@ -49,6 +49,8 @@ export class TokenError extends Error {
 
 const HEX_COLOUR = /^#[0-9A-F]{6}$/;
 const NAME = /^[a-z0-9]+(?:[-/][a-z0-9]+)*$/;
+// Font families are written into CSS, so only letters, digits and single spaces.
+const FONT = /^[A-Za-z0-9]+(?: [A-Za-z0-9]+)*$/;
 const PERCENT = /^-?\d+(?:\.\d+)?%$/;
 const PX = /^-?\d+(?:\.\d+)?px$/;
 const GROUPS = ['color', 'semantic', 'space', 'radius', 'size', 'text', 'effect'] as const;
@@ -100,8 +102,8 @@ function textStyle(path: string, value: unknown): TextStyle {
   if (Object.keys(rest).length > 0) {
     fail(path, 'has unknown fields');
   }
-  if (typeof font !== 'string' || font.trim() === '') {
-    fail(`${path}.font`, 'must name a font family');
+  if (typeof font !== 'string' || !FONT.test(font)) {
+    fail(`${path}.font`, 'must name a font family (letters, digits and single spaces)');
   }
   if (typeof weight !== 'number' || !Number.isInteger(weight) || weight < 100 || weight > 900 || weight % 100 !== 0) {
     fail(`${path}.weight`, 'must be 100, 200, … 900');

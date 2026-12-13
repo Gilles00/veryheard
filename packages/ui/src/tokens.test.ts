@@ -36,10 +36,6 @@ function clone(): Record<string, unknown> {
   return structuredClone(exported) as Record<string, unknown>;
 }
 
-function bodyStyle(t: Record<string, unknown>): Record<string, unknown> {
-  return (t.text as Record<string, Record<string, unknown>>).body ?? {};
-}
-
 describe('tokens.json (the Figma export)', () => {
   it('parses and is frozen', () => {
     expect(Object.isFrozen(tokens)).toBe(true);
@@ -98,31 +94,60 @@ describe('tokens.json (the Figma export)', () => {
   });
 });
 
+type Doc = Record<string, Record<string, unknown>>;
+const at = (t: Record<string, unknown>, group: string): Record<string, unknown> => (t as Doc)[group] ?? {};
+const style = (t: Record<string, unknown>, name: string): Record<string, unknown> =>
+  (at(t, 'text')[name] as Record<string, unknown> | undefined) ?? {};
+const shadowOf = (t: Record<string, unknown>): Record<string, unknown> =>
+  ((at(t, 'effect')['shadow/raised'] as Record<string, unknown>[] | undefined) ?? [])[0] ?? {};
+
 describe('parseTokens refuses a malformed export', () => {
-  it.each([
-    ['a lower-case colour', (t: Record<string, unknown>) => ((t.color as Record<string, unknown>).black = '#1c1c1c')],
+  // [case, change to a copy of tokens.json, token the error must name]
+  it.each<[string, (t: Record<string, unknown>) => unknown, string]>([
+    ['a lower-case colour', (t) => (at(t, 'color').black = '#1c1c1c'), 'color.black'],
     [
       'a semantic colour naming no primitive',
-      (t: Record<string, unknown>) => ((t.semantic as Record<string, unknown>)['bg/default'] = 'ivory'),
+      (t) => (at(t, 'semantic')['bg/default'] = 'ivory'),
+      'semantic.bg/default',
     ],
-    ['a negative space', (t: Record<string, unknown>) => ((t.space as Record<string, unknown>)['space/2'] = -2)],
-    [
-      'a radius as a string',
-      (t: Record<string, unknown>) => ((t.radius as Record<string, unknown>)['radius/sm'] = '8px'),
-    ],
-    ['an unknown group', (t: Record<string, unknown>) => (t.motion = {})],
-    ['a missing group', (t: Record<string, unknown>) => delete t.size],
-    ['a name with capitals', (t: Record<string, unknown>) => ((t.space as Record<string, unknown>)['Space/2'] = 2)],
-    ['a text style with an unknown field', (t: Record<string, unknown>) => (bodyStyle(t).italic = true)],
-    ['letter-spacing without a unit', (t: Record<string, unknown>) => (bodyStyle(t).letterSpacing = '0')],
+    ['a negative space', (t) => (at(t, 'space')['space/2'] = -2), 'space.space/2'],
+    ['a radius as a string', (t) => (at(t, 'radius')['radius/sm'] = '8px'), 'radius.radius/sm'],
+    ['a size that is not a number', (t) => (at(t, 'size')['size/touch'] = null), 'size.size/touch'],
+    ['an unknown group', (t) => ((t as Doc).motion = {}), 'motion'],
+    ['a missing group', (t) => delete (t as Doc).size, 'size'],
+    ['a name with capitals', (t) => (at(t, 'space')['Space/2'] = 2), 'space.Space/2'],
+    ['a text style with an unknown field', (t) => (style(t, 'body').italic = true), 'text.body'],
+    ['a text style that is not an object', (t) => (at(t, 'text').body = 'Work Sans'), 'text.body'],
+    ['an empty font', (t) => (style(t, 'body').font = ' '), 'text.body.font'],
+    ['a font name that could break out of CSS', (t) => (style(t, 'body').font = 'Work Sans"; } *{'), 'text.body.font'],
+    ['a weight outside 100–900', (t) => (style(t, 'body').weight = 950), 'text.body.weight'],
+    ['a weight off the hundreds', (t) => (style(t, 'body').weight = 450), 'text.body.weight'],
+    ['a line height in em', (t) => (style(t, 'body').lineHeight = '1.4em'), 'text.body.lineHeight'],
+    ['a negative size', (t) => (style(t, 'body').size = -16), 'text.body.size'],
+    ['letter-spacing without a unit', (t) => (style(t, 'body').letterSpacing = '0'), 'text.body.letterSpacing'],
+    ['a text case other than upper', (t) => (style(t, 'web/eyebrow').textCase = 'lower'), 'text.web/eyebrow.textCase'],
+    ['an effect that is not a list', (t) => (at(t, 'effect')['shadow/raised'] = {}), 'effect.shadow/raised'],
+    ['an empty effect list', (t) => (at(t, 'effect')['shadow/raised'] = []), 'effect.shadow/raised'],
     [
       'an effect of unknown type',
-      (t: Record<string, unknown>) => ((t.effect as Record<string, unknown>)['shadow/raised'] = [{ type: 'glow' }]),
+      (t) => (at(t, 'effect')['shadow/raised'] = [{ type: 'glow' }]),
+      'effect.shadow/raised[0].type',
     ],
-  ])('%s', (_case, mutate) => {
+    [
+      'a background blur with extra fields',
+      (t) => (at(t, 'effect')['glass/bar'] = [{ type: 'background-blur', blur: 24, colour: '#000000' }]),
+      'effect.glass/bar[0]',
+    ],
+    ['a shadow with a non-numeric offset', (t) => (shadowOf(t).x = '0'), 'effect.shadow/raised[0]'],
+    ['a shadow with a non-numeric spread', (t) => (shadowOf(t).spread = null), 'effect.shadow/raised[0]'],
+    ['a shadow with a lower-case colour', (t) => (shadowOf(t).color = '#000'), 'effect.shadow/raised[0].color'],
+    ['a shadow opacity above 1', (t) => (shadowOf(t).opacity = 8), 'effect.shadow/raised[0].opacity'],
+    ['a shadow with an unknown field', (t) => (shadowOf(t).inset = true), 'effect.shadow/raised[0]'],
+  ])('%s', (_case, mutate, path) => {
     const copy = clone();
     mutate(copy);
     expect(() => parseTokens(copy)).toThrow(TokenError);
+    expect(() => parseTokens(copy)).toThrow(`Token "${path}"`);
   });
 
   it('names the token and never shows its value', () => {

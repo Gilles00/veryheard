@@ -64,7 +64,7 @@ Website type (page 09, D-163). The site uses its own larger scale; titles of 22 
 | `web/eyebrow` | Work Sans | 13 / 16, 6% tracking, upper case | 600 | Labels above titles, breadcrumbs |
 | `web/wordmark` | Bricolage Grotesque | 26 / 100%, −0.5px | 700 | "Veryheard" in the site navigation and footer |
 
-Fonts: Bricolage pinned at `opsz 14`, `wdth 100`; Flutter bundles the same files. All sizes scale with
+Fonts: Bricolage pinned at `opsz 14`, `wdth 100`; Flutter bundles the same files. On the web, each family falls back to `system-ui, sans-serif` while the self-hosted file loads (`packages/ui/src/theme.ts`). All sizes scale with
 the OS text size; layouts are tested at 200%.
 
 ### Space, radius, elevation, motion
