@@ -1,0 +1,101 @@
+# OpenAPI lint and bundle for the HTTP contract (M0.5a): `pnpm contracts:lint`, `pnpm contracts:bundle`.
+# Written against @redocly/cli 2.83 (configurable rules: subject, where, assertions; plugin visitors).
+#
+# Operations whose `x-milestone` is M0 or M1 must pass every rule now. Later milestones get warnings for the
+# rules below that are split in two (`-current` errors, `-later` warnings): each milestone fixes its own operations,
+# contract first.
+apis:
+  veryheard:
+    root: docs/contracts/http/openapi.yaml
+
+plugins:
+  - ./scripts/redocly-plugin.mjs
+
+extends:
+  - recommended
+
+rules:
+  no-unused-components: error
+  operation-operationId: error
+
+  # Every operation names the milestone that delivers it. An error everywhere: without it the split rules cannot
+  # tell which severity applies.
+  rule/operation-milestone:
+    subject:
+      type: Operation
+    assertions:
+      required: [x-milestone]
+    message: Every operation has `x-milestone` (M0 … M24).
+    severity: error
+
+  # Every write names the command function it calls (D-113), or says why it has none (`x-command-reason`).
+  rule/write-command-current:
+    subject:
+      type: Operation
+    where:
+      - subject:
+          type: Operation
+          property: x-milestone
+          filterInParentKeys: [post, put, patch, delete]
+        assertions:
+          defined: true
+          enum: [M0, M1]
+    assertions:
+      requireAny: [x-command, x-command-reason]
+    message: A write has `x-command` or `x-command-reason`.
+    severity: error
+  rule/write-command-later:
+    subject:
+      type: Operation
+    where:
+      - subject:
+          type: Operation
+          property: x-milestone
+          filterInParentKeys: [post, put, patch, delete]
+        assertions:
+          defined: true
+          notPattern: '^M[01]$'
+    assertions:
+      requireAny: [x-command, x-command-reason]
+    message: A write has `x-command` or `x-command-reason`; fix it with this operation's milestone.
+    severity: warn
+
+  # Every operation with a non-empty `security` (its own, or the document's `bearer` when it has none) lists `401`.
+  # In the plugin: a `where` gate cannot test `x-milestone` and `security` together.
+  veryheard/auth-401-current: error
+  veryheard/auth-401-later: warn
+
+  # `recommended` makes a missing summary an error everywhere; the same split as above instead.
+  operation-summary: off
+  rule/operation-summary-current:
+    subject:
+      type: Operation
+      property: summary
+    where:
+      - subject:
+          type: Operation
+          property: x-milestone
+        assertions:
+          defined: true
+          enum: [M0, M1]
+    assertions:
+      defined: true
+      nonEmpty: true
+    message: Every operation has a `summary`.
+    severity: error
+  rule/operation-summary-later:
+    subject:
+      type: Operation
+      property: summary
+    where:
+      - subject:
+          type: Operation
+          property: x-milestone
+        assertions:
+          defined: true
+          notPattern: '^M[01]$'
+    assertions:
+      defined: true
+      nonEmpty: true
+    message: Every operation has a `summary`; add it with this operation's milestone.
+    severity: warn
