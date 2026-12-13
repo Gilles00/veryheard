@@ -1,5 +1,9 @@
 # Claude Code agents and guardrails (D-169, D-191)
 
+> **Any agent (D-212).** Codex and OpenCode work under the same rules, state and guard as Claude Code; this runbook
+> describes the Claude Code side. Switching agents, models per agent and setup: `docs/agents/README.md`. Area rules
+> live in `docs/agents/rules/`, not `.claude/rules/`.
+
 The main Claude Code session builds every Veryheard work item itself (D-191). Two project subagents in
 `.claude/agents/` review it; each starts with a fresh context, its own instructions and read-only tools, and inherits
 the project's permission rules and the guard hook. The main session keeps the work item, the plan and every question
@@ -9,23 +13,24 @@ to Gordon. Gordon merges every PR.
 
 | Who | Does | Can edit | Model | Effort |
 |---|---|---|---|---|
-| Main session | Plans, writes the security tests from the contract, builds contract → migration → API → UI, runs the checks, opens the PR | Yes | Sonnet; Opus for high-risk work (below) | `high`; `xhigh` on Opus for high-risk work; `medium` for docs and small fixes |
+| Main session | Plans, writes the security tests from the contract, builds contract → migration → API → UI, runs the checks, opens the PR | Yes | Sonnet; Opus for high-risk work (below) | `high`; on Opus `high`, or `xhigh` for RLS and auth (below); `medium` for docs and small fixes |
 | `reviewer` | Reviews every code PR against `AGENTS.md` › Code Review Rules; P0/P1 only | No | Sonnet | `high` |
-| `security-reviewer` | Also reviews PRs that touch auth, two-step sign-in, RLS, command functions, billing, AI safety, webhooks, uploads, secrets or CI; checks the security tests cover the contract | No | Opus | `xhigh` |
+| `security-reviewer` | Also reviews PRs that touch RLS, command functions, auth, two-step sign-in, billing, webhooks, uploads or AI safety; checks the security tests cover the contract | No | Opus | `high` |
 
 Docs-only PRs get no review agent; any change under `.claude/`, `.github/`, `scripts/`, `supabase/`, `apps/` or
 `packages/` is a code PR (`code-review.md`). Codex is not used (D-191; `codex-review.md` applies only if it comes back). The
 Flutter app has its own developer; the main session notes parity changes the mobile app needs instead of editing
 `apps/mobile`.
 
-**High-risk work** means migrations, RLS, command functions, auth, billing, AI safety and security work. For it the
-main session switches to Opus (`/model opus`) at `xhigh`; it also switches to Opus whenever Sonnet fails the same step
-twice, and back to Sonnet when the risky part is done.
+**High-risk work** (D-213) means migrations, command functions, auth, billing, webhooks, uploads and AI safety. For it
+the main session switches to Opus (`/model opus`) at `high`, and at `xhigh` only for migrations that create or change
+RLS and for authentication, two-step, sessions, recovery and anything that grants access. It also switches to Opus
+whenever Sonnet fails the same step twice, and back to Sonnet when the risky part is done. The work item's `Effort`
+line names the setting.
 
-Area instructions (what to read first, the steps for that area) live in path-scoped rules in `.claude/rules/`
-(`database.md`, `api.md`, `web.md`, `security.md`). Each loads only when Claude works on files matching its
-`paths:`, so sessions that never touch an area do not pay for its instructions. They point at `AGENTS.md`; they do
-not repeat it.
+Area instructions (what to read first, the steps for that area) live in `docs/agents/rules/` (`database.md`,
+`api.md`, `web.md`, `security.md`), read before changing files in that area by every agent (D-212). They point at
+`AGENTS.md`; they do not repeat it.
 
 ## How a work item runs
 
@@ -56,10 +61,10 @@ long open-ended runs.
    their findings, re-check only the fix commits (`git show <fix>`), not the whole branch again.
 3. **Only the reviewers that apply.** `reviewer` for every code PR; `security-reviewer` only for the high-risk areas
    above; no review agent for docs-only PRs.
-4. **Model and effort match the task.** Main session on Sonnet at `high`; Opus at `xhigh` only for high-risk work or
-   after Sonnet fails the same step twice; `medium` for docs and small fixes. Each subagent's model and effort are set
+4. **Model and effort match the task.** Main session on Sonnet at `high`; Opus at `high` for high-risk work and at
+   `xhigh` only for RLS and auth (D-213), or after Sonnet fails the same step twice; `medium` for docs and small fixes. Each subagent's model and effort are set
    in its file in `.claude/agents/`.
-5. **Read only what the task needs.** The read-first table in `CLAUDE.md`, decisions by ID, the screen inventory's
+5. **Read only what the task needs.** The area rules named in `AGENTS.md` › Where the truth lives, decisions by ID, the screen inventory's
    index and then only the page file you need (`docs/design/figma-index/screen-inventory.md`).
 6. **Quiet tool output.** No long log dumps or repeated watch output; read the failing step, not the whole log.
    `/clear` after each merged PR. One work item per session.

@@ -1,0 +1,17 @@
+# Codex settings for the Veryheard repository (D-212). Codex reads AGENTS.md by itself; docs/agents/README.md explains
+# the one-time setup (trust this project, then trust the hook with /hooks). Agents may not edit this folder.
+
+# Ask before anything leaves the sandbox. With the network off, git push, gh, supabase and vercel all need Gordon's
+# approval, and the guard hook (.codex/hooks.json) blocks the steps that are never allowed.
+approval_policy = "on-request"
+sandbox_mode = "workspace-write"
+# Normal work; switch to "high" for migrations, RLS, command functions, auth, billing and AI safety (AGENTS.md › Models
+# and effort).
+model_reasoning_effort = "medium"
+
+[sandbox_workspace_write]
+network_access = false
+
+[agents]
+max_threads = 2
+max_depth = 1

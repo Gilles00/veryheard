@@ -1,0 +1,28 @@
+# Command rules for Codex in the Veryheard repository (D-212). The full rulebook is .claude/hooks/guard.mjs, which the
+# PreToolUse hook (.codex/hooks.json) runs before every call; these prefix rules are the backstop for the plainest
+# forms if the hook is ever skipped (for example before Gordon trusts it with /hooks). Agents may not edit this file.
+
+# Never (D-055, D-142, D-144, D-188).
+prefix_rule(pattern = ["gh", "secret"], decision = "forbidden", justification = "GitHub secrets are set by Gordon (D-055)")
+prefix_rule(pattern = ["gh", "auth", ["token", "logout", "refresh"]], decision = "forbidden", justification = "GitHub credentials")
+prefix_rule(pattern = ["gh", "repo", ["delete", "rename", "archive", "unarchive"]], decision = "forbidden", justification = "Only Gordon changes the repository itself (D-188)")
+prefix_rule(pattern = ["gh", "ruleset", ["create", "edit", "delete"]], decision = "forbidden", justification = "Branch rules and protection are Gordon's (D-188)")
+prefix_rule(pattern = ["git", "push", "--mirror"], decision = "forbidden", justification = "Mirror pushes can delete main and develop (D-188)")
+prefix_rule(pattern = ["playwright", "install"], decision = "forbidden", justification = "Browser tests use the installed Chrome and Safari (D-142)")
+prefix_rule(pattern = ["npx", "playwright", "install"], decision = "forbidden", justification = "Browser tests use the installed Chrome and Safari (D-142)")
+prefix_rule(pattern = ["pnpm", "exec", "playwright", "install"], decision = "forbidden", justification = "Browser tests use the installed Chrome and Safari (D-142)")
+
+# Ask Gordon (D-188, D-211).
+prefix_rule(pattern = ["git", "push", "origin", ["main", "develop"]], decision = "prompt", justification = "main and develop change only through merged PRs (D-188)")
+prefix_rule(pattern = ["gh", "pr", "merge"], decision = "prompt", justification = "Gordon approves every merge (D-051)")
+prefix_rule(pattern = ["gh", "workflow", ["run", "enable", "disable"]], decision = "prompt", justification = "Deploys are CI's (D-055)")
+prefix_rule(pattern = ["gh", "run", "rerun"], decision = "prompt", justification = "A ci run on develop or main includes the deploy jobs (D-055)")
+prefix_rule(pattern = ["gh", "release", ["create", "edit", "delete", "upload", "delete-asset"]], decision = "prompt", justification = "Releases are Gordon's (D-188)")
+prefix_rule(pattern = ["gh", "repo", ["edit", "create", "fork"]], decision = "prompt", justification = "Repository settings (D-188)")
+prefix_rule(pattern = ["gh", "api"], decision = "prompt", justification = "GitHub API calls can change secrets, rulesets and environments (D-188)")
+prefix_rule(pattern = ["gh", "variable", ["set", "delete"]], decision = "prompt", justification = "Actions variables (D-188)")
+prefix_rule(pattern = ["supabase", "link"], decision = "prompt", justification = "Check the project ref; pnpm db:link only reaches dev (D-211)")
+prefix_rule(pattern = ["supabase", "db", ["push", "reset"]], decision = "prompt", justification = "Check which project is linked (D-211)")
+prefix_rule(pattern = ["supabase", "functions", "deploy"], decision = "prompt", justification = "Deploying edge functions (D-211)")
+prefix_rule(pattern = ["supabase", ["secrets", "projects", "branches"]], decision = "prompt", justification = "Supabase projects, branches and secrets (D-211)")
+prefix_rule(pattern = ["vercel", ["deploy", "--prod", "promote", "rollback", "pull", "env"]], decision = "prompt", justification = "Vercel writes (D-211)")

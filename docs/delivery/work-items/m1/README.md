@@ -1,6 +1,6 @@
 # M1 work items
 
-One file per pull request. Every migration and every command function is its own PR (D-052); a read function that serves exactly one command ships in that command's PR and says so. Gordon reviews this folder (`docs(work-items): m1`) before building starts; merging it also confirms D-181 and D-185 unless he changes them.
+One file per work item, and one PR per item except the PR groups below. A migration that creates or changes RLS is always its own PR; sibling command functions on the same table share one PR where a group below says so (D-052, D-213); a read function that serves exactly one command ships in that command's PR and says so. Each item's `Effort` line names the model and effort (D-213). Gordon reviews this folder (`docs(work-items): m1`) before building starts; merging it also confirms D-181 and D-185 unless he changes them.
 
 **Gates**: email goes through Brevo (D-183); staging and production send once Gordon has created the Brevo account and authenticated `mail.veryheard.com` (P0.5), while local and CI use the mail catcher. D-181 and D-185 DEFAULT (Auth admin API for security operations, and its journal and reconciliation) must stand before M1.4h and M1.9n. Every screen is in Figma as *draft*: no UI item starts until Gordon marks its frames Ready for dev (D-161).
 
@@ -67,6 +67,25 @@ One file per pull request. Every migration and every command function is its own
 | M1.10a | [Migration: `industries` (moved from M2.1) and `org_signup_answers`](M1.10a-industries-signup-answers.md) | db | M1.1b | TODO |
 | M1.10b | [Command `org_sign_up`](M1.10b-org-sign-up.md) | cmd | M1.10a, M1.4a, M1.7a, M1.1b | TODO |
 | M1.10c | [Company sign-up endpoint and screens (A23, A24, then A54 and A00)](M1.10c-company-sign-up-web.md) | api, web, auth | M1.10b, M1.4j, M1.5k | TODO |
+
+## PR groups (D-213)
+
+Each group is built in one session on one branch and opened as one PR; the first item holds the *Progress* section.
+If the first item alone reaches ~250 changed lines (not counting generated files), the second gets its own branch
+and PR instead: say so in *Progress*.
+
+| Group | Items | Table | Branch |
+|---|---|---|---|
+| G1 | M1.4c `create_backup_codes` + M1.4d `consume_backup_code` | backup codes | `db/m1-backup-codes` |
+| G2 | M1.5c `org_resend_invitation` + M1.5d `org_revoke_invitation` | `org_invitations` | `db/m1-invitation-resend-revoke` |
+| G3 | M1.5h `org_suspend_member` + M1.5i `org_reactivate_member` | memberships | `db/m1-member-suspend-reactivate` |
+| G4 | M1.9b `begin_email_step_up` + M1.9c `verify_email_step_up` | email challenges | `db/m1-email-step-up` |
+| G5 | M1.9d `revoke_my_session` + M1.9e `revoke_my_other_sessions` | sessions | `db/m1-revoke-sessions` |
+| G6 | M1.9h `begin_recovery` + M1.9j `cancel_recovery` | recovery requests | `db/m1-recovery-begin-cancel` |
+| G7 | M1.9k `report_not_me` + M1.9l `report_not_me_by_token` | notice tokens | `db/m1-report-not-me` |
+
+`verify_recovery` (M1.9i), `org_accept_invitation` (M1.5f) and `org_remove_member` (M1.5j) stay alone: each grants,
+restores or removes access and carries its own long test matrix. With the groups, M1's 61 items are 54 PRs.
 
 **Order**: migrations first (M1.1a → M1.1b → M1.2a, M1.2b, M1.6a, M1.7a, M1.4a, M1.5a, M1.9a, M1.10a), then each command, then its API item, then its UI item (contract → migration → API → UI). Items with no dependency between them can run in parallel in separate worktrees (D-169).
 

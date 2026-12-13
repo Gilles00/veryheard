@@ -7,3 +7,5 @@ apps/mobile/
 docs/
 .github/
 .claude/
+# One OpenCode rule per line, and no trailing commas (D-212).
+opencode.jsonc

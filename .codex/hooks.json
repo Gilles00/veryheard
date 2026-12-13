@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$(git rev-parse --show-toplevel)/.codex/hooks/pretooluse.mjs\" || exit 2",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,7 +1,10 @@
 # Work items
 
 A work item is one buildable task with exact reading links, so an agent reads only what it needs. One work item =
-one session = one PR (migrations, RLS changes and commands are always their own item, D-052).
+one PR (a migration that creates or changes RLS is always its own item; sibling command functions on the same table
+may share a PR, D-052, D-213), built in small committed steps. Its
+*Progress* section is the shared memory of the agents (D-212): the plan, the step reached, **Next**, Gordon's answers
+and any handoff, so Claude Code, Codex or OpenCode can continue it from any point (AGENTS.md › Sessions).
 
 ## Where they live
 
@@ -12,7 +15,8 @@ session of the milestone writes its items from `docs/delivery/roadmap/m<N>.md` i
 
 ## How to write one
 
-- Split roadmap rows so that each item fits one PR (< ~400 changed lines where possible).
+- Split roadmap rows so that each item fits one PR (< ~400 changed lines, not counting generated files and
+  lockfiles) and 2–4 steps of at most ~150 lines each. A row that needs more becomes lettered items (`M0.5a`, `M0.5b`).
 - **Read** lists only the files (and sections) the item needs — contracts first, then features, then
   architecture, then experiences/design.
 - **Contract changes** say exactly which files change first.
