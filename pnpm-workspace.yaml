@@ -6,11 +6,20 @@ packages:
 
 # One version of each shared tool for every workspace package.
 catalog:
+  '@fontsource-variable/bricolage-grotesque': 5.3.1
+  '@fontsource-variable/work-sans': 5.3.1
+  '@tailwindcss/postcss': 4.3.5
   '@types/node': 26.6.11
+  '@types/react': 19.3.3
+  '@types/react-dom': 19.3.0
+  next: 16.5.0
+  react: 19.3.1
+  react-dom: 19.3.1
   tailwindcss: 4.3.5
   typescript: 7.0.2
   vite: 8.4.0
   vitest: 5.1.2
+  zod: 4.6.7
 
 # Seven days between a release and its install, for every direct and transitive dependency. Strict: no version
 # younger than this is ever picked, and a package the registry cannot date fails instead of skipping the check.
