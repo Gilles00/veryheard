@@ -1,0 +1,28 @@
+diff --git a/opencode.jsonc b/opencode.jsonc
+--- a/opencode.jsonc
++++ b/opencode.jsonc
+@@ -17,3 +17,4 @@
+     // Routine commands (the allow list of .claude/settings.json); any other command asks.
+-    {"action": "shell", "resource": "pnpm install *", "effect": "allow"},
++    {"action": "shell", "resource": "pnpm install", "effect": "allow"},
++    {"action": "shell", "resource": "pnpm install --frozen-lockfile", "effect": "allow"},
+     {"action": "shell", "resource": "pnpm dev", "effect": "allow"},
+@@ -42,4 +43,12 @@
+     {"action": "shell", "resource": "uv sync *", "effect": "allow"},
+-    {"action": "shell", "resource": "node --test *", "effect": "allow"},
+-    {"action": "shell", "resource": "node scripts/agent-status.mjs *", "effect": "allow"},
++    {"action": "shell", "resource": "node --test .claude/hooks/guard.test.mjs", "effect": "allow"},
++    {"action": "shell", "resource": "node --test .agents/guard/adapter.test.mjs", "effect": "allow"},
++    {"action": "shell", "resource": "node --test scripts/agent-status.test.mjs", "effect": "allow"},
++    {"action": "shell", "resource": "node --test scripts/check-licences.test.mjs", "effect": "allow"},
++    {"action": "shell", "resource": "node --test scripts/deploy-tools-lock.test.mjs", "effect": "allow"},
++    {"action": "shell", "resource": "node --test scripts/lint-boundaries.test.mjs", "effect": "allow"},
++    {"action": "shell", "resource": "node --test scripts/role-password.test.mjs", "effect": "allow"},
++    {"action": "shell", "resource": "node --test scripts/supabase-config.test.mjs", "effect": "allow"},
++    {"action": "shell", "resource": "node --test scripts/supabase-dev.test.mjs", "effect": "allow"},
++    {"action": "shell", "resource": "node scripts/agent-status.mjs", "effect": "allow"},
+     {"action": "shell", "resource": "git status *", "effect": "allow"},
+@@ -88,3 +97,2 @@
+     {"action": "shell", "resource": "rg *", "effect": "allow"},
+-    {"action": "shell", "resource": "find *", "effect": "allow"},
+     {"action": "shell", "resource": "pwd", "effect": "allow"},
