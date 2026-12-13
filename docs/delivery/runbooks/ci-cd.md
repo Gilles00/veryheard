@@ -24,7 +24,7 @@ comment (D-124); Dependabot updates them. Workflows start with `permissions: {}`
 | `db` | `supabase/**` | `supabase start`, `supabase db reset`, `supabase test db` (pgTAP), `supabase db lint`, advisors |
 | `functions` | `supabase/functions/**` | `deno fmt --check`, `deno lint`, `deno check`, `deno test` |
 | `api` | `apps/api/**`, `supabase/**` | `uv sync --locked`, ruff, mypy, bandit, pip-audit, `supabase start` + migrations, pytest (authz matrix, contract conformance, schemathesis), AI evals on fixtures when `ai/**` changed |
-| `web` | `apps/customer/**`, `apps/workspace/**`, `apps/console/**`, `packages/**`, root JS tooling files, `scripts/**`, `.github/deploy-tools/**` | `pnpm install --frozen-lockfile`, lint, typecheck, Vitest and the `scripts/*.test.mjs` checks, build, Playwright smoke in the runner's Chrome and in WebKit for Safari once `e2e:smoke` exists (M0.6; D-142, D-143) |
+| `web` | `apps/customer/**`, `apps/workspace/**`, `apps/console/**`, `packages/**`, root JS tooling files, `scripts/**`, `.github/deploy-tools/**`, `docs/design/foundations/tokens.md` (checked against `tokens.json`) | `pnpm install --frozen-lockfile`, lint, typecheck, Vitest and the `scripts/*.test.mjs` checks, build, Playwright smoke in the runner's Chrome and in WebKit for Safari once `e2e:smoke` exists (M0.6; D-142, D-143) |
 | `mobile` | `apps/mobile/**` | `flutter pub get --enforce-lockfile`, `dart format --set-exit-if-changed`, `flutter analyze`, `flutter test` |
 | `security` | always | gitleaks, JS licence check against the allow-list when dependencies change (`scripts/check-licences.mjs`, D-192), dependency review on PRs only when the variable `DEPENDENCY_REVIEW` is `on` (needs paid Code Security), osv-scanner on all lockfiles, zizmor (workflows) |
 

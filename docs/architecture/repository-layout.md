@@ -44,7 +44,7 @@ veryheard/  (Git repository, D-139)
 │   ├── migrations/    <timestamp>_m<N>_<what>.sql
 │   ├── tests/         pgTAP (*.test.sql)
 │   └── functions/     auth-send-email/  webhook-ingest/  _shared/
-├── scripts/           supabase-dev.sh (guard)  codegen/  seed-users.ts  tokens-build.ts
+├── scripts/           supabase-dev.sh (guard)  codegen/  seed-users.ts  tokens-build.mjs
 ├── tests/
 │   └── safari/        real-Safari journeys on the Mac (safaridriver, no npm packages; D-144)
 └── docs/              this kit

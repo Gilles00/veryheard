@@ -7,6 +7,7 @@ packages:
 # One version of each shared tool for every workspace package.
 catalog:
   '@types/node': 26.6.11
+  tailwindcss: 4.3.5
   typescript: 7.0.2
   vite: 8.4.0
   vitest: 5.1.2

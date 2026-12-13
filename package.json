@@ -21,6 +21,7 @@
     "contracts:check": "node scripts/contracts-check.mjs",
     "contracts:lint": "redocly lint veryheard",
     "codegen": "node scripts/codegen/index.mjs",
+    "tokens:build": "node scripts/tokens-build.mjs",
     "db:link": "bash scripts/supabase-dev.sh link",
     "db:push": "bash scripts/supabase-dev.sh push",
     "db:query": "bash scripts/supabase-dev.sh query",
