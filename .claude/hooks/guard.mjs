@@ -989,6 +989,14 @@ function bashDecision(cmd, currentBranch, ctx) {
   }
 
   const cmds = simpleCommands(cmd);
+  // The rules also read each command as the parser sees it. A nested shell joins a `\`+newline that the outer text
+  // keeps (`sh -c "supabase db \\⏎push"`), so the raw line alone can hide a step (security review of #19).
+  // A deny still wins over an ask.
+  for (const c of cmds) {
+    const text = [c.programPath, ...c.args].join(' ');
+    for (const [re, why] of DENY_RULES) if (why !== null && re.test(text)) found.push(deny(why));
+    for (const [re, why] of ASK_RULES) if (re.test(text)) found.push(ask(why));
+  }
   // The branch a bare push targets is only known when nothing in the line moves to another branch or directory.
   const moves = cmds.some((c) => ['cd', 'pushd', 'popd'].includes(c.program)
     || (c.program === 'git' && ['switch', 'checkout', 'worktree'].includes(parseGit(c.args).sub)));
