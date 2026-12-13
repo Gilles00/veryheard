@@ -100,9 +100,13 @@ test('rules also read each parsed command, so a nested shell cannot hide a split
     `pnpm exec sh -c "supabase functions ${J}deploy webhook-ingest"`,
     `pnpm exec bash -c "supabase ${J}link --project-ref abc"`,
     `pnpm exec sh -c "supa${J}base db push"`,
+    'supabase db "push"',
+    "supabase 'functions' deploy webhook-ingest",
+    'pnpm exec supabase "link" --project-ref abc',
   ]) assert.ok(isAsk(bash(c)), `should ask: ${JSON.stringify(c)}`);
   for (const c of [
     `pnpm exec sh -c "playwright ${J}install"`,
+    'playwright "install"',
     `bash -c "gh ${J}secret set X"`,
     `pnpm exec sh -c "supabase db ${J}push; git push --no-${J}verify origin feat/x"`,
   ]) assert.ok(isDeny(bash(c)), `should deny: ${JSON.stringify(c)}`);
