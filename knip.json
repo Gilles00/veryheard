@@ -13,5 +13,5 @@
       "entry": ["src/*/index.ts", "src/index.ts"]
     }
   },
-  "ignoreBinaries": ["playwright", "uv"]
+  "ignoreBinaries": ["oasdiff", "playwright", "uv"]
 }

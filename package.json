@@ -18,7 +18,7 @@
     "api:dev": "cd apps/api && DJANGO_SETTINGS_MODULE=veryheard.settings.dev uv run --locked --env-file .env.local python manage.py runserver 127.0.0.1:8000",
     "api:test": "cd apps/api && uv run --locked pytest",
     "contracts:bundle": "redocly bundle veryheard --output build/openapi.json",
-    "contracts:check": "node scripts/not-yet.mjs contracts:check M0.5c",
+    "contracts:check": "node scripts/contracts-check.mjs",
     "contracts:lint": "redocly lint veryheard",
     "codegen": "node scripts/codegen/index.mjs",
     "db:link": "bash scripts/supabase-dev.sh link",
