@@ -62,13 +62,14 @@ D-191 (amends D-052 and D-190):
 
 ## Tools
 
-- **Supabase MCP**: read-only, dev project only (`docs/delivery/runbooks/local-setup.md`). Use it to inspect,
-  never to change. Schema changes go through migrations.
+- **Supabase MCP / CLI**: reads run freely; every write (MCP or CLI, any project) prompts Gordon (D-211). Inspect the
+  dev project by default (`docs/delivery/runbooks/local-setup.md`); schema changes still go through migrations.
 - **Figma MCP**: `get_design_context` and `get_screenshot` with the node IDs in the screen inventory: find the
   screen in the index (`docs/design/figma-index/screen-inventory.md`), then open only that page's file in
   `docs/design/figma-index/screens/`. No node ID → ask Gordon before building (AGENTS.md › D-161). Generated code is a
   reference; rebuild with our components and tokens.
-- **Vercel MCP / CLI**: read logs and deployments; never deploy to staging or production.
+- **Vercel MCP / CLI**: reads run freely (also with `--scope`); deploys, promotions, env and settings changes prompt
+  Gordon (D-211). Say in your reply what you are about to run and against which project before the prompt.
 - **Git and GitHub** (D-188): push your own branches (`--force-with-lease` on them is fine), open, edit, label and
   close PRs and issues and reply to review comments without asking. Pushing to `main` or `develop`, re-running CI,
   merging, running workflows, releases, repository settings and other GitHub API writes show Gordon a permission
@@ -81,8 +82,8 @@ D-191 (amends D-052 and D-190):
 
 - Edit generated files (`packages/api-client`, `apps/mobile/packages/api_client`, database types): change the
   contract and run `pnpm codegen`.
-- Run `supabase db push`, `supabase functions deploy`, `vercel deploy --prod` or anything against a project
-  other than dev.
+- Run a Vercel or Supabase write without first saying in your reply what it does and which project it reaches;
+  Gordon approves each in the prompt (D-211).
 - Run `playwright install`, download browsers, or download Xcode platforms or iOS Simulator runtimes on this
   machine: browser tests use the installed Chrome and Safari (D-142, D-144).
 - Add `--no-verify`, disable a test, lower a threshold or widen a permission to make CI pass. Ask instead.

@@ -31,11 +31,6 @@ const FREE = 'free';
 
 // Commands no agent may run, wherever they appear in a command line (also inside bash -c, $(…), && chains).
 export const DENY_RULES = [
-  [/\bsupabase\s+db\s+push\b/, 'supabase db push: use `pnpm db:push`, which only reaches the dev project (D-053)'],
-  [/\bsupabase\s+functions\s+deploy\b/, 'edge functions are deployed only by the deploy workflow (D-055)'],
-  [/\bsupabase\s+link\b/, 'supabase link: use `pnpm db:link`, which refuses every project but dev (D-053)'],
-  [/\bsupabase\s+db\s+reset\b[^;&|\n]*--linked\b/, 'resetting a linked cloud database'],
-  [/\bsupabase\s+(secrets\s+(set|unset)|projects\s+(create|delete)|branches\s+(create|delete))\b/, 'changing Supabase projects, branches or secrets'],
   [/\bgit\s+(commit|push|merge|rebase|cherry-pick)\b[^;&|\n]*\s--no-verify\b/, '--no-verify'],
   [/\bgit\s+commit\b[^;&|\n]*\s-[a-zA-Z]*n[a-zA-Z]*\b/, 'git commit -n skips hooks'],
   [/\bgit\s+(filter-branch|filter-repo|reflog\s+expire)\b/, 'rewriting history'],
@@ -59,7 +54,6 @@ export const DENY_RULES = [
   // Backstops for D-186 and the Vercel CLI; the tokenised checks below do the precise work.
   [/(^|[;&|(\s])(export\s+)?GIT_(AUTHOR|COMMITTER)_(NAME|EMAIL)=/, 'overriding the commit identity through GIT_AUTHOR_* or GIT_COMMITTER_* (D-186)'],
   [/(^|[;&|(\s])(export\s+)?GIT_CONFIG_(COUNT|PARAMETERS|KEY_\d+|VALUE_\d+)=/, 'setting git configuration through GIT_CONFIG_* (D-186)'],
-  [/\bnode\s+(?:\S*\/)?vercel\/\S+/, 'running the Vercel CLI through node: deploys happen only in CI (D-055)'],
 ];
 
 // Commands that show Gordon a prompt every time (D-188). Backstop for the tokenised `gh` check below.
@@ -72,6 +66,13 @@ export const ASK_RULES = [
   [/\bgh\s+variable\s+(set|delete)\b/, 'changing a GitHub Actions variable'],
   [/\bgh\s+(issue|pr)\s+(delete|transfer)\b/, 'deleting or transferring an issue or pull request'],
   [/\bgh\s+gist\s+create\b/, 'publishing a gist'],
+  // Supabase and Vercel writes prompt Gordon every time, production included (D-211, amends D-053 and D-055 for agents).
+  [/\bsupabase\s+db\s+push\b/, 'supabase db push: check which project is linked; `pnpm db:push` only reaches dev (D-211)'],
+  [/\bsupabase\s+functions\s+deploy\b/, 'deploying edge functions (D-211)'],
+  [/\bsupabase\s+link\b/, 'supabase link: check the project ref; `pnpm db:link` only reaches dev (D-211)'],
+  [/\bsupabase\s+db\s+reset\b[^;&|\n]*--linked\b/, 'resetting a linked cloud database (D-211)'],
+  [/\bsupabase\s+(secrets\s+(set|unset)|projects\s+(create|delete)|branches\s+(create|delete))\b/, 'changing Supabase projects, branches or secrets (D-211)'],
+  [/\bnode\s+(?:\S*\/)?vercel\/\S+/, 'running the Vercel CLI through node (D-211)'],
 ];
 
 // The only lines the guard approves by itself (D-188 "free"), matched against the whole command. Anything else that
@@ -856,22 +857,31 @@ function ghDecision(entry) {
 
 const VERCEL_READ = new Set(['ls', 'list', 'logs', 'inspect', 'whoami', 'help', 'link', '--version', '-v', '--help', '-h']);
 const VERCEL_NAME = /^(vercel|vc)(@[\w.^~<>=-]+)?$/;
+// Global flags that take a value: skip the value so `vercel --scope team list` reads `list` as the subcommand.
+const VERCEL_VALUE_FLAGS = new Set(['--scope', '-S', '--team', '-T', '--cwd', '--local-config', '-A', '--global-config', '-Q']);
 const vercelSub = (args) => {
-  const sub = args.find((a) => !a.startsWith('-') || VERCEL_READ.has(a));
-  return !sub || !VERCEL_READ.has(sub) ? `vercel ${sub ?? '(deploy)'}: Vercel deploys, promotions and env changes happen only in CI (D-055)` : null;
+  // A token on the command line is a credential in shell history; agents use the CLI's own login.
+  if (args.some((a) => /^(--token|-t)(=|$)/.test(a))) return 'vercel --token: a Vercel token on the command line ends up in shell history (D-211)';
+  let sub;
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (VERCEL_VALUE_FLAGS.has(a)) { i++; continue; }
+    if (!a.startsWith('-') || VERCEL_READ.has(a)) { sub = a; break; }
+  }
+  return !sub || !VERCEL_READ.has(sub) ? `vercel ${sub ?? '(deploy)'}: a Vercel deploy, promotion, env or settings change (D-211)` : null;
 };
 
 // Backstop on the raw line: the CLI followed by a subcommand that deploys, changes settings or downloads secrets.
 // The tokenised check (vercelEntry) catches every other form, including a bare `vercel` and `vc`.
 export function vercelViolation(cmd) {
   const m = /(?:^|[\s;&|(`$])(?:[\w.~${}\/-]*\/)?vercel(?:@[\w.^~-]+)?\s+(deploy|redeploy|promote|rollback|pull|env|alias|remove|rm|domains|dns|certs|secrets|projects?|teams|switch|integration|git|build|--prod|--yes)\b/.exec(cmd);
-  return m ? `vercel ${m[1]}: Vercel deploys, promotions and env changes happen only in CI (D-055)` : null;
+  return m ? `vercel ${m[1]}: a Vercel deploy, promotion, env or settings change (D-211)` : null;
 }
 
 function vercelEntry(entry) {
   if (VERCEL_NAME.test(entry.program)) return vercelSub(entry.args);
   if (entry.program === 'node' && entry.args.some((a) => VERCEL_NAME.test(base(a)) || /(^|\/)vercel\//.test(a))) {
-    return 'running the Vercel CLI through node: deploys happen only in CI (D-055)';
+    return 'running the Vercel CLI through node (D-211)';
   }
   return null;
 }
@@ -941,7 +951,7 @@ export const READ_RULES = [
   [/\.(pem|p8|p12|jks|keystore|mobileprovision)$/, 'keys and signing material'],
 ];
 
-// MCP: Supabase and Vercel are read-only for agents (CLAUDE.md › Tools).
+// MCP: Supabase and Vercel reads run freely; every other action prompts Gordon (D-211).
 const MCP_READ_ONLY = /^mcp__.*(supabase|vercel).*?__(.+)$/i;
 const MCP_READ_ACTION = /^(get|list|search|query|read|count|aggregate|generate_typescript_types|web_fetch)/i;
 
@@ -965,9 +975,10 @@ function originSafeAt(cwd) {
 }
 
 function bashDecision(cmd, currentBranch, ctx) {
+  const found = [];
   for (const line of new Set([cmd, cmd.replace(/\\\n/g, '')])) {
     const v = vercelViolation(line);
-    if (v) return deny(v);
+    if (v) found.push(ask(v)); // a prompt, never a pass: the deny rules below still apply to the whole line
     for (const [re, why] of DENY_RULES) {
       if (why === null) {
         if (re.test(line) && WRITE_VERBS.test(line)) return deny('changing agent guardrails (D-169)');
@@ -982,15 +993,14 @@ function bashDecision(cmd, currentBranch, ctx) {
   const moves = cmds.some((c) => ['cd', 'pushd', 'popd'].includes(c.program)
     || (c.program === 'git' && ['switch', 'checkout', 'worktree'].includes(parseGit(c.args).sub)));
   ctx.moves = cmds.some((c) => ['cd', 'pushd', 'popd'].includes(c.program));
-  const found = [];
   let free = 0;
   // The Vercel CLI behind a computed path: `node $(which vercel)`, `sh -c "$(which vercel)"`, `$(which vc) --prod`.
   const namesVercel = /(^|[^\w.-])(vercel|vc)([^\w.-]|$)/.test(cmd);
   for (const c of cmds) {
     const ve = vercelEntry(c);
-    if (ve) return deny(ve);
+    if (ve) found.push(ask(ve));
     if (namesVercel && (c.programDyn || (['node', 'eval', ...SHELLS].includes(c.program) && c.dynamic))) {
-      return deny('the Vercel CLI behind a computed path: deploys happen only in CI (D-055)');
+      found.push(ask('the Vercel CLI behind a computed path (D-211)'));
     }
     const gw = guardrailWrite(c);
     if (gw) return gw;
@@ -1123,9 +1133,9 @@ export function decide(input, { currentBranch, originSafe, claudeDirty, diffName
       const q = String(ti.query ?? '').trim().toLowerCase();
       return /^(select|with|explain|show)\b/.test(q) && !/\b(insert|update|delete|alter|drop|create|grant|revoke|truncate)\b/.test(q)
         ? null
-        : deny('Supabase MCP is for inspecting only; schema and data changes go through migrations');
+        : ask('SQL that changes the schema or data through Supabase MCP: check the project; migrations are the normal path (D-211)');
     }
-    if (!MCP_READ_ACTION.test(action)) return deny(`${action} through MCP: Supabase and Vercel are read-only for agents`);
+    if (!MCP_READ_ACTION.test(action)) return ask(`${action} through MCP: a Supabase or Vercel change (D-211)`);
   }
   return null;
 }

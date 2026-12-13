@@ -25,6 +25,9 @@ const isDeny = (d) => d?.decision === 'deny';
 const isAsk = (d) => d?.decision === 'ask';
 const isAllow = (d) => d?.decision === 'allow';
 const passes = (d) => d === null || isAllow(d);
+// Vercel and Supabase writes prompt Gordon (D-211); every other never step stays denied.
+const VS = /(^|[^\w.-])(vercel|vc|supabase)([^\w.-]|$)/;
+const blocked = (c) => (VS.test(c) ? isAsk(bash(c)) : isDeny(bash(c)));
 
 test('denies production and deploy commands, also when wrapped', () => {
   for (const c of [
@@ -47,9 +50,41 @@ test('denies production and deploy commands, also when wrapped', () => {
     '"$PWD/.github/deploy-tools/node_modules/.bin/vercel" deploy --prod',
     '.github/deploy-tools/node_modules/.bin/vercel pull --environment=production',
     'node node_modules/vercel/dist/index.js deploy --prod',
-  ]) assert.ok(isDeny(bash(c)), `should deny: ${c}`);
+    'vercel --scope airmes-projects deploy',
+    'vercel --scope airmes-projects --prod',
+    'vercel --scope airmes-projects env ls',
+    'vercel --scope airmes-projects pull',
+    'vercel -S airmes-projects',
+    'vercel --scope=airmes-projects deploy',
+    'vercel --token abc list',
+    'vercel list --token=abc',
+  ]) assert.ok(blocked(c), `should deny (or ask, for Vercel and Supabase): ${c}`);
+  for (const c of [
+    'vercel --scope airmes-projects list veryheard-api',
+    'vercel -S airmes-projects logs https://veryheard-api-x.vercel.app',
+    'vercel inspect https://veryheard-api-x.vercel.app --scope airmes-projects',
+    'vercel --scope=airmes-projects ls',
+  ]) assert.ok(passes(bash(c)), `should allow: ${c}`);
   for (const c of ['./node_modules/.bin/vercel logs dpl_123', 'grep -n Vercel docs/a.md', 'pnpm add -D vercel', 'pnpm --dir .github/deploy-tools add -D vercel@66.6.0'])
     assert.equal(bash(c), null, `should allow: ${c}`);
+});
+
+test('Vercel and Supabase writes prompt, and never carry a denied step with them (D-211)', () => {
+  for (const c of [
+    'vercel deploy --prod',
+    'vercel --scope airmes-projects env ls',
+    'vercel pull --environment=production',
+    'supabase db push',
+    'supabase functions deploy webhook-ingest',
+    'supabase link --project-ref abc',
+    'bash -c "vercel --prod"',
+  ]) assert.ok(isAsk(bash(c)), `should ask: ${c}`);
+  for (const c of [
+    'vercel deploy --prod && cat .env.local',
+    'supabase db push; git push --no-verify origin feat/x',
+    'vercel env ls && gh secret set X',
+    'vercel deploy && cp x .claude/hooks/guard.mjs',
+  ]) assert.ok(isDeny(bash(c)), `should deny: ${c}`);
 });
 
 test('every commit is Gordon’s, with no agent co-author (D-186, D-187)', () => {
@@ -64,7 +99,7 @@ test('every commit is Gordon’s, with no agent co-author (D-186, D-187)', () =>
     'git commit -m "x\n\nCo-Authored-By: Claude <noreply@anthropic.com>"',
     "git commit -F - <<'EOF'\nfix: x\n\nCo-authored-by: Codex <c@x.dev>\nEOF",
     'git commit --trailer "Co-authored-by=Bot <b@x.dev>" -m x',
-  ]) assert.ok(isDeny(bash(c)), `should deny: ${c}`);
+  ]) assert.ok(blocked(c), `should deny (or ask, for Vercel and Supabase): ${c}`);
   for (const c of [
     'git config user.name',
     'git config user.email',
@@ -87,7 +122,7 @@ test('every commit is Gordon’s, with no agent co-author (D-186, D-187)', () =>
     'git -cuser.email=bot@example.com commit -m x',
     'git --config-env=user.name=BOT commit -m x',
     'env GIT_AUTHOR_NAME=Bot git commit -m x',
-  ]) assert.ok(isDeny(bash(c)), `should deny: ${c}`);
+  ]) assert.ok(blocked(c), `should deny (or ask, for Vercel and Supabase): ${c}`);
 });
 
 test('quoting, option order and wrappers cannot hide a never step (D-188)', () => {
@@ -117,7 +152,7 @@ test('quoting, option order and wrappers cannot hide a never step (D-188)', () =
     '.github/deploy-tools/node_modules/.bin/vc deploy',
     'yarn vercel deploy',
     'pnpm exec vercel',
-  ]) assert.ok(isDeny(bash(c)), `should deny: ${c}`);
+  ]) assert.ok(blocked(c), `should deny (or ask, for Vercel and Supabase): ${c}`);
 });
 
 test('quoting, option order and wrappers cannot skip a prompt (D-188)', () => {
@@ -165,7 +200,7 @@ test('denies git and GitHub actions that no approval unlocks', () => {
     'gh api repos/o/r/environments/production -X PUT',
     'gh api repos/o/r/rulesets -f name=x',
     'gh api -X DELETE repos/o/r/actions/secrets/FOO',
-  ]) assert.ok(isDeny(bash(c)), `should deny: ${c}`);
+  ]) assert.ok(blocked(c), `should deny (or ask, for Vercel and Supabase): ${c}`);
 });
 
 test('asks Gordon before sensitive git and GitHub steps', () => {
@@ -225,7 +260,7 @@ test('denies downloads, secrets and destructive deletes', () => {
     'sed -i s/a/b/ packages/api-client/src/index.ts',
     'echo x >> .claude/settings.json',
     'sed -i s/deny/allow/ .claude/hooks/guard.mjs',
-  ]) assert.ok(isDeny(bash(c)), `should deny: ${c}`);
+  ]) assert.ok(blocked(c), `should deny (or ask, for Vercel and Supabase): ${c}`);
 });
 
 test('allows normal development and routine GitHub work', () => {
@@ -358,7 +393,7 @@ test('the guard approves only plain lines it fully read (security review of the 
     'git -c core.hooksPath=/dev/null commit -m x',
     'gh auth status --show-token',
     'gh auth status -t',
-  ]) assert.ok(isDeny(bash(c)), `should deny: ${JSON.stringify(c)}`);
+  ]) assert.ok(blocked(c), `should deny (or ask, for Vercel and Supabase): ${JSON.stringify(c)}`);
   for (const c of [
     'cat .claude/settings.json',
     'git diff .claude/settings.json',
@@ -419,7 +454,7 @@ test('second security review: writes through readers, $\'…\', git programs, or
     'pnpm exec node $(which vercel) --prod',
     'pnpm exec sh -c "$(which vercel)"',
     'yarn run vercel',
-  ]) assert.ok(isDeny(bash(c)), `should deny: ${JSON.stringify(c)}`);
+  ]) assert.ok(blocked(c), `should deny (or ask, for Vercel and Supabase): ${JSON.stringify(c)}`);
   for (const c of [
     "gh pr $'merge' 12 --squash",
     "gh pr review 3 $'--approve'",
@@ -477,7 +512,7 @@ test('third security review: restores, abbreviations, --output, tags, env globs,
     'gh workflow run deploy -f environment=staging',
     'gh workflow run .github/workflows/deploy.yml',
     'gh api -X POST repos/o/r/actions/workflows/deploy.yml/dispatches -f ref=main',
-  ]) assert.ok(isDeny(bash(c)), `should deny: ${JSON.stringify(c)}`);
+  ]) assert.ok(blocked(c), `should deny (or ask, for Vercel and Supabase): ${JSON.stringify(c)}`);
   for (const c of [
     "git rebase --exe 'pnpm test' HEAD~1",
     "git rebase --ex 'pnpm test' HEAD~1",
@@ -577,7 +612,7 @@ test('fourth security review: abbreviations, outside paths, globbed folders, red
     'echo x > ~/.zshrc',
     'cat x 1<> .cl*/hooks/guard.mjs',
     'node --test --test-reporter-destination=.git/hooks/pre-commit x.test.mjs',
-  ]) assert.ok(isDeny(bash(c)), `should deny: ${JSON.stringify(c)}`);
+  ]) assert.ok(blocked(c), `should deny (or ask, for Vercel and Supabase): ${JSON.stringify(c)}`);
   for (const c of [
     "git ls-remote --u='x' .",
     "git ls-remote --exec='x' .",
@@ -598,7 +633,7 @@ test('fourth security review: abbreviations, outside paths, globbed folders, red
     'cp /tmp/x .git/hooks/pre-commit',
     'printf x | tee -a ~/.zshrc',
     'dd if=/tmp/x of=.git/config',
-  ]) assert.ok(isDeny(bash(c)), `should deny: ${JSON.stringify(c)}`);
+  ]) assert.ok(blocked(c), `should deny (or ask, for Vercel and Supabase): ${JSON.stringify(c)}`);
   for (const c of ['cd ~ && git diff .ssh/id_ed25519 .ssh/known_hosts', 'git -C / diff etc/hosts etc/shells'])
     assert.ok(isAsk(bash(c)), `should ask: ${c}`);
   assert.ok(!isDeny(bash('git restore -qstests -- docs')), 'a source named tests is not "a source starting with -"');
@@ -627,17 +662,18 @@ test('file tools: generated files, secrets, git internals and guardrails are pro
   assert.equal(read('/repo/AGENTS.md'), null);
 });
 
-test('MCP: Supabase and Vercel are read-only', () => {
+test('MCP: Supabase and Vercel reads run freely, every change prompts Gordon (D-211)', () => {
   assert.equal(mcp('mcp__supabase__list_tables'), null);
   assert.equal(mcp('mcp__Supabase__get_advisors'), null);
   assert.equal(mcp('mcp__supabase__execute_sql', { query: 'select count(*) from app.cases' }), null);
-  assert.ok(isDeny(mcp('mcp__supabase__execute_sql', { query: 'delete from app.cases' })));
-  assert.ok(isDeny(mcp('mcp__supabase__execute_sql', { query: 'with x as (select 1) update app.cases set title = 1' })));
-  assert.ok(isDeny(mcp('mcp__supabase__apply_migration')));
-  assert.ok(isDeny(mcp('mcp__supabase__deploy_edge_function')));
+  assert.ok(isAsk(mcp('mcp__supabase__execute_sql', { query: 'delete from app.cases' })));
+  assert.ok(isAsk(mcp('mcp__supabase__execute_sql', { query: 'with x as (select 1) update app.cases set title = 1' })));
+  assert.ok(isAsk(mcp('mcp__supabase__apply_migration')));
+  assert.ok(isAsk(mcp('mcp__supabase__deploy_edge_function')));
   assert.equal(mcp('mcp__vercel__get_runtime_logs'), null);
-  assert.ok(isDeny(mcp('mcp__vercel__create_deployment')));
-  assert.ok(isDeny(mcp('mcp__Vercel__request_rollback')));
+  assert.ok(isAsk(mcp('mcp__vercel__create_deployment')));
+  assert.ok(isAsk(mcp('mcp__Vercel__request_rollback')));
+  assert.ok(isAsk(mcp('mcp__Vercel__authorize_team_access')));
   assert.equal(mcp('mcp__figma__get_screenshot'), null);
 });
 
