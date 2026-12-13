@@ -78,6 +78,10 @@ test('Vercel and Supabase writes prompt, and never carry a denied step with them
     'supabase functions deploy webhook-ingest',
     'supabase link --project-ref abc',
     'bash -c "vercel --prod"',
+    'supabase db \\\npush',
+    'pnpm exec supabase db \\\npush',
+    'supabase functions \\\ndeploy webhook-ingest',
+    'supabase \\\nlink --project-ref abc',
   ]) assert.ok(isAsk(bash(c)), `should ask: ${c}`);
   for (const c of [
     'vercel deploy --prod && cat .env.local',
