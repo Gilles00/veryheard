@@ -174,8 +174,9 @@ Root scripts (`package.json`; Node 26 from `.nvmrc`, pnpm from `packageManager`)
   `pnpm db:role-password veryheard_api` is also Gordon's alone: it prints a new password and its SCRAM statement
   (D-198); agents never run it.
 - Contracts (M0.5a): `pnpm contracts:lint` (Redocly with `redocly.yaml`; errors for M0 and M1 operations, warnings
-  for later ones) and `pnpm contracts:bundle` (one file at `build/openapi.json`, git-ignored).
-- Placeholders that fail with the work item that brings them: `pnpm api:dev`, `pnpm api:test` (M0.4); `pnpm codegen` (M0.5b), `pnpm contracts:check` (M0.5c);
+  for later ones) and `pnpm contracts:bundle` (one file at `build/openapi.json`, git-ignored). `pnpm codegen` (M0.5b)
+  writes the whole of `packages/api-client` from that bundle; commit what it writes.
+- Placeholders that fail with the work item that brings them: `pnpm api:dev`, `pnpm api:test` (M0.4); `pnpm contracts:check` (M0.5c);
   `pnpm e2e` (M0.6); `pnpm mobile:test` (M0.7); `pnpm fn:test` (M0.8).
 
 ## 7. Tools and limits (every agent)
