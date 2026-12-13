@@ -9,6 +9,7 @@ Authentication). The preview's address comes from the environment as SPIKE_BASE_
 from __future__ import annotations
 
 import os
+import re
 import socket
 import subprocess
 import time
@@ -48,8 +49,10 @@ def local_values() -> dict[str, str]:
     return values
 
 
-PREVIEW_PREFIX = "veryheard-api-"
-PREVIEW_SUFFIX = ".vercel.app"
+# Previews of the API in the Veryheard Vercel team: a branch alias (veryheard-api-git-<branch>-airmes-projects) or
+# a deployment's own URL (veryheard-<9-character id>-airmes-projects). The project's production alias
+# (veryheard-api-airmes-projects) and custom domains do not match.
+PREVIEW_HOST = re.compile(r"veryheard-(?:api-git-[a-z0-9-]+|[a-z0-9]{9})-airmes-projects\.vercel\.app")
 
 
 def base_url() -> str:
@@ -61,16 +64,11 @@ def check_preview_url(url: str) -> None:
     bypass secret and live dev-user tokens to it, so a custom domain, staging, production or a typo gets nothing."""
     parsed = httpx.URL(url)
     host = parsed.host
-    if (
-        parsed.scheme != "https"
-        or parsed.userinfo
-        or parsed.port is not None
-        or not host.startswith(PREVIEW_PREFIX)
-        or not host.endswith(PREVIEW_SUFFIX)
-        or host.count(".") != 2
-    ):
+    if parsed.scheme != "https" or parsed.userinfo or parsed.port is not None or not PREVIEW_HOST.fullmatch(host):
         raise RuntimeError(
-            f"SPIKE_BASE_URL must be https://{PREVIEW_PREFIX}….vercel.app (a preview of the API project); refusing"
+            "SPIKE_BASE_URL must be a preview of the API in the airmes-projects Vercel team "
+            "(https://veryheard-api-git-<branch>-airmes-projects.vercel.app or "
+            "https://veryheard-<id>-airmes-projects.vercel.app); refusing"
         )
 
 
