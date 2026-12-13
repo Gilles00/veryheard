@@ -1,7 +1,8 @@
 # Work items
 
 A work item is one buildable task with exact reading links, so an agent reads only what it needs. One work item =
-one PR (migrations, RLS changes and commands are always their own item, D-052), built in small committed steps. Its
+one PR (a migration that creates or changes RLS is always its own item; sibling command functions on the same table
+may share a PR, D-052, D-213), built in small committed steps. Its
 *Progress* section is the shared memory of the agents (D-212): the plan, the step reached, **Next**, Gordon's answers
 and any handoff, so Claude Code, Codex or OpenCode can continue it from any point (AGENTS.md › Sessions).
 

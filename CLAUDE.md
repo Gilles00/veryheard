@@ -7,10 +7,12 @@ Code; Codex and OpenCode have their equivalents in `docs/agents/README.md`.
 
 - **Start every session** with `pnpm agent:status` and AGENTS.md §0: the last step may have been done by Codex or
   OpenCode, and the work item's *Progress* section says what comes next.
-- **Model and effort** (D-191): Sonnet at `high` by default, `medium` for docs and small fixes. Switch to Opus
-  (`/model opus`) at `xhigh` for migrations, RLS, command functions, auth, billing, AI safety and security work, and
-  whenever Sonnet fails the same step twice; switch back when the risky part is done.
-- **Subagents**: `reviewer` (Sonnet, `high`) and `security-reviewer` (Opus, `xhigh`) in `.claude/agents/`; both follow
+- **Model and effort** (D-191, D-213): the work item's `Effort` line says which. Sonnet at `high` by default,
+  `medium` for docs and small fixes. Opus (`/model opus`) at `high` for other migrations, command functions, billing,
+  webhooks, uploads and AI safety; Opus at `xhigh` only for migrations that create or change RLS and for
+  authentication, two-step, sessions, recovery and anything that grants access. Also switch to Opus when Sonnet fails
+  the same step twice, and back to Sonnet when the risky part is done.
+- **Subagents**: `reviewer` (Sonnet, `high`) and `security-reviewer` (Opus, `high`) in `.claude/agents/`; both follow
   `docs/agents/prompts/`. Brief them with the work item, the diff range and the checklist; one full review, then only
   the fix commits (`docs/delivery/runbooks/agents.md` › *Keeping cost down*).
 - **Context**: `/clear` after each merged PR and after every 3–4 committed steps; nothing is lost, because the work

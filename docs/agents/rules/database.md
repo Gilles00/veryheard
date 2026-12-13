@@ -19,7 +19,8 @@ Models and effort, D-191).
 2. Write the pgTAP security tests from the contract and the matrices in `tenant-isolation.md` before the migration
    body, and commit them first. Cover every matrix row that applies, the layer tests and the `aal2` cases; use
    injected `p_now`, never wall-clock time.
-3. Write **one** migration, RLS change or command function per PR (D-052).
+3. A migration that creates or changes RLS is its own PR. Sibling command functions on the same table share a PR only
+   where the work item says so and the two stay under ~400 changed lines together (D-052, D-213).
 4. Every tenant table: `org_id`, composite FKs `(org_id, id)`, RLS forced, default deny, `private.can_act()` checks.
    `security definer` functions set `search_path = ''` and `revoke execute … from public, anon`.
 5. Privileged commands check `private.aal2()` where the permission catalogue says `aal2` (D-164).

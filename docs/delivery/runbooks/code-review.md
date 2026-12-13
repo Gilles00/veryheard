@@ -11,9 +11,9 @@ Gordon merges.
 |---|---|
 | Docs only | None; Gordon reviews |
 | Any code | `reviewer` subagent (Sonnet, `high`) |
-| Auth, two-step sign-in, RLS, command functions, billing, AI safety, webhooks, uploads, secrets, CI | Also `security-reviewer` (Opus, `xhigh`), which also checks that the security tests cover the contract |
+| RLS, command functions, auth, two-step sign-in, billing, webhooks, uploads, AI safety (D-213) | Also `security-reviewer` (Opus, `high`), which also checks that the security tests cover the contract |
 
-A PR is **docs-only** when every changed file is Markdown under `docs/` or at the repository root; any change under `.claude/`, `.github/`, `scripts/`, `supabase/`, `apps/` or `packages/` makes it a code PR, and a change to `.claude/settings.json`, `.claude/hooks/` or `.github/workflows/` also gets `security-reviewer`.
+A PR is **docs-only** when every changed file is Markdown under `docs/` or at the repository root; any change under `.claude/`, `.github/`, `scripts/`, `supabase/`, `apps/` or `packages/` makes it a code PR. CI workflows, scripts, tooling and the agent guardrails get `reviewer` only; a guardrail change also needs Gordon's written approval in the PR (D-213).
 
 ## The loop
 

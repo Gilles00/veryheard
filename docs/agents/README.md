@@ -30,15 +30,17 @@ continues.
 
 ## Models and effort
 
-D-191 sets them for Claude Code; Codex and OpenCode use the nearest equivalent. Pick by the work, not by the agent.
+D-191 and D-213 set them for Claude Code; Codex and OpenCode use the nearest equivalent. The work item's `Effort`
+line names the setting. Pick by the work, not by the agent.
 
 | Work | Claude Code | Codex (`model_reasoning_effort`) | OpenCode |
 |---|---|---|---|
 | Docs, work items, small fixes | Sonnet, `medium` | `medium` (`low` for typos) | your default model, low variant |
 | Normal build: infra, API, web | Sonnet, `high` | `medium`; `high` if it fails a step twice | your default model |
-| High risk: migrations, RLS, command functions, auth, billing, AI safety | Opus, `xhigh` | `high` | your strongest model, high variant |
+| High risk: other migrations, command functions, billing, webhooks, uploads, AI safety | Opus, `high` | `high` | your strongest model |
+| RLS, authentication, two-step, sessions, recovery, granting access | Opus, `xhigh` | `high` (`xhigh` if your model offers it) | your strongest model, high variant |
 | `reviewer` | Sonnet, `high` | `medium` | default model |
-| `security-reviewer` | Opus, `xhigh` | `high` | strongest model |
+| `security-reviewer` (RLS, command functions, auth, billing, webhooks, uploads, AI safety only) | Opus, `high` | `high` | strongest model |
 
 A reviewer from a different agent than the builder is a genuinely independent second opinion, and it spends that
 agent's budget instead of the builder's: Claude Code builds, Codex reviews, or the other way round.

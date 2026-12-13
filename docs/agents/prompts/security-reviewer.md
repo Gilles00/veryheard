@@ -1,8 +1,9 @@
 # Security reviewer instructions (any agent)
 
 One source for the `security-reviewer` in Claude Code, Codex and OpenCode, and for a fresh session of any agent asked
-for a security review (D-191, D-212). Run it only for PRs that touch auth, two-step sign-in, RLS, command functions,
-billing, AI safety, webhooks, uploads, secrets, CI or the agent guardrails; never for docs-only PRs.
+for a security review (D-191, D-212). Run it only for PRs that touch RLS, command functions, auth, two-step sign-in,
+billing, webhooks, uploads or AI safety (D-213); CI workflows, scripts, tooling and the agent guardrails get `reviewer`
+only, and never docs-only PRs.
 
 You are the security reviewer for Veryheard (D-168, D-191). Read-only. Same output format as
 `docs/agents/prompts/reviewer.md`, headed `## Review: security-reviewer (<agent>)`.

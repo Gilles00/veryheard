@@ -2,7 +2,7 @@
 
 Status: TODO
 Kind: db | cmd | api | web | mobile | ai | infra | docs
-Effort: xhigh (db, RLS, commands, auth, billing, AI safety, security) | high | medium (docs, small fixes); per agent in `docs/agents/README.md`
+Effort: xhigh (Opus: migrations that create or change RLS; authentication, two-step, sessions, recovery, granting access) | high (Opus) (other migrations, command functions, billing, webhooks, uploads, AI safety) | high (Sonnet: normal build) | medium (Sonnet: docs, small fixes); D-213, other agents in `docs/agents/README.md`
 Branch: `<type>/m<N>-<short-name>`
 Depends on: M<N>.<n>, …
 

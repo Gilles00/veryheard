@@ -112,15 +112,16 @@ two-step, billing, webhooks, uploads), `web.md` (web apps, design system). AI fe
   Codex and every other agent. Check `git config user.name` and `git config user.email` before the first commit of a
   session and set them if they differ; never commit under another identity or override it with `-c user.*`,
   `GIT_AUTHOR_*` or `GIT_COMMITTER_*`. Never add a `Co-Authored-By:` line for Claude, Codex or any agent (D-187).
-  **Every migration, RLS change and command function is its own PR** (D-052). Keep PRs under ~400 changed
-  lines where possible.
-- Review before opening (D-191): run `reviewer` on every code PR (and `security-reviewer` too for auth, two-step
-  sign-in, RLS, command functions, billing, AI safety, webhooks, uploads, secrets or CI; no review agent for docs-only
+  **A migration that creates or changes RLS is always its own PR; sibling command functions on the same table may
+  share one** (D-052, D-213). A PR stays under ~400 changed lines, not counting generated files and lockfiles; a
+  roadmap row that needs more is split into lettered items before it is built (D-213).
+- Review before opening (D-191, D-213): run `reviewer` on every code PR (and `security-reviewer` too for RLS,
+  command functions, auth, two-step sign-in, billing, webhooks, uploads or AI safety; no review agent for docs-only
   PRs) and fix every P0 and P1. Any agent can review, as a subagent or a fresh session; both follow
   `docs/agents/prompts/` (D-212). Docs-only means every changed file is Markdown under `docs/` or at the root; any
   change under `.agents/`, `.claude/`, `.codex/`, `.opencode/`, `.github/`, `scripts/`, `supabase/`, `apps/` or
-  `packages/` is a code PR, and the agent guardrails (`.claude/settings.json`, `.claude/hooks/`, `.agents/guard/`,
-  `.codex/`, `.opencode/`, `opencode.jsonc`) or `.github/workflows/` also get `security-reviewer`. Open the PR with `gh pr create` using
+  `packages/` is a code PR. CI workflows, scripts, tooling and the agent guardrails get `reviewer` only; a change
+  to the guardrails also needs Gordon's written approval in the PR (D-213). Open the PR with `gh pr create` using
   `.github/pull_request_template.md` (a code PR as a draft first, so CI runs before the review, D-204), post the review
   report as a comment, then stop. After Gordon's review, fix every
   P0 and P1 finding (or explain in a reply why it is wrong), push, re-check the fix commits, and stop again
@@ -172,7 +173,7 @@ Root scripts (`package.json`; Node 26 from `.nvmrc`, pnpm from `packageManager`)
   terminal only. pgTAP runs in CI's `db` job, not on this machine: `pnpm db:test` says so unless Docker runs (D-195).
   `pnpm db:role-password veryheard_api` is also Gordon's alone: it prints a new password and its SCRAM statement
   (D-198); agents never run it.
-- Placeholders that fail with the work item that brings them: `pnpm api:dev`, `pnpm api:test` (M0.4); `pnpm contracts:check`, `pnpm codegen` (M0.5);
+- Placeholders that fail with the work item that brings them: `pnpm api:dev`, `pnpm api:test` (M0.4); `pnpm codegen` (M0.5b), `pnpm contracts:check` (M0.5c);
   `pnpm e2e` (M0.6); `pnpm mobile:test` (M0.7); `pnpm fn:test` (M0.8).
 
 ## 7. Tools and limits (every agent)

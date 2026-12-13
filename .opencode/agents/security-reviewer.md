@@ -1,5 +1,5 @@
 ---
-description: Security review of a Veryheard branch that touches auth, two-step sign-in, RLS, command functions, billing, AI safety, webhooks, uploads, secrets, CI or the agent guardrails. Use in addition to reviewer for those PRs only; never for docs-only PRs (D-191).
+description: Security review of a Veryheard branch that touches RLS, command functions, auth, two-step sign-in, billing, webhooks, uploads or AI safety (D-213; the list is kept in docs/agents/prompts/security-reviewer.md). Use in addition to reviewer for those PRs only; never for CI, scripts, tooling or docs-only PRs.
 mode: subagent
 permissions:
   - action: edit

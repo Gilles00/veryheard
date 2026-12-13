@@ -18,14 +18,18 @@ function run(cmd, args, timeout = 10_000) {
   }
 }
 
-// The work item whose header names this branch (`Branch: \`chore/m0-x\``), from [{ file, text }].
-export function itemForBranch(items, branch) {
-  if (!branch) return null;
+// The work items whose header names this branch (`Branch: \`chore/m0-x\``), from [{ file, text }]. A PR group
+// (D-213) has several; the one with a Progress section comes first.
+export function itemsForBranch(items, branch) {
+  if (!branch) return [];
   const needle = `\`${branch}\``;
-  return (
-    items.find(({ text }) => text.split('\n', 12).some((l) => l.includes('Branch:') && l.includes(needle))) ?? null
+  const found = items.filter(({ text }) =>
+    text.split('\n', 12).some((l) => l.includes('Branch:') && l.includes(needle)),
   );
+  return found.sort((a, b) => Number(progressOf(b.text) !== null) - Number(progressOf(a.text) !== null));
 }
+
+export const itemForBranch = (items, branch) => itemsForBranch(items, branch)[0] ?? null;
 
 export function statusOf(text) {
   return /^Status:\s*([^\n·]+)/m.exec(text)?.[1]?.trim() ?? null;
@@ -51,7 +55,7 @@ function readItems(root) {
       out.push({ file, text: readFileSync(path.join(root, file), 'utf8') });
     }
   }
-  return out;
+  return out.sort((a, b) => a.file.localeCompare(b.file));
 }
 
 function clip(text, lines, more = 'more lines in the file') {
@@ -91,9 +95,13 @@ function main() {
   }
 
   const items = readItems(root);
-  const item = itemForBranch(items, branch);
+  const mine = itemsForBranch(items, branch);
+  const item = mine[0];
   if (item) {
     say.push('', `Work item: ${item.file} · Status: ${statusOf(item.text) ?? '?'}`);
+    for (const other of mine.slice(1)) {
+      say.push(`Same PR (D-213): ${other.file} · Status: ${statusOf(other.text) ?? '?'}`);
+    }
     const progress = progressOf(item.text);
     say.push(
       ...(progress
