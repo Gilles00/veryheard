@@ -228,8 +228,9 @@ the drift check and the contract stay clean.
     - "At the API" is `Server-Timing`, which the request middleware measures. It covers the first request's own
       work (such as opening the database connection) but **not** starting the instance or importing the app.
     - The next request, the `whoami` read through the role switch, took 24 ms at the API and 524 ms and 275 ms at
-      the Mac. So the network path explains about 0.3–0.5 s of the cold request. The other ~2.8–3.3 s is outside
-      the app's timer, and **its cause was not measured** (instance start, the import on Vercel, or both).
+      the Mac, so the network path is about 0.25–0.5 s. The cold request's gap between the Mac and the API was
+      3.21 s and 2.85 s; without the network, about **2.6–2.7 s** is outside the app's timer, and **its cause was
+      not measured** (instance start, the import on Vercel, or both).
   - For comparison only: two samples under ASGI (the branch alias, commit `344cd5b`, the ASGI try of (c)) took
     990 ms and 891 ms at the API, 4,052 ms and 4,588 ms at the Mac; `whoami` 22 ms and 26 ms.
   - Function (`vercel inspect` of the deployment: `λ django (24.05MB) [dub1]`): one function in `dub1`, bundle
