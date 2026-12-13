@@ -44,7 +44,7 @@ website widget. It is for screen and journey tests, not unit tests:
 
 ## Configuration
 
-Each web app's `playwright.config.ts` (created in M0.6) uses these settings. Check every option against the docs
+Each web app's `playwright.config.ts` (created in M0.6b) uses these settings. Check every option against the docs
 of the installed Playwright version first.
 
 ```ts

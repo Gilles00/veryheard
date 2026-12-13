@@ -49,7 +49,7 @@ stripping): erasable TypeScript only (no enums, no parameter properties, `.ts` e
 
 | Journey | Added with |
 |---|---|
-| Customer home loads (smoke) | M0.6 |
+| Customer home loads (smoke) | M0.6e |
 | Sign in with a test account | M1 |
 | Find a company and open its profile | M2 |
 | Send a message with a photo and see the reply arrive | M3 |
@@ -72,9 +72,9 @@ stripping): erasable TypeScript only (no enums, no parameter properties, `.ts` e
 
 ## Reference client
 
-M0.6 copies these files into `tests/safari/`. The WebDriver calls were checked against ChromeDriver, which speaks
+M0.6e copies these files into `tests/safari/`. The WebDriver calls were checked against ChromeDriver, which speaks
 the same W3C protocol; the Safari capabilities follow Apple's documentation and get their first real run on the
-Mac in M0.6.
+Mac in M0.6e.
 
 `tests/safari/package.json` (no dependencies):
 
