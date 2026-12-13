@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./components": "./src/components/index.ts",
     "./fonts": "./src/fonts/index.ts",
     "./theme.css": "./src/theme.css"
   },
@@ -17,11 +18,16 @@
     "@fontsource-variable/work-sans": "catalog:"
   },
   "peerDependencies": {
-    "next": "catalog:"
+    "next": "catalog:",
+    "react": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
     "next": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
     "tailwindcss": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",

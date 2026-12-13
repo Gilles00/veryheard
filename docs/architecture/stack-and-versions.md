@@ -63,7 +63,8 @@ re-checks and bumps (`docs/delivery/runbooks/dependency-updates.md`).
 | @vis.gl/react-google-maps | 1.10.2 | Maps on web |
 | @marsidev/react-turnstile | 1.6.3 | Turnstile widget |
 | @sentry/nextjs | 11.17.0 | Errors |
-| vitest (+ vite, its peer), @playwright/test | 5.1.1, 1.65.1 | Unit; browser tests in the installed Chrome and, on GitHub, WebKit for Safari (D-142, D-143) |
+| vitest (+ vite, its peer), @playwright/test | 5.1.1, 1.65.2 | Unit; browser tests in the installed Chrome and, on GitHub, WebKit for Safari (D-142, D-143). Installed @playwright/test 1.65.2 (M0.6b) |
+| @axe-core/playwright | 4.14.1 | Accessibility check in every screen test (`accessibility.md`). Installed (M0.6b) |
 | safaridriver; `node:test` | Ships with macOS; Node 26 | Real Safari journeys on the Mac, no npm packages (D-144) |
 | eslint, prettier, knip | 10.15.0, 3.10.1, 6.48.0 | Lint, format, dead code |
 | @eslint/js, typescript-eslint, globals | 10.0.1, 8.74.0, 17.14.0 | ESLint's recommended rules, TypeScript parsing and typed rules, Node globals (M0.1) |
