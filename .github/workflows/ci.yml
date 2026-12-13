@@ -89,6 +89,13 @@ jobs:
               - 'apps/api/**'
               - 'packages/api-client/**'
               - 'apps/mobile/packages/api_client/**'
+              # What contracts:check itself runs: its script, the Redocly settings, the generator and its versions.
+              - 'scripts/contracts-check.mjs'
+              - 'redocly.yaml'
+              - 'scripts/redocly-plugin.mjs'
+              - 'scripts/codegen/**'
+              - 'package.json'
+              - 'pnpm-lock.yaml'
             db:
               - 'supabase/migrations/**'
               - 'supabase/tests/**'
@@ -180,10 +187,20 @@ jobs:
           enable-cache: true
           cache-dependency-glob: apps/api/uv.lock
       - run: pnpm install --frozen-lockfile
-      - name: Lint, breaking-change check, drift, generated clients
+      - name: Lint, generated client, drift, base bundle
         run: pnpm contracts:check
         env:
           CONTRACTS_BASE_REF: origin/develop
+      # contracts:check bundled develop's contract into build/openapi-base.json (api-boundary.md §6, D-060).
+      # review: false and no token: by default the action uploads both specs to oasdiff.com and comments on the PR.
+      - name: Breaking changes against develop (oasdiff)
+        uses: oasdiff/oasdiff-action/breaking@4f50425ca28af94d3ece0bd23d5a59bc321eacd8 # v0.2.4
+        with:
+          base: build/openapi-base.json
+          revision: build/openapi.json
+          fail-on: ERR
+          review: false
+          github-token: ''
 
   db:
     needs: changes

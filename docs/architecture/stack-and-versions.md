@@ -96,7 +96,7 @@ actions/checkout v7.0.1 · actions/setup-node v7.1.0 · actions/setup-python v7.
 · astral-sh/setup-uv v10.4.0 · subosito/flutter-action v2.23.0 · supabase/setup-cli v3.2.0 ·
 denoland/setup-deno v2.0.5 · github/codeql-action v4.39.5 · actions/dependency-review-action v5.0.1 ·
 google/osv-scanner-action v2.7.1 · gitleaks/gitleaks-action v3.0.0 · step-security/harden-runner v2.23.0 ·
-zizmorcore/zizmor-action v0.9.2 · oasdiff/oasdiff-action v0.2.1 · dorny/paths-filter v4.0.3 ·
+zizmorcore/zizmor-action v0.9.2 · oasdiff/oasdiff-action v0.2.4 · dorny/paths-filter v4.0.3 ·
 amannn/action-semantic-pull-request v6.1.4 · actions/upload-artifact v7.0.2 · actions/github-script v9.0.0 ·
 DavidAnson/markdownlint-cli2-action v25.1.0 · lycheeverse/lychee-action v2.9.0.
 
