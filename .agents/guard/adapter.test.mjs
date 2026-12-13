@@ -115,8 +115,10 @@ test('OpenCode: V2 events and V1 calls reach the same rules', () => {
 test('OpenCode plugin: V2 hook sets the effect; V1 hook throws', async () => {
   assert.equal(plugin.id, 'veryheard-guard');
   let evaluate;
+  // The V2 context shape: the folder is in location, and worktree is an API object, not a path.
   await plugin.setup({
-    directory: root,
+    location: { directory: root, project: { id: 'p', directory: root, canonical: root } },
+    worktree: { create() {}, list() {} },
     permission: {
       hook: (name, fn) => {
         if (name === 'evaluate') evaluate = fn;

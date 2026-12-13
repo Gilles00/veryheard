@@ -9,7 +9,10 @@ import { spawnSync } from 'node:child_process';
 import { check, handBack } from '../../.agents/guard/adapter.mjs';
 import { strictest, v1Calls, v2Calls } from '../../.agents/guard/opencode.mjs';
 
-function repoRoot(dir) {
+// The repository root above the first folder path given; anything that is not a path (V2's ctx.worktree is an API
+// object) is skipped, so a changed context can never stop the guard from loading.
+function repoRoot(...dirs) {
+  const dir = dirs.find((d) => typeof d === 'string' && d !== '') ?? process.cwd();
   const top = spawnSync('git', ['rev-parse', '--show-toplevel'], { cwd: dir, encoding: 'utf8' });
   return top.status === 0 ? top.stdout.trim() : dir;
 }
@@ -20,7 +23,8 @@ export default {
   id: 'veryheard-guard',
 
   async setup(ctx) {
-    const root = repoRoot(ctx?.worktree ?? ctx?.directory ?? process.cwd());
+    // V2 context: the folder is ctx.location.directory (https://opencode.ai/docs/build/plugins/server, "Context").
+    const root = repoRoot(ctx?.location?.directory, ctx?.location?.project?.directory);
     await ctx.permission.hook('evaluate', (event) => {
       let d;
       try {
@@ -42,7 +46,7 @@ export default {
   },
 
   async server(input) {
-    const root = repoRoot(input?.worktree ?? input?.directory ?? process.cwd());
+    const root = repoRoot(input?.worktree, input?.directory);
     return {
       'tool.execute.before': async (call, output) => {
         const d = strictest(v1Calls(call?.tool, output?.args).map((c) => check(c, root)));
