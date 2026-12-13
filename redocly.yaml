@@ -27,6 +27,14 @@ rules:
       required: [x-milestone]
     message: Every operation has `x-milestone` (M0 … M24).
     severity: error
+  rule/operation-milestone-value:
+    subject:
+      type: Operation
+      property: x-milestone
+    assertions:
+      pattern: '^M([0-9]|1[0-9]|2[0-4])$'
+    message: '`x-milestone` is one of M0 … M24.'
+    severity: error
 
   # Every write names the command function it calls (D-113), or says why it has none (`x-command-reason`).
   rule/write-command-current:
