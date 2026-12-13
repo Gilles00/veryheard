@@ -58,9 +58,8 @@ not prerequisites**: nothing waits for them to start. The PR named in *Recorded 
 marks it here and says so in its description; Gordon approves it by merging. Only a fallback that changes D-110,
 D-113 or D-125 also gets a new decision row. Each fallback is **DEFAULT** until Gordon confirms it.
 
-Status on 2026-12-13 (M0.4): (a) and (b) pass; (c) passes for the stream itself, and records that a client closing
-the stream does not stop the server on Vercel (see its row); in (d) the warm reads are within the bar, but **the cold
-start has not been run**, and M0.4 stays open until it is. No fallback was taken. The runs used the `spike/m0-api` branch's Vercel previews in `dub1`
+Status on 2026-12-13 (M0.4): **all four ran.** (a), (b) and (d) pass; (c) passes for the stream itself, and records
+that a client closing the stream does not stop the server on Vercel (see its row). No fallback was taken. The runs used the `spike/m0-api` branch's Vercel previews in `dub1`
 (the spike endpoints are in that branch's commits `470d7f5` to `344cd5b`; `344cd5b` is the ASGI try of (c)), reading `veryheard-dev` (D-202), measured from Gordon's Mac (no
 client in Europe or on the US East coast, D-202 point 3); this Mac's provider DNS refuses `vercel.app`, so the scripts
 resolve the preview through public DNS-over-HTTPS (Gordon, 2026-12-07). Scripts: `apps/api/tests/spikes/`.
@@ -213,12 +212,29 @@ the drift check and the contract stay clean.
   keep Fluid compute on. If p95 still misses the SLO, the result records the gap and a work item; changing the
   region or the runtime is a new decision with Gordon (D-125).
 - **Recorded by**: M0.4; writes repeated in M1.3.
-- **Result**: **Warm: within the bar; cold start: not run.**
+- **Result**: **Pass.**
   - Warm (`latency.py warm`, `Server-Timing` at the API, 2026-12-07): reads p95 **24–29 ms** for `GET /v1/health` and
     **12–13 ms** for `/v1/_spike/whoami` (a read through the role switch), against the 300 ms bar. The numbers are
     copied from PR #15's description; the raw output was not saved, and p50, p99, the client-side times and which
     request rate gave which figure were not recorded (Gordon, 2026-12-13).
-  - Not yet recorded: the cold start (`latency.py cold`, 10 samples after 30 minutes idle), the memory setting, Fluid
-    compute, the bundle size and the slowest imports. M0.4 stays open until they are in.
-- **What works**: —
-- **Fallback taken**: —
+  - Cold start (`latency.py cold`, 2026-12-13), WSGI, as the API ships (D-110): deployment
+    `veryheard-5912zqwx3-airmes-projects.vercel.app` of spike commit `3639188`. Two samples, not ten (Gordon,
+    2026-12-13): the first after 6 days idle, the second after 30 minutes. The first request,
+    `GET /v1/health`, took **863 ms and 807 ms at the API**, and **4,074 ms and 3,654 ms** from Gordon's Mac. The
+    gap is Vercel starting the instance plus the network path, which the API cannot see. The next request, the
+    `whoami` read through the role switch, was already warm: 24 ms at the API (524 ms and 275 ms at the Mac).
+  - For comparison only: two samples under ASGI (the branch alias, commit `344cd5b`, the ASGI try of (c)) took
+    990 ms and 891 ms at the API, 4,052 ms and 4,588 ms at the Mac; `whoami` 22 ms and 26 ms.
+  - Function: one `django` function in `dub1`, bundle **24.05 MB** (`vercel inspect`); memory **2 GB with 1 vCPU**;
+    Fluid compute **on** (project settings, Gordon, 2026-12-13).
+  - Slowest imports (`python -X importtime -c "import veryheard.wsgi"`, which loads Django with the settings, on
+    Gordon's Mac with Python 3.14.8 and dummy settings values, not on Vercel): the whole import took **153–158 ms** in
+    three runs. By cumulative time: `django.core.wsgi` 62 ms (with `django.core.handlers.wsgi` 58 ms,
+    `django.core.handlers.base` 41 ms, `django.urls` 35 ms and `django.http` 33 ms inside it),
+    `veryheard.core.errors` 47 ms, `veryheard.core.logging` 41 ms, `psycopg_pool` 27 ms. No AI, Stripe or Google SDK
+    is imported yet.
+- **What works**: the primary path. Warm reads are far inside the SLO; a cold start costs under 1 s at the API,
+  below the 3 s point that would need import fixes, so none are taken now. From a client, the first request after
+  idle takes about 4 s. M1.3 repeats (d) with the first write
+  (`PATCH /v1/me`) and records any growth in import time as SDKs arrive (lazy imports per the fallback).
+- **Fallback taken**: none.
