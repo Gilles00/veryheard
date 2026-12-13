@@ -103,10 +103,14 @@ test('rules also read each parsed command, so a nested shell cannot hide a split
     'supabase db "push"',
     "supabase 'functions' deploy webhook-ingest",
     'pnpm exec supabase "link" --project-ref abc',
+    // An unquoted heredoc body: the outer shell turns `\\` + newline into `\` + newline, the inner shell joins it.
+    `pnpm exec sh <<EOF\nsupabase db ${J}push\nEOF`,
+    `bash <<EOF\nsupabase functions ${J}deploy webhook-ingest\nEOF`,
   ]) assert.ok(isAsk(bash(c)), `should ask: ${JSON.stringify(c)}`);
   for (const c of [
     `pnpm exec sh -c "playwright ${J}install"`,
     'playwright "install"',
+    `pnpm exec sh <<EOF\nplaywright ${J}install\nEOF`,
     `bash -c "gh ${J}secret set X"`,
     `pnpm exec sh -c "supabase db ${J}push; git push --no-${J}verify origin feat/x"`,
   ]) assert.ok(isDeny(bash(c)), `should deny: ${JSON.stringify(c)}`);
