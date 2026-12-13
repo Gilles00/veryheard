@@ -32,6 +32,9 @@ Region: Supabase `eu-west-1` (Ireland); Vercel Functions `dub1` (Dublin) (D-125,
 - `.env.example` in each app lists every variable with no values. `.env*` (except examples) are git-ignored.
 - Public values (`NEXT_PUBLIC_*`, Flutter defines) are only: URLs, publishable keys, Turnstile site keys,
   restricted Maps keys, Sentry DSNs, Stripe publishable key, VAPID public key.
+  On the web the exact names are (D-216): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`,
+  `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY`, `NEXT_PUBLIC_SENTRY_DSN`,
+  `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY`; `packages/core/env` refuses any other.
 - Runtime switches (kill switches, limits, market switches, minimum app versions) live in the database
   (`app.feature_flags`, `app.app_config`, `app.market_settings`) and are changed in the console, never by
   redeploying.
@@ -44,7 +47,7 @@ Region: Supabase `eu-west-1` (Ireland); Vercel Functions `dub1` (Dublin) (D-125,
 | `SUPABASE_JWKS_URL`, `SUPABASE_JWT_ISSUER` | API | No | D-128 |
 | `DATABASE_URL` (Supavisor transaction pooler, user `veryheard_api`) | API | Yes | D-113; connected with `sslmode=verify-full` against the bundled Supabase root CA (D-206); a URL asking for a weaker `sslmode` is refused |
 | `SUPABASE_SECRET_KEY` | API (storage signing, auth admin for deletion), edge functions | Yes | Never in clients |
-| `API_BASE_URL` | web apps, Flutter | No | `https://api.veryheard.com/v1` |
+| `API_BASE_URL` | web apps (server only), Flutter | No | The API's origin with no path, `https://api.veryheard.com`; the client adds `/v1` from the contract (D-216) |
 | `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS` | API | Key yes | Previews add Vercel's `VERCEL_URL` and `VERCEL_BRANCH_URL` to the allowed hosts themselves; `CORS_ALLOWED_ORIGINS` lists `https://` origins of our web apps, comma-separated (empty until the web apps call the API from the browser) |
 | `INTERNAL_JOBS_HMAC_SECRET`, `INTERNAL_JOBS_HMAC_SECRET_PREVIOUS` | API + Vault (for `pg_net`) | Yes | 32+ characters; the previous one is set only during a rotation (dual-key) |
 | `RATE_LIMIT_SUBJECT_PEPPER` | API | Yes | 32+ characters; HMAC key for personal-data throttle subjects (IP, IP prefix; D-199, D-202); rotating it starts every count again |
