@@ -91,6 +91,23 @@ test('Vercel and Supabase writes prompt, and never carry a denied step with them
   ]) assert.ok(isDeny(bash(c)), `should deny: ${c}`);
 });
 
+test('rules also read each parsed command, so a nested shell cannot hide a split line (security review of #19)', () => {
+  // `\\` + newline: the outer shell turns it into `\` + newline, and the inner shell joins the line there.
+  const J = '\\\\\n';
+  for (const c of [
+    `pnpm exec sh -c "supabase db ${J}push"`,
+    `bash -c "supabase db ${J}push"`,
+    `pnpm exec sh -c "supabase functions ${J}deploy webhook-ingest"`,
+    `pnpm exec bash -c "supabase ${J}link --project-ref abc"`,
+    `pnpm exec sh -c "supa${J}base db push"`,
+  ]) assert.ok(isAsk(bash(c)), `should ask: ${JSON.stringify(c)}`);
+  for (const c of [
+    `pnpm exec sh -c "playwright ${J}install"`,
+    `bash -c "gh ${J}secret set X"`,
+    `pnpm exec sh -c "supabase db ${J}push; git push --no-${J}verify origin feat/x"`,
+  ]) assert.ok(isDeny(bash(c)), `should deny: ${JSON.stringify(c)}`);
+});
+
 test('every commit is Gordon’s, with no agent co-author (D-186, D-187)', () => {
   for (const c of [
     'git -c user.name=Bot commit -m x',
