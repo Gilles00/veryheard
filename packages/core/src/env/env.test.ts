@@ -15,14 +15,24 @@ const valid = {
   PATH: '/usr/bin',
 };
 
-function problemsOf(run: () => unknown): EnvError['problems'] {
+/** The error `run` throws; fails the test when it throws nothing. Kept outside `try` so a failed check is not caught. */
+function thrown(run: () => unknown): unknown {
+  let error: unknown;
+  let threw = false;
   try {
     run();
-  } catch (error) {
-    expect(error).toBeInstanceOf(EnvError);
-    return (error as EnvError).problems;
+  } catch (caught) {
+    error = caught;
+    threw = true;
   }
-  return expect.unreachable();
+  expect(threw, 'expected an error').toBe(true);
+  return error;
+}
+
+function problemsOf(run: () => unknown): EnvError['problems'] {
+  const error = thrown(run);
+  expect(error).toBeInstanceOf(EnvError);
+  return (error as EnvError).problems;
 }
 
 describe('defineEnv', () => {
@@ -69,21 +79,19 @@ describe('defineEnv', () => {
       { ...valid, NEXT_PUBLIC_SUPABASE_URL: secret },
       { ...valid, NEXT_PUBLIC_STRIPE_SECRET_KEY: secret },
     ]) {
-      try {
-        env.parse(source);
-        expect.unreachable();
-      } catch (error) {
-        expect(String(error)).not.toContain(secret);
-        expect(JSON.stringify(error)).not.toContain(secret);
-      }
+      const error = thrown(() => env.parse(source));
+      expect(error).toBeInstanceOf(EnvError);
+      expect(String(error)).not.toContain(secret);
+      expect(JSON.stringify(error)).not.toContain(secret);
     }
   });
 
-  it('refuses a NEXT_PUBLIC_* variable outside the list, even when no schema reads it', () => {
-    expect(problemsOf(() => env.parse({ ...valid, NEXT_PUBLIC_STRIPE_SECRET_KEY: 'x' }))).toEqual([
-      { name: 'NEXT_PUBLIC_STRIPE_SECRET_KEY', reason: 'not allowed' },
-    ]);
-  });
+  it.each([['NEXT_PUBLIC_STRIPE_SECRET_KEY'], ['NEXT_PUBLIC_VERCEL_URL'], ['NEXT_PUBLIC_VERCEL_ENV']])(
+    'refuses %s, outside the list, even when no schema reads it (Vercel system variables stay off)',
+    (name) => {
+      expect(problemsOf(() => env.parse({ ...valid, [name]: 'x' }))).toEqual([{ name, reason: 'not allowed' }]);
+    },
+  );
 
   it.each([['NEXT_PUBLIC_API_SECRET'], ['SUPABASE_SECRET_KEY'], ['DATABASE_URL']])(
     'refuses %s in a public schema when it is defined',

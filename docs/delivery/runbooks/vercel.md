@@ -24,6 +24,9 @@
   `deploy.yml` with `--target=staging`; **Preview** for PR previews (staging database values from M0.10;
   `veryheard-dev` values until then, D-202). Variables per environment; secrets marked **Sensitive**; never
   `NEXT_PUBLIC_` for anything secret.
+- Web projects (`veryheard-customer`, `-workspace`, `-console`): **Automatically expose System Environment Variables
+  stays off**. It would add `NEXT_PUBLIC_VERCEL_*` names, which `packages/core/env` refuses (D-216), so every request
+  would get a 500. An app that needs a Vercel system value names it as a plain server variable in its schema.
 - Deployment Protection on previews (Vercel Authentication); production domains public.
 - Git: previews on PR branches; automatic deployments for `develop`/`main` disabled (`git.deploymentEnabled`), the
   GitHub workflows deploy in order.
