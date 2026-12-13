@@ -22,7 +22,12 @@ export default {
   async setup(ctx) {
     const root = repoRoot(ctx?.worktree ?? ctx?.directory ?? process.cwd());
     await ctx.permission.hook('evaluate', (event) => {
-      const d = strictest(v2Calls(event).map((call) => check(call, root)));
+      let d;
+      try {
+        d = strictest(v2Calls(event).map((call) => check(call, root)));
+      } catch {
+        d = { decision: 'deny', reason: 'the guard could not check this call' }; // fail closed, like the Codex hook
+      }
       if (!d) return;
       if (d.decision === 'deny') {
         event.effect = 'deny';

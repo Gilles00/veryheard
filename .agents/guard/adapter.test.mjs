@@ -71,6 +71,24 @@ test('Codex: shell writes into the Codex and OpenCode guardrails are blocked', (
   }
 });
 
+test('Codex: a patch run through the shell is checked like apply_patch', () => {
+  const viaShell = (f) => `apply_patch <<'P'\n${patch(f)}P`;
+  for (const f of ['.codex/hooks.json', '.agents/guard/adapter.mjs', '.claude/hooks/guard.mjs', '.CODEX/hooks.json']) {
+    assert.match(codex('Bash', { command: viaShell(f) })?.block ?? '', /Blocked/, f);
+  }
+  assert.equal(codex('Bash', { command: viaShell('docs/README.md') }), null);
+});
+
+test('Codex: calls are read from their input, whatever the tool is named', () => {
+  assert.match(codex('shell', { command: ['bash', '-lc', 'gh secret list'] })?.block ?? '', /Blocked/);
+  assert.match(codex('exec_command', { cmd: 'gh pr merge 1' })?.block ?? '', /Needs Gordon's approval/);
+  assert.match(codex('Write', { file_path: '.codex/hooks.json' })?.block ?? '', /Blocked/);
+  assert.match(codex('view_file', { path: '.env' })?.block ?? '', /Blocked/);
+  assert.match(codex('edit', { patch: patch('opencode.jsonc') })?.block ?? '', /Blocked/);
+  assert.equal(codex('shell', { command: ['bash', '-lc', 'git status'] }), null);
+  assert.equal(codex('update_plan', { plan: [] }), null);
+});
+
 test('Codex: Supabase MCP reads pass, writes go to Gordon', () => {
   assert.equal(codex('mcp__supabase__execute_sql', { query: 'select 1' }), null);
   assert.equal(codex('mcp__supabase__list_tables', {}), null);
@@ -111,6 +129,15 @@ test('OpenCode plugin: V2 hook sets the effect; V1 hook throws', async () => {
   const ok = { action: 'shell', resources: ['pnpm lint'], effect: 'allow' };
   evaluate(ok);
   assert.equal(ok.effect, 'allow');
+  const broken = {
+    action: 'shell',
+    get resources() {
+      throw new Error('bad event');
+    },
+    effect: 'allow',
+  };
+  evaluate(broken);
+  assert.equal(broken.effect, 'deny');
   const hooks = await plugin.server({ directory: root });
   await assert.rejects(
     hooks['tool.execute.before']({ tool: 'bash' }, { args: { command: 'gh pr merge 1' } }),

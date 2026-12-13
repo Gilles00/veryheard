@@ -11,12 +11,29 @@ import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { check, handBack, patchFiles } from '../../.agents/guard/adapter.mjs';
 
-export function codexCall(input) {
+const PATCH = /^\*\*\* Begin Patch/m;
+// Codex has sent a command as a string and as argv (["bash", "-lc", "<line>"]); the guard wants the line.
+const line = (v) =>
+  Array.isArray(v)
+    ? v.length >= 3 && /^-[a-z]*c$/.test(String(v.at(-2)))
+      ? String(v.at(-1))
+      : v.map(String).join(' ')
+    : v;
+
+// Codex tool names differ across versions (Bash, shell, exec_command, apply_patch, …), so the call is read from its
+// input, never only its name: a command is a shell line (the adapter also checks a patch inside it), a patch is an
+// edit, a file path is a read or an edit. Only an input with none of these has nothing for the guard to check.
+function codexCall(input) {
   const tool = String(input.tool_name ?? '');
   const ti = input.tool_input ?? {};
-  if (tool === 'Bash') return { kind: 'shell', command: ti.command };
-  if (tool === 'apply_patch') return { kind: 'edit', files: patchFiles(ti.command ?? ti.patch ?? ti.input) };
   if (tool.startsWith('mcp__')) return { kind: 'mcp', tool, args: ti };
+  if (tool === 'apply_patch') return { kind: 'edit', files: patchFiles(ti.command ?? ti.patch ?? ti.input) };
+  const command = line(ti.command ?? ti.cmd);
+  if (command != null) return { kind: 'shell', command: String(command) };
+  const patch = [ti.patch, ti.input].find((v) => typeof v === 'string' && PATCH.test(v));
+  if (patch) return { kind: 'edit', files: patchFiles(patch) };
+  const file = ti.file_path ?? ti.filePath ?? ti.path;
+  if (file != null) return { kind: /read|view/i.test(tool) ? 'read' : 'edit', files: [String(file)] };
   return null;
 }
 

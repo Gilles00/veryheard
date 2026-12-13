@@ -7,10 +7,10 @@ import path from 'node:path';
 import { decide } from '../../.claude/hooks/guard.mjs';
 
 const CONFIG_REASON = 'the Codex and OpenCode guardrails are changed by Gordon only (D-169, D-212)';
-// Relative paths (from the repository root) that hold the Codex and OpenCode guardrails.
-export const AGENT_CONFIG = /^(\.agents\/|\.codex\/|\.opencode\/|opencode\.jsonc?$)/;
+// Relative paths (from the repository root) that hold the Codex and OpenCode guardrails, in any case (macOS paths are).
+const AGENT_CONFIG = /^(\.agents\/|\.codex\/|\.opencode\/|opencode\.jsonc?$)/i;
 // Shell lines that name one of those paths and could change it. Reading them (cat, grep, git diff, node --test) is fine.
-const CONFIG_IN_SHELL = /(\.agents\b|\.codex\b|\.opencode\b|opencode\.jsonc?\b)/;
+const CONFIG_IN_SHELL = /(\.agents\b|\.codex\b|\.opencode\b|opencode\.jsonc?\b)/i;
 const WRITES =
   /(>|\b(tee|cp|mv|rm|rmdir|unlink|ln|install|truncate|dd|chmod|touch|patch)\b|\bsed\s+(-[a-zA-Z]*i|--in-place)|\bperl\s+-[a-zA-Z]*i|\bgit\s+(checkout|restore|stash|reset|apply|am|mv|rm|clean)\b|\b(node|python3?|bun|deno|ruby)\s+(-e|-c|--eval)\b)/;
 
@@ -45,6 +45,12 @@ export function check(call, root) {
     const d = decide({ tool_name: 'Bash', tool_input: { command }, cwd });
     if (d?.decision === 'deny') return d;
     if (CONFIG_IN_SHELL.test(command) && WRITES.test(command)) return deny(CONFIG_REASON);
+    // A patch run through the shell (`apply_patch <<'EOF' … EOF`) is checked like the apply_patch tool.
+    const files = patchFiles(command);
+    if (files.length) {
+      const e = check({ kind: 'edit', files }, root);
+      if (e?.decision === 'deny') return e;
+    }
     return d;
   }
   if (call.kind === 'edit' || call.kind === 'read') {
