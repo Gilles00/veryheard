@@ -7,6 +7,8 @@ import './globals.css';
 
 export const metadata: Metadata = {
   title: 'Veryheard',
+  // No icon exists yet (no brand mark in Figma); an empty one stops browsers asking for `/favicon.ico` and logging a 404.
+  icons: { icon: 'data:,' },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {

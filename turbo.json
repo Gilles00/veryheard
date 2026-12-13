@@ -15,6 +15,14 @@
     "dev": {
       "cache": false,
       "persistent": true
+    },
+    "e2e": {
+      "cache": false,
+      "env": ["CI", "E2E_BROWSERS", "API_BASE_URL"]
+    },
+    "e2e:smoke": {
+      "cache": false,
+      "env": ["CI", "E2E_BROWSERS", "API_BASE_URL"]
     }
   }
 }

@@ -1,2 +1,5 @@
 @import 'tailwindcss';
 @import '@veryheard/ui/theme.css';
+
+/* Tailwind scans this app by itself; the shared components live in packages/ui. */
+@source '../../../packages/ui/src/components';
