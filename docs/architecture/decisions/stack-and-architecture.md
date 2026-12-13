@@ -58,8 +58,12 @@ not prerequisites**: nothing waits for them to start. The PR named in *Recorded 
 marks it here and says so in its description; Gordon approves it by merging. Only a fallback that changes D-110,
 D-113 or D-125 also gets a new decision row. Each fallback is **DEFAULT** until Gordon confirms it.
 
-Status on 2026-12-06: **(a) passed** on the local stack in CI and on `veryheard-dev` (M0.2, its database half; M0.4
-repeats tests 2–3 through the API). (b)–(d) wait for `apps/api` (M0.4).
+Status on 2026-12-13 (M0.4): (a) and (b) pass; (c) passes for the stream itself, and records that a client closing
+the stream does not stop the server on Vercel (see its row); in (d) the warm reads are within the bar, but **the cold
+start has not been run**, and M0.4 stays open until it is. No fallback was taken. The runs used the `spike/m0-api` branch's Vercel previews in `dub1`
+(the spike endpoints are in that branch's commits `470d7f5` to `344cd5b`; `344cd5b` is the ASGI try of (c)), reading `veryheard-dev` (D-202), measured from Gordon's Mac (no
+client in Europe or on the US East coast, D-202 point 3); this Mac's provider DNS refuses `vercel.app`, so the scripts
+resolve the preview through public DNS-over-HTTPS (Gordon, 2026-12-07). Scripts: `apps/api/tests/spikes/`.
 
 Spike endpoints (`/v1/_spike/*`) live only on a spike branch deployed to a Vercel preview; they are never merged, so
 the drift check and the contract stay clean.
@@ -101,9 +105,19 @@ the drift check and the contract stay clean.
     createdb, replication or bypassrls.
   - Before the migration, `postgres` held ADMIN OPTION on `authenticated`, `anon` and `service_role` (grantor
     `supabase_admin`), which is what lets the grant succeed.
+- **Through the API (M0.4, 2026-12-07)**: confirmed with the real login, `veryheard_api.<ref>` through the Supavisor
+  transaction pooler, on the Vercel preview and from `pnpm api:dev`:
+  - Requests run as `authenticated` (`/v1/_spike/whoami`: `current_user` `authenticated`, `auth.uid()` equal to the
+    token's `sub`) or `anon` (`/v1/health`, `/v1/public/app-config`).
+  - `service_worker` works only from `@system_task` code: a signed `POST /internal/jobs/notify` ran `private.nonce_seen`
+    as `service_worker` (200), and the same nonce again was refused (401).
+  - Nothing carries over between requests: role and claims are set with `set_config(…, true)` inside each
+    transaction, and the CI tests on a direct connection prove the connection is clean after each request (see spike
+    (b), steps 3 and 4).
+  - The login alone reads nothing, in CI: `tests/test_db_identity.py::test_veryheard_api_alone_can_read_nothing`.
 - **What works**: the primary path. `grant authenticated, anon, service_worker to veryheard_api with inherit false,
-  set true` from the migration. The API owns nothing and acts only after `set local role`; M0.4 confirms this with a
-  real login through Supavisor.
+  set true` from the migration. The API owns nothing and acts only after `set_config('role', …, true)` in each
+  transaction (`veryheard/core/db.py`).
 - **Fallback taken**: none.
 
 ### (b) Tenant identity through the pooled database connection
@@ -130,9 +144,32 @@ the drift check and the contract stay clean.
   one transaction per request with `set local`; check the compute's connection limit against Vercel's maximum
   instances and record both numbers. Session-level `SET ROLE` or claims are never used.
 - **Recorded by**: M0.4.
-- **Result**: *Not run.*
-- **What works**: —
-- **Fallback taken**: —
+- **Result**: **Pass** on 2026-12-07 (`apps/api/tests/spikes/test_pooled_identity.py`, 6 passed, against the spike
+  preview, pool `max_size` 2):
+  1. `SET` without `LOCAL` appears nowhere in `apps/api` (`tests/test_static_rules.py`); both pooled connections and the
+     server's `TimeZone` parameter report `UTC`, so Django sends no `SET TIME ZONE`.
+  2. 2,000 requests from `spike-a` and `spike-b`, interleaved at concurrency 20 with a Django pool `max_size` of 2 per
+     function instance: **0 mismatches** between `auth.uid()`, the claims' `sub` and the token (32.3 s in all; at the
+     Mac p50 303 ms, p95 388 ms). This is the end-to-end evidence through Supavisor.
+  3. Before and after, the `pool-state` probe's connections showed `current_user` `veryheard_api`, `role` `none`, empty
+     claims, no `5s` timeout and `UTC`. In transaction mode Supavisor hands each transaction whichever server backend is
+     free, and the probe records no backend pid or instance id, so it read two backends that are **not** matched to the
+     ones that served step 2. It is a sample, not the proof. The proof that nothing carries over is that role, claims
+     and timeout are set with `set_config(…, true)` inside each transaction (with no session `SET`, step 1), and the CI
+     tests on a direct connection, where the client connection is the backend:
+     `tests/test_db_identity.py::test_nothing_is_left_on_the_pooled_connection`,
+     `::test_a_failed_request_rolls_back_and_leaves_the_connection_clean` and
+     `::test_a_session_level_claim_left_on_a_connection_cannot_change_the_caller`.
+  4. An SQL error and a Python error halfway through a request answer problem+json 500 `INTERNAL`; the probe then saw
+     the same as in 3, with the same limit, and the CI tests above cover the failed request.
+  5. Two users, two rows: under one key and route the idempotency store replays `spike-a`'s own row to `spike-a` and
+     gives `spike-b` its own (D-202 point 4); the probe-table RLS test runs in CI on every PR
+     (`tests/test_db_identity.py::test_rls_applies_two_users_two_rows`, with 200 interleaved requests there too).
+  6. `pg_sleep(6)` answered 503 `UPSTREAM_UNAVAILABLE` after 5.29 s.
+- **What works**: the primary path. Supavisor transaction mode (port 6543), Django's psycopg pool with
+  `prepare_threshold` `None`, one transaction per request starting with `set_config('role' | 'request.jwt.claims' |
+  'statement_timeout', …, true)` bound on the server.
+- **Fallback taken**: none.
 
 ### (c) Streaming on Vercel, or its fallback
 
@@ -147,9 +184,18 @@ the drift check and the contract stay clean.
   events (`status`, `delta`, `card`, `done`, `error`) go out on the private Realtime topic `ai_session:<id>` while it
   runs; clients accept either.
 - **Recorded by**: M0.4.
-- **Result**: *Not run.*
-- **What works**: —
-- **Fallback taken**: —
+- **Result**: **Pass** for the stream on 2026-12-07 (`apps/api/tests/spikes/stream.py`, from Gordon's Mac, 20 runs of
+  60 s at concurrency 4, WSGI `StreamingHttpResponse`): first byte p50 672 ms, **p95 902 ms**, max 903 ms; largest gap
+  between events **697 ms**; **20 of 20** completed (300 events in 60.6–61.0 s, inside a 300 s `maxDuration` on the
+  spike branch). A client that closes after 2 s does **not** stop the server: the generator ran its full 60 s and logged
+  `spike_stream_done` (Vercel runtime log). The ASGI try (`ASGI_APPLICATION`, an async generator, 8 runs) streamed as
+  well (first byte p95 917 ms, largest gap 384 ms, 8 of 8) and did not stop on a client close either: on Vercel the
+  function never hears that the client left, under WSGI or ASGI.
+- **What works**: SSE from Django under WSGI, no ASGI needed (D-110 stands). For M8's AI turns: a closed client still
+  costs the whole turn, so the turn needs its own stop (a cancel the generator checks between events, cancelling the
+  provider's stream, and a hard cap), and budgets must count a turn that nobody reads. The single function's
+  `maxDuration` is 60 s (D-202 point 2); the AI stream route needs its own entrypoint or a longer limit.
+- **Fallback taken**: none (the Realtime fallback is not needed for streaming itself).
 
 ### (d) Cold start and p95 latency
 
@@ -167,6 +213,12 @@ the drift check and the contract stay clean.
   keep Fluid compute on. If p95 still misses the SLO, the result records the gap and a work item; changing the
   region or the runtime is a new decision with Gordon (D-125).
 - **Recorded by**: M0.4; writes repeated in M1.3.
-- **Result**: *Not run.*
+- **Result**: **Warm: within the bar; cold start: not run.**
+  - Warm (`latency.py warm`, `Server-Timing` at the API, 2026-12-07): reads p95 **24–29 ms** for `GET /v1/health` and
+    **12–13 ms** for `/v1/_spike/whoami` (a read through the role switch), against the 300 ms bar. The numbers are
+    copied from PR #15's description; the raw output was not saved, and p50, p99, the client-side times and which
+    request rate gave which figure were not recorded (Gordon, 2026-12-13).
+  - Not yet recorded: the cold start (`latency.py cold`, 10 samples after 30 minutes idle), the memory setting, Fluid
+    compute, the bundle size and the slowest imports. M0.4 stays open until they are in.
 - **What works**: —
 - **Fallback taken**: —
