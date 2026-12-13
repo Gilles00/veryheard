@@ -46,6 +46,11 @@ allowBuilds: {}
 # No git or tarball sources for transitive dependencies.
 blockExoticSubdeps: true
 
+# Optional dependencies never installed (D-218): sharp is next's optional image library (LGPL-3.0 libvips); the apps
+# don't use Next's own image optimisation, and Vercel optimises images on its side.
+ignoredOptionalDependencies:
+  - sharp
+
 # Fail on a dependency whose `engines.node` rejects the running Node.
 engineStrict: true
 

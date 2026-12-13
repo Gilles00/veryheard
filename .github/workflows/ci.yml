@@ -379,8 +379,9 @@ jobs:
           # The single allow-list: scripts/check-licences.mjs reads this line.
           allow-licenses: MIT, MIT-0, BSD-2-Clause, BSD-3-Clause, Apache-2.0, ISC, MPL-2.0, 0BSD, Unlicense, Python-2.0, PSF-2.0, CC0-1.0, BlueOak-1.0.0
           # Allowed by name whatever their licence, each approved by Gordon (D-203: psycopg is LGPL-3.0-only, and
-          # Django's PostgreSQL backend supports only psycopg). scripts/check-licences.mjs reads this line too.
-          allow-dependencies-licenses: pkg:pypi/psycopg, pkg:pypi/psycopg-binary, pkg:pypi/psycopg-pool
+          # Django's PostgreSQL backend supports only psycopg; D-218: the two brand fonts are OFL-1.1, and caniuse-lite,
+          # which next requires, is CC-BY-4.0). scripts/check-licences.mjs reads this line too.
+          allow-dependencies-licenses: pkg:pypi/psycopg, pkg:pypi/psycopg-binary, pkg:pypi/psycopg-pool, pkg:npm/@fontsource-variable/bricolage-grotesque, pkg:npm/@fontsource-variable/work-sans, pkg:npm/caniuse-lite
       - if: needs.changes.outputs.dependencies == 'true' && needs.changes.outputs.has_js == 'true'
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - if: needs.changes.outputs.dependencies == 'true' && needs.changes.outputs.has_js == 'true'
