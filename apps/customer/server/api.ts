@@ -1,9 +1,11 @@
-// The API client for server code. Importing the generated client here makes `pnpm typecheck` prove it compiles
-// under this app's strict settings (M0.5b › Questions).
-import { createApiClient, type Client } from '@veryheard/api-client';
+// The API client for server code, acting as the signed-in user once their session is verified, otherwise anonymous
+// (D-111, D-221).
+import type { Client } from '@veryheard/api-client';
+import { apiClientForUser } from '@veryheard/core/api/server';
 
 import { env } from '../env';
+import { sessionClient } from './supabase';
 
-export function apiClient(): Client {
-  return createApiClient({ baseUrl: env.parse().server.API_BASE_URL });
+export async function apiClient(): Promise<Client> {
+  return apiClientForUser(await sessionClient(), { baseUrl: env.parse().server.API_BASE_URL });
 }

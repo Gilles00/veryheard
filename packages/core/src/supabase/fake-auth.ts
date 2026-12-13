@@ -14,8 +14,7 @@ const b64url = (data: Uint8Array | string): string => Buffer.from(data).toString
 const json = (status: number, body: unknown): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
-const newKeyPair = () =>
-  crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+const newKeyPair = () => crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
 
 async function signJwt(key: CryptoKey, claims: Claims, header: Header): Promise<string> {
   const input = `${b64url(JSON.stringify(header))}.${b64url(JSON.stringify(claims))}`;
@@ -75,9 +74,12 @@ export async function fakeAuth(): Promise<FakeAuth> {
     if (path === '/auth/v1/user') {
       const token = request.headers.get('authorization')?.replace(/^Bearer /, '') ?? '';
       const ok = await issuedByProject(token).catch(() => false);
-      return ok ? json(200, { id: USER_ID, aud: 'authenticated', role: 'authenticated' }) : json(401, { code: 'bad_jwt' });
+      return ok
+        ? json(200, { id: USER_ID, aud: 'authenticated', role: 'authenticated' })
+        : json(401, { code: 'bad_jwt' });
     }
-    if (path === '/auth/v1/token') return json(400, { error: 'invalid_grant', error_description: 'Invalid Refresh Token' });
+    if (path === '/auth/v1/token')
+      return json(400, { error: 'invalid_grant', error_description: 'Invalid Refresh Token' });
     return json(404, {});
   };
 

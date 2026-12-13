@@ -42,6 +42,12 @@ export const url = () => required(z.url({ protocol: /^https?$/ }));
 export const origin = () =>
   required(z.url({ protocol: /^https?$/ }).refine((v) => URL.canParse(v) && new URL(v).origin === v));
 
+/**
+ * A Supabase publishable key (`sb_publishable_…`, D-128). Anything else is refused, so a secret key can never sit in a
+ * `NEXT_PUBLIC_*` variable, which Next inlines into browser code.
+ */
+export const publishableKey = () => required(z.string().startsWith('sb_publishable_'));
+
 type Shape = Record<string, z.ZodType>;
 type Parsed<S extends Shape> = Readonly<{ [K in keyof S]: z.output<S[K]> }>;
 
