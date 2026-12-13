@@ -351,7 +351,15 @@ export function simpleCommands(cmd, depth = 0) {
         const body = lines.join('\n') + '\n';
         entry.heredoc += body;
         if (!quoted) for (const m of body.matchAll(/\$\(([^()]*)\)|`([^`]*)`/g)) out.push(...simpleCommands(m[1] ?? m[2], depth + 1));
-        if (SHELLS.has(entry.program)) out.push(...simpleCommands(body, depth + 1));
+        if (SHELLS.has(entry.program)) {
+          out.push(...simpleCommands(body, depth + 1));
+          // An unquoted body goes through the outer shell's backslash step first: `\\` becomes `\` and `\⏎` joins
+          // lines, so the inner shell can see a command the raw body hides (security review of #19).
+          if (!quoted) {
+            const outer = body.replace(/\\([\\$`\n])/g, (_, ch) => (ch === '\n' ? '' : ch));
+            if (outer !== body) out.push(...simpleCommands(outer, depth + 1));
+          }
+        }
       }
       pending = [];
       next = pos;
