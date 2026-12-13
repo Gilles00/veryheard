@@ -40,6 +40,9 @@
       "Bash(uv run python -V)",
       "Bash(uv sync *)",
       "Bash(node --test .claude/hooks/guard.test.mjs)",
+      "Bash(node --test .agents/guard/adapter.test.mjs)",
+      "Bash(node scripts/agent-status.mjs)",
+      "Bash(pnpm agent:status)",
       "Bash(node --test scripts/check-licences.test.mjs)",
       "Bash(node --test scripts/deploy-tools-lock.test.mjs)",
       "Bash(node --test scripts/lint-boundaries.test.mjs)",
@@ -136,7 +139,11 @@
       "Edit(./packages/api-client/**)",
       "Edit(./apps/mobile/packages/api_client/**)",
       "Edit(./.claude/settings.json)",
-      "Edit(./.claude/hooks/**)"
+      "Edit(./.claude/hooks/**)",
+      "Edit(./.agents/**)",
+      "Edit(./.codex/**)",
+      "Edit(./.opencode/**)",
+      "Edit(./opencode.jsonc)"
     ]
   },
   "hooks": {
