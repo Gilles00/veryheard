@@ -14,7 +14,7 @@ const b64url = (data: Uint8Array | string): string => Buffer.from(data).toString
 const json = (status: number, body: unknown): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
-const newKeyPair = (): Promise<CryptoKeyPair> =>
+const newKeyPair = () =>
   crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
 
 async function signJwt(key: CryptoKey, claims: Claims, header: Header): Promise<string> {
@@ -66,7 +66,7 @@ export async function fakeAuth(): Promise<FakeAuth> {
     return valid && typeof exp === 'number' && exp > now();
   }
 
-  const fetchStub = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+  const fetchStub = async (input: Parameters<typeof fetch>[0], init?: RequestInit): Promise<Response> => {
     const request = new Request(input, init);
     const path = new URL(request.url).pathname;
     if (path === '/auth/v1/.well-known/jwks.json') {

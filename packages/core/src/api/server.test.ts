@@ -21,7 +21,7 @@ async function authorizationSent(auth: FakeAuth, cookies: Cookie[]): Promise<str
   const seen: (string | null)[] = [];
   const client = await apiClientForUser(supabase, {
     baseUrl: 'https://api.test',
-    fetch: (input: RequestInfo | URL, init?: RequestInit) => {
+    fetch: (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
       seen.push(new Request(input, init).headers.get('authorization'));
       return Promise.resolve(new Response('{}', { status: 401, headers: { 'content-type': 'application/json' } }));
     },
