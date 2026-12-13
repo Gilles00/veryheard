@@ -42,6 +42,9 @@ export interface FakeAuth {
   session(accessToken: string, expiresAt?: number): Session;
   /** Stops serving the JWKS (as if Auth were unreachable). */
   jwksDown(): void;
+  /** From now on a refresh succeeds and returns a new session; `refreshes` counts them. */
+  allowRefresh(): void;
+  readonly refreshes: number;
 }
 
 const now = (): number => Math.floor(Date.now() / 1000);
@@ -52,6 +55,41 @@ export async function fakeAuth(): Promise<FakeAuth> {
   const other = await newKeyPair();
   const jwk = { ...(await crypto.subtle.exportKey('jwk', project.publicKey)), kid: KID, alg: 'ES256', use: 'sig' };
   let serveJwks = true;
+  let refreshable = false;
+  let refreshes = 0;
+
+  const claims = (overrides: Claims = {}): Claims => ({
+    sub: USER_ID,
+    aud: 'authenticated',
+    role: 'authenticated',
+    iss: `${SUPABASE_URL}/auth/v1`,
+    iat: now(),
+    exp: now() + 900,
+    session_id: 'a3e1f0c2-7b5d-4e9a-9c1f-0d2b4c6e8a10',
+    aal: 'aal1',
+    is_anonymous: false,
+    ...overrides,
+  });
+  const token = (body: Claims, options: { otherKey?: boolean; header?: Header } = {}): Promise<string> =>
+    signJwt(options.otherKey ? other.privateKey : project.privateKey, body, {
+      alg: 'ES256',
+      typ: 'JWT',
+      kid: KID,
+      ...options.header,
+    });
+  const session = (accessToken: string, expiresAt?: number): Session => {
+    const payload = accessToken.split('.')[1] ?? '';
+    const { exp } = JSON.parse(Buffer.from(payload, 'base64url').toString() || '{}') as { exp?: number };
+    const expires_at = expiresAt ?? exp ?? now() + 900;
+    return {
+      access_token: accessToken,
+      refresh_token: 'refresh-token-test',
+      token_type: 'bearer',
+      expires_in: expires_at - now(),
+      expires_at,
+      user: { id: USER_ID, aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {} },
+    };
+  };
 
   async function issuedByProject(token: string): Promise<boolean> {
     const [header = '', payload = '', signature = ''] = token.split('.');
@@ -78,47 +116,27 @@ export async function fakeAuth(): Promise<FakeAuth> {
         ? json(200, { id: USER_ID, aud: 'authenticated', role: 'authenticated' })
         : json(401, { code: 'bad_jwt' });
     }
-    if (path === '/auth/v1/token')
-      return json(400, { error: 'invalid_grant', error_description: 'Invalid Refresh Token' });
+    if (path === '/auth/v1/token') {
+      if (!refreshable) return json(400, { error: 'invalid_grant', error_description: 'Invalid Refresh Token' });
+      refreshes += 1;
+      return json(200, { ...session(await token(claims())), refresh_token: `refresh-token-${String(refreshes)}` });
+    }
     return json(404, {});
   };
 
   return {
     fetch: fetchStub,
-    claims: (overrides = {}) => ({
-      sub: USER_ID,
-      aud: 'authenticated',
-      role: 'authenticated',
-      iss: `${SUPABASE_URL}/auth/v1`,
-      iat: now(),
-      exp: now() + 900,
-      session_id: 'a3e1f0c2-7b5d-4e9a-9c1f-0d2b4c6e8a10',
-      aal: 'aal1',
-      is_anonymous: false,
-      ...overrides,
-    }),
-    token: (claims, options = {}) =>
-      signJwt(options.otherKey ? other.privateKey : project.privateKey, claims, {
-        alg: 'ES256',
-        typ: 'JWT',
-        kid: KID,
-        ...options.header,
-      }),
-    session: (accessToken, expiresAt) => {
-      const payload = accessToken.split('.')[1] ?? '';
-      const { exp } = JSON.parse(Buffer.from(payload, 'base64url').toString() || '{}') as { exp?: number };
-      const expires_at = expiresAt ?? exp ?? now() + 900;
-      return {
-        access_token: accessToken,
-        refresh_token: 'refresh-token-test',
-        token_type: 'bearer',
-        expires_in: expires_at - now(),
-        expires_at,
-        user: { id: USER_ID, aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {} },
-      };
-    },
+    claims,
+    token,
+    session,
     jwksDown: () => {
       serveJwks = false;
+    },
+    allowRefresh: () => {
+      refreshable = true;
+    },
+    get refreshes() {
+      return refreshes;
     },
   };
 }
