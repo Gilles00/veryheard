@@ -39,7 +39,7 @@ D-209 is a chain of amendments made within one day), and 21 commits about the gu
 6. **Long hand-written prompts.** Each prompt had to carry context because the session did not. With state in the work
    item, a prompt is one line.
 
-M1 has the opposite shape: 62 small items, each a full ceremony, because D-052 makes every command function its own PR.
+M1 has the opposite shape: 61 small items, each a full ceremony, because D-052 makes every command function its own PR.
 
 ## What changes now (this branch, D-212)
 
@@ -57,23 +57,30 @@ M1 has the opposite shape: 62 small items, each a full ceremony, because D-052 m
 | R2 | Amend D-191: `security-reviewer` only for RLS, command functions, auth, two-step, billing, webhooks, uploads and AI safety, not for CI, scripts or tooling; Opus at `high`, `xhigh` only for RLS and auth | Large | Low: `reviewer` still checks CI and scripts |
 | R3 | Freeze the guard: fix only bugs that block real work, no more bypass hunting; buy GitHub Pro for branch protection (Q-056) | Medium | Lower than today: branch protection is a real barrier |
 | R4 | Cross-agent review: Codex reviews what Claude Code built, and the other way round | Medium | None; a second model is a stronger review |
-| R5 | Amend D-052 for M1: sibling command functions on the same table share one PR up to ~400 lines (for example M1.5c, M1.5d and M1.5i); migrations that change RLS stay alone | Large in M1 (62 → about 30 PRs) | Low |
+| R5 | Amend D-052 for M1: sibling command functions on the same table share one PR up to ~400 lines (for example M1.5c, M1.5d and M1.5i); migrations that change RLS stay alone | Moderate in M1 (61 items → 54 PRs) | Low |
 | R6 | Record a decision only when it changes a rule, a contract or product behaviour; everything else goes in the work item | Small, steady | None |
 
-## M0.5 split (proposed)
+## Decision (2026-12-13)
 
-The `Done when` of M0.5 asks the three web apps to import the client, but they arrive in M0.6; that check moves to M0.6.
+Gordon accepted R1, R2 and R5 as D-213; R3, R4 and R6 are not adopted for now.
+
+- **R1**: M0.5 is split into M0.5a–c (`docs/delivery/work-items/m0/`). The other M0 rows are split the same way before
+  each is built: roughly M0.6 into four, M0.8 into two, M0.9 into three, M0.10 into three and M0.11 into three.
+- **R2**: twelve M1 items move from Opus `xhigh` to Opus `high`. Most of M1 is RLS and authentication, so it stays at
+  `xhigh`; R2 saves most on infra, CI and tooling work like M0's.
+- **R5**: seven PR groups in M1 (`docs/delivery/work-items/m1/README.md` › PR groups), so 61 items become 54 PRs. The
+  first estimate of about 30 was too high: two command functions with their security tests already come close to 400
+  lines, so only the smallest siblings can share a PR.
+
+The largest saving in M1 is still the session protocol of D-212: short sessions with the state in the work item.
+
+## M0.5 split
+
+The `Done when` of M0.5 asked the three web apps to import the client, but they arrive in M0.6; that check moved to
+M0.6. `oasdiff` runs in CI through the pinned `oasdiff/oasdiff-action` already listed in `stack-and-versions.md`.
 
 | Item | What it does | Size | Claude Code | Codex | Review |
 |---|---|---|---|---|---|
-| M0.5a Contract lint and bundle | `redocly.yaml` with the five rules; `pnpm contracts:lint` and `contracts:bundle`; the existing `openapi.yaml` passes | ~200 | Sonnet, `medium` | `medium` | `reviewer` |
-| M0.5b TypeScript client | `@hey-api/openapi-ts` into `packages/api-client` (generated, committed); `pnpm codegen`; the client compiles in strict mode | ~100 plus generated | Sonnet, `high` | `medium` | `reviewer` |
-| M0.5c `contracts:check` in CI | `oasdiff` breaking check against `origin/develop`, drift test, stale-client check; the `contracts` job joins `ci-ok` (ends D-196); each failure proven once | ~150 | Sonnet, `high` | `medium` | `reviewer`, plus `security-reviewer` (workflow change) |
-
-Question for M0.5c: `oasdiff` is a Go binary, so it needs a pinned, checksummed install in CI under D-124.
-
-Rough splits for the rest of M0, to be written as items before each is built: M0.6 into four (customer app with env
-validation and CSP; workspace and console scaffolds; Supabase SSR session; Turnstile and the i18n lint), M0.8 into two
-(webhook ingest with its migration; the auth email hook), M0.9 into three (Sentry in three runtimes; uptime and
-`security.txt`; Cloudflare and Vercel firewall, mostly Gordon's dashboard work), M0.10 into three, M0.11 into three
-(one shell per app).
+| M0.5a Contract lint and bundle | `redocly.yaml` with the five rules; `pnpm contracts:lint` and `contracts:bundle`; M0 and M1 operations pass | ~200 | Sonnet, `medium` | `medium` | `reviewer` |
+| M0.5b TypeScript client | `pnpm codegen` writes `packages/api-client` from templates and `@hey-api/openapi-ts`; strict compile | ~150 plus generated | Sonnet, `high` | `medium` | `reviewer` |
+| M0.5c `contracts:check` in CI | lint, stale client, drift, `oasdiff` (CI); the `contracts` job joins `ci-ok` (ends D-196); each failure proven once | ~150 | Sonnet, `high` | `medium` | `reviewer` |
