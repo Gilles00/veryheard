@@ -81,7 +81,8 @@ export default defineConfig({
 });
 ```
 
-Firefox has no mobile emulation, so it runs at desktop width only. Local runs start the app with Playwright's
+Firefox has no mobile emulation, so it runs at desktop width only. The apps' configs add `baseURL` and `webServer` on `http://localhost:<port>`: Next's dev server refuses its
+live-reload socket to `127.0.0.1`, which it treats as another origin, and that error would fail the console check. Local runs start the app with Playwright's
 `webServer` option; the CI smoke set runs against the built app; the nightly run uses the staging URLs in
 `E2E_BASE_URLS`.
 

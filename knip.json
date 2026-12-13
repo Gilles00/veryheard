@@ -11,7 +11,13 @@
     },
     "packages/*": {
       "entry": ["src/*/index.ts", "src/index.ts"]
+    },
+    "packages/ui": {
+      "ignoreDependencies": ["@fontsource-variable/bricolage-grotesque", "@fontsource-variable/work-sans"]
+    },
+    "apps/*": {
+      "entry": ["server/*.ts"]
     }
   },
-  "ignoreBinaries": ["oasdiff", "playwright", "uv"]
+  "ignoreBinaries": ["oasdiff", "uv"]
 }
