@@ -48,8 +48,17 @@ def local_values() -> dict[str, str]:
     return values
 
 
-PREVIEW_PREFIX = "veryheard-api-"
-PREVIEW_SUFFIX = ".vercel.app"
+# The exact API previews the spikes run against. No pattern can prove that a vercel.app host is ours: another
+# account can own a branch alias under a team slug ending in -airmes-projects, or name a project so its
+# <project>.vercel.app looks like one of our deployment URLs (security review of #18). So each host is listed, after
+# checking with `vercel inspect <host> --scope airmes-projects` that it is a preview of veryheard-api, and a new
+# spike adds its host here in a reviewed change.
+PREVIEW_HOSTS = frozenset(
+    {
+        "veryheard-api-git-spike-m0-api-airmes-projects.vercel.app",  # spike/m0-api branch alias (344cd5b, ASGI)
+        "veryheard-5912zqwx3-airmes-projects.vercel.app",  # spike/m0-api at 3639188 (WSGI), spike (d) cold start
+    }
+)
 
 
 def base_url() -> str:
@@ -57,20 +66,12 @@ def base_url() -> str:
 
 
 def check_preview_url(url: str) -> None:
-    """Refuse every URL but an https Vercel preview of the API project (D-053): the scripts send the project's
-    bypass secret and live dev-user tokens to it, so a custom domain, staging, production or a typo gets nothing."""
+    """Refuse every URL but https to a listed API preview (D-053): the scripts send the project's bypass secret and
+    live dev-user tokens to it, so production, staging, a custom domain, another account or a typo gets nothing."""
     parsed = httpx.URL(url)
-    host = parsed.host
-    if (
-        parsed.scheme != "https"
-        or parsed.userinfo
-        or parsed.port is not None
-        or not host.startswith(PREVIEW_PREFIX)
-        or not host.endswith(PREVIEW_SUFFIX)
-        or host.count(".") != 2
-    ):
+    if parsed.scheme != "https" or parsed.userinfo or parsed.port is not None or parsed.host not in PREVIEW_HOSTS:
         raise RuntimeError(
-            f"SPIKE_BASE_URL must be https://{PREVIEW_PREFIX}….vercel.app (a preview of the API project); refusing"
+            "SPIKE_BASE_URL must be https:// and one of PREVIEW_HOSTS in tests/spikes/common.py; refusing"
         )
 
 
