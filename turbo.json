@@ -18,11 +18,13 @@
     },
     "e2e": {
       "cache": false,
-      "env": ["CI", "E2E_BROWSERS", "API_BASE_URL"]
+      "env": ["CI", "E2E_BROWSERS", "API_BASE_URL"],
+      "passThroughEnv": ["HOME", "PLAYWRIGHT_BROWSERS_PATH"]
     },
     "e2e:smoke": {
       "cache": false,
-      "env": ["CI", "E2E_BROWSERS", "API_BASE_URL"]
+      "env": ["CI", "E2E_BROWSERS", "API_BASE_URL"],
+      "passThroughEnv": ["HOME", "PLAYWRIGHT_BROWSERS_PATH"]
     }
   }
 }
