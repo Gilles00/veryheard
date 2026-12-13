@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@veryheard/api-client": "workspace:*",
+    "@veryheard/core": "workspace:*",
     "@veryheard/ui": "workspace:*",
     "next": "catalog:",
     "react": "catalog:",

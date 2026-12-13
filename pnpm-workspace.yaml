@@ -19,6 +19,7 @@ catalog:
   typescript: 7.0.2
   vite: 8.4.0
   vitest: 5.1.2
+  zod: 4.6.7
 
 # Seven days between a release and its install, for every direct and transitive dependency. Strict: no version
 # younger than this is ever picked, and a package the registry cannot date fails instead of skipping the check.
