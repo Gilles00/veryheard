@@ -47,7 +47,21 @@ test('denies production and deploy commands, also when wrapped', () => {
     '"$PWD/.github/deploy-tools/node_modules/.bin/vercel" deploy --prod',
     '.github/deploy-tools/node_modules/.bin/vercel pull --environment=production',
     'node node_modules/vercel/dist/index.js deploy --prod',
+    'vercel --scope airmes-projects deploy',
+    'vercel --scope airmes-projects --prod',
+    'vercel --scope airmes-projects env ls',
+    'vercel --scope airmes-projects pull',
+    'vercel -S airmes-projects',
+    'vercel --scope=airmes-projects deploy',
+    'vercel --token abc list',
+    'vercel list --token=abc',
   ]) assert.ok(isDeny(bash(c)), `should deny: ${c}`);
+  for (const c of [
+    'vercel --scope airmes-projects list veryheard-api',
+    'vercel -S airmes-projects logs https://veryheard-api-x.vercel.app',
+    'vercel inspect https://veryheard-api-x.vercel.app --scope airmes-projects',
+    'vercel --scope=airmes-projects ls',
+  ]) assert.ok(passes(bash(c)), `should allow: ${c}`);
   for (const c of ['./node_modules/.bin/vercel logs dpl_123', 'grep -n Vercel docs/a.md', 'pnpm add -D vercel', 'pnpm --dir .github/deploy-tools add -D vercel@66.6.0'])
     assert.equal(bash(c), null, `should allow: ${c}`);
 });

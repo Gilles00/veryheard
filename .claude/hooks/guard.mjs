@@ -856,8 +856,17 @@ function ghDecision(entry) {
 
 const VERCEL_READ = new Set(['ls', 'list', 'logs', 'inspect', 'whoami', 'help', 'link', '--version', '-v', '--help', '-h']);
 const VERCEL_NAME = /^(vercel|vc)(@[\w.^~<>=-]+)?$/;
+// Global flags that take a value: skip the value so `vercel --scope team list` reads `list` as the subcommand.
+const VERCEL_VALUE_FLAGS = new Set(['--scope', '-S', '--team', '-T', '--cwd', '--local-config', '-A', '--global-config', '-Q']);
 const vercelSub = (args) => {
-  const sub = args.find((a) => !a.startsWith('-') || VERCEL_READ.has(a));
+  // A token on the command line is a credential in shell history; agents use the CLI's own login.
+  if (args.some((a) => /^(--token|-t)(=|$)/.test(a))) return 'vercel --token: pass no Vercel token on the command line (D-055)';
+  let sub;
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (VERCEL_VALUE_FLAGS.has(a)) { i++; continue; }
+    if (!a.startsWith('-') || VERCEL_READ.has(a)) { sub = a; break; }
+  }
   return !sub || !VERCEL_READ.has(sub) ? `vercel ${sub ?? '(deploy)'}: Vercel deploys, promotions and env changes happen only in CI (D-055)` : null;
 };
 
