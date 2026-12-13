@@ -52,7 +52,7 @@ re-checks and bumps (`docs/delivery/runbooks/dependency-updates.md`).
 | react / react-dom | 19.3.1 | |
 | typescript | 7.0.2 | `strict: true`. Installed 7.0.2 (M0.1); typescript-eslint gets 6.0.3 as its own dependency (below) |
 | @supabase/supabase-js, @supabase/ssr | 2.119.2, 0.12.7 | Auth, Realtime, Storage only (D-111) |
-| @hey-api/openapi-ts | 0.99.0 | Generates `packages/api-client` (D-115) |
+| @hey-api/openapi-ts | 0.99.0 | Generates `packages/api-client` (D-115) with its fetch client. Installed 0.99.0 (M0.5b); gets TypeScript 6.0.3 as its own dependency (below) |
 | @tanstack/react-query | 5.108.4 | Client data fetching and cache |
 | zod | 4.6.7 | Form and env validation |
 | next-intl | 4.16.1 | Message catalogues (D-031) |
@@ -109,7 +109,9 @@ knip 6.49.0 · vitest 5.1.2 · vite 8.4.0 · @types/node 26.6.11 (shared version
 typescript-eslint 8.74 accepts `typescript <6.1`, and TypeScript 7 (native) no longer ships the JavaScript API it
 parses with. `pnpm-workspace.yaml` therefore gives the typescript-eslint packages TypeScript 6.0.3 as their own
 dependency in place of the peer (`packageExtensions` + `overrides … >typescript:peer: "-"`), and `tsc` everywhere
-else is TypeScript 7. Remove both blocks when typescript-eslint supports TypeScript 7.
+else is TypeScript 7. Remove both blocks when typescript-eslint supports TypeScript 7. `@hey-api/openapi-ts` 0.99.0
+prints its output with the same JavaScript API and gets the same two lines (M0.5b); remove them when it supports
+TypeScript 7.
 
 ## Supply-chain settings (created in M0.1)
 

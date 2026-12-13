@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["es2024", "dom", "dom.iterable"],
+    "types": [],
+    // The fetch runtime that @hey-api/openapi-ts copies into src/generated/client and src/generated/core does not
+    // pass this flag (strict still applies). Apps import the declarations in dist/, so their own settings still hold.
+    "exactOptionalPropertyTypes": false
+  },
+  "include": ["src"]
+}

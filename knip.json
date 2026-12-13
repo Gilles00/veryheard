@@ -2,7 +2,12 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "workspaces": {
     ".": {
-      "entry": ["scripts/*.mjs"]
+      "entry": ["scripts/*.mjs"],
+      "ignore": ["scripts/codegen/templates/**"]
+    },
+    "packages/api-client": {
+      "entry": ["src/index.ts"],
+      "ignore": ["src/generated/**", "dist/**"]
     },
     "packages/*": {
       "entry": ["src/*/index.ts", "src/index.ts"]

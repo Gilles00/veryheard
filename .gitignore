@@ -71,3 +71,5 @@ figma/
 # Build artefacts
 build/
 dist/
+# Written by `pnpm codegen` and committed (M0.5b)
+!packages/api-client/dist/

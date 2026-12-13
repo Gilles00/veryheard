@@ -36,6 +36,8 @@ export default tseslint.config(
       '**/.turbo/**',
       '**/coverage/**',
       'packages/api-client/**',
+      // Copied into packages/api-client by `pnpm codegen` and type-checked there; they import generated files.
+      'scripts/codegen/templates/**',
       'apps/mobile/**',
       'apps/api/**',
       'docs/**',
