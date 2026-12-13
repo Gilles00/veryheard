@@ -22,6 +22,7 @@ Page **11 Customer – Web** (desktop 1440 × 900, D-098). Rows: 1 signed in, 2 
 | C91 | Open in the app banner on a phone (mobile web, C90) | `393:2023` | draft |
 | C91 | Install Veryheard sheet (Android, Chrome) | `393:2099` | draft |
 | C91 | Add to Home Screen sheet for notifications (iPhone, Safari) | `393:2210` | draft |
+| M0 | Placeholder until the M0.11 shell (D-215), 393 / 1440, section `556:2184` | `556:2185`, `556:2192` | draft |
 
 Prototype on page 11: *F11 Desktop web from a shared link* (C90 → sign in → Inbox · Chats), *F18 Desktop Home and Inbox*
 (rail, Chats ⇄ Cases, Dock → AI chat). Component: `NavRail` `156:708` (Active Home / Inbox / None).

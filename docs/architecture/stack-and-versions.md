@@ -48,21 +48,23 @@ re-checks and bumps (`docs/delivery/runbooks/dependency-updates.md`).
 
 | Package | Latest seen | Notes |
 |---|---|---|
-| next | 16.4.6 | Includes the November 2026 security release; stay on the latest 16.x patch |
-| react / react-dom | 19.3.1 | |
+| next | 16.5.0 | Includes the November 2026 security release; stay on the latest 16.x patch. Installed 16.5.0 (M0.6b); `next build` type-checks with the project's TypeScript 7 `tsc` |
+| react / react-dom, @types/react, @types/react-dom | 19.3.1, 19.3.3, 19.3.0 | Installed (M0.6b) |
 | typescript | 7.0.2 | `strict: true`. Installed 7.0.2 (M0.1); typescript-eslint gets 6.0.3 as its own dependency (below) |
 | @supabase/supabase-js, @supabase/ssr | 2.119.2, 0.12.7 | Auth, Realtime, Storage only (D-111) |
 | @hey-api/openapi-ts | 0.99.0 | Generates `packages/api-client` (D-115) with its fetch client. Installed 0.99.0 (M0.5b); gets TypeScript 6.0.3 as its own dependency (below) |
 | @tanstack/react-query | 5.108.4 | Client data fetching and cache |
 | zod | 4.6.7 | Form and env validation |
 | next-intl | 4.16.1 | Message catalogues (D-031) |
-| tailwindcss | 4.3.5 | Tokens only (D-046) |
+| tailwindcss, @tailwindcss/postcss | 4.3.5 | Tokens only (D-046). Installed (M0.6a, M0.6b) |
+| @fontsource-variable/bricolage-grotesque, @fontsource-variable/work-sans | 5.3.1 | The two families' OFL `.woff2` files, loaded by `next/font/local` in `@veryheard/ui/fonts`; no request to Google. Installed (M0.6b) |
 | lucide-react | 1.79.0 | Icons (D-045) |
 | @stripe/stripe-js | 10.4.0 | Billing pages only |
 | @vis.gl/react-google-maps | 1.10.2 | Maps on web |
 | @marsidev/react-turnstile | 1.6.3 | Turnstile widget |
 | @sentry/nextjs | 11.17.0 | Errors |
-| vitest (+ vite, its peer), @playwright/test | 5.1.1, 1.65.1 | Unit; browser tests in the installed Chrome and, on GitHub, WebKit for Safari (D-142, D-143) |
+| vitest (+ vite, its peer), @playwright/test | 5.1.1, 1.65.2 | Unit; browser tests in the installed Chrome and, on GitHub, WebKit for Safari (D-142, D-143). Installed @playwright/test 1.65.2 (M0.6b) |
+| @axe-core/playwright | 4.14.1 | Accessibility check in every screen test (`accessibility.md`). Installed (M0.6b) |
 | safaridriver; `node:test` | Ships with macOS; Node 26 | Real Safari journeys on the Mac, no npm packages (D-144) |
 | eslint, prettier, knip | 10.15.0, 3.10.1, 6.48.0 | Lint, format, dead code |
 | @eslint/js, typescript-eslint, globals | 10.0.1, 8.74.0, 17.14.0 | ESLint's recommended rules, TypeScript parsing and typed rules, Node globals (M0.1) |

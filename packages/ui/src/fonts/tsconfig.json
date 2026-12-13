@@ -1,0 +1,11 @@
+{
+  // The font loaders run only inside Next's bundler, which resolves `next/font/local`; Node's ESM resolution (the
+  // package's `nodenext` setting) cannot, because `next` has no `exports` map. So this folder is checked on its own.
+  "extends": "../../../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["es2024", "dom"],
+    "module": "esnext",
+    "moduleResolution": "bundler"
+  },
+  "include": ["."]
+}
