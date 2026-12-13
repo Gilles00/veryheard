@@ -9,7 +9,7 @@
       "dependsOn": ["^typecheck"]
     },
     "test": {
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/docs/contracts/**"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/docs/contracts/**", "$TURBO_ROOT$/docs/design/foundations/tokens.md"],
       "outputs": []
     },
     "dev": {

@@ -126,6 +126,7 @@ jobs:
               - '.prettierignore'
               - 'scripts/**'
               - '.github/deploy-tools/**' # scripts/deploy-tools-lock.test.mjs checks its lockfile
+              - 'docs/design/foundations/tokens.md' # packages/ui checks tokens.json against it (M0.6a)
             mobile:
               - 'apps/mobile/**'
       - id: exists
