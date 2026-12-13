@@ -20,7 +20,7 @@
     "contracts:bundle": "redocly bundle veryheard --output build/openapi.json",
     "contracts:check": "node scripts/not-yet.mjs contracts:check M0.5c",
     "contracts:lint": "redocly lint veryheard",
-    "codegen": "node scripts/not-yet.mjs codegen M0.5b",
+    "codegen": "node scripts/codegen/index.mjs",
     "db:link": "bash scripts/supabase-dev.sh link",
     "db:push": "bash scripts/supabase-dev.sh push",
     "db:query": "bash scripts/supabase-dev.sh query",
@@ -33,6 +33,7 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@hey-api/openapi-ts": "0.99.0",
     "@redocly/cli": "2.83.0",
     "@types/node": "catalog:",
     "eslint": "10.16.0",

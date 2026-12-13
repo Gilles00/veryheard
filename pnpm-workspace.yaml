@@ -40,8 +40,12 @@ engineStrict: true
 # typescript-eslint 8 parses with TypeScript's JavaScript API, which TypeScript 7 (native) no longer ships
 # (typescript-eslint 8.74 accepts typescript <6.1). Its packages get TypeScript 6 as their own dependency in place of
 # the peer (pnpm docs › Overriding peer dependencies), while `tsc` everywhere else is TypeScript 7. Remove both
-# blocks when typescript-eslint supports TypeScript 7.
+# blocks when typescript-eslint supports TypeScript 7. `@hey-api/openapi-ts` (`pnpm codegen`, M0.5b) prints its
+# output with the same JavaScript API, so it gets the same treatment; remove its lines when it supports TypeScript 7.
 packageExtensions:
+  '@hey-api/openapi-ts':
+    dependencies:
+      typescript: npm:typescript@6.0.3
   typescript-eslint:
     dependencies:
       typescript: npm:typescript@6.0.3
@@ -70,6 +74,13 @@ packageExtensions:
     dependencies:
       typescript: npm:typescript@6.0.3
 overrides:
+  '@hey-api/openapi-ts>typescript:peer': '-'
+  # @hey-api/openapi-ts 0.99.0 pins versions with known advisories (osv-scanner in CI): cross-spawn 7.0.6
+  # (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f) and js-yaml 4.2.0 (GHSA-2883-xcg3-v3hh,
+  # GHSA-52cp-r559-cp3m, GHSA-5p4m-2wfm-xmqj). Same major, newest past the cooldown. Remove when a generator release
+  # ships fixed versions.
+  '@hey-api/shared>cross-spawn': 7.1.2
+  '@hey-api/json-schema-ref-parser>js-yaml': 4.3.3
   'typescript-eslint>typescript:peer': '-'
   '@typescript-eslint/eslint-plugin>typescript:peer': '-'
   '@typescript-eslint/parser>typescript:peer': '-'
