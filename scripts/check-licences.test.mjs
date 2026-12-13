@@ -48,8 +48,15 @@ test('MIT-0 is allowed and LGPL is not (D-203)', () => {
   assert.equal(isAllowed('LGPL-3.0-only', allowed), false);
 });
 
-test('the named exceptions are exactly the three psycopg packages (D-203)', () => {
-  assert.deepEqual([...exceptions].sort(), ['pkg:pypi/psycopg', 'pkg:pypi/psycopg-binary', 'pkg:pypi/psycopg-pool']);
+test('the named exceptions are exactly psycopg (D-203), the two fonts and caniuse-lite (D-218)', () => {
+  assert.deepEqual([...exceptions].sort(), [
+    'pkg:npm/@fontsource-variable/bricolage-grotesque',
+    'pkg:npm/@fontsource-variable/work-sans',
+    'pkg:npm/caniuse-lite',
+    'pkg:pypi/psycopg',
+    'pkg:pypi/psycopg-binary',
+    'pkg:pypi/psycopg-pool',
+  ]);
   assert.equal(pypiName('Psycopg_Binary'), 'psycopg-binary');
 });
 
