@@ -48,7 +48,7 @@ describe('contracts:check', () => {
     ['lint', (s) => s.args?.[1] === 'contracts:lint', /pnpm contracts:lint/],
     ['client', (s) => s.args?.[1] === 'codegen', /pnpm codegen/],
     ['drift', isCmd('uv'), /uv run pytest tests\/test_schema_drift\.py/],
-    ['base bundle', isCmd('git', 'archive'), /git fetch origin develop/],
+    ['base bundle', isCmd('git', 'archive'), /git fetch origin <branch>.*docs\/contracts\/http\/openapi\.yaml/],
     ['breaking', isCmd('oasdiff'), /additive.*\/v2.*D-060/],
   ];
   for (const [stage, failWhen, fix] of failures) {
@@ -73,12 +73,13 @@ describe('contracts:check', () => {
     assert.match(errors, /\?\? packages\/api-client\/src\/generated\/new\.ts/);
   });
 
-  it('bundles the base ref from git archive with its own Redocly settings', () => {
-    const { calls } = runCheck({ baseRef: 'abc123' });
+  it("bundles only the base ref's contract, with this branch's Redocly config (main may have none yet)", () => {
+    const { calls } = runCheck({ baseRef: 'origin/main' });
     const archive = calls.find(isCmd('git', 'archive'));
-    assert.deepEqual(archive.args.slice(4), ['abc123', 'docs/contracts', 'redocly.yaml', 'scripts/redocly-plugin.mjs']);
+    assert.deepEqual(archive.args.slice(4), ['origin/main', 'docs/contracts']);
     const bundle = calls.find(isCmd('redocly'));
-    assert.equal(bundle.cwd, '/tmp/vh-test');
+    assert.equal(bundle.args[1], '/tmp/vh-test/docs/contracts/http/openapi.yaml');
+    assert.ok(bundle.args[3].endsWith('/redocly.yaml') && !bundle.args[3].startsWith('/tmp/vh-test'));
     assert.ok(bundle.args.at(-1).endsWith(BASE_BUNDLE));
   });
 

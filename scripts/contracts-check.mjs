@@ -14,8 +14,12 @@ import { fileURLToPath } from 'node:url';
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const BUNDLE = 'build/openapi.json';
 export const BASE_BUNDLE = 'build/openapi-base.json';
-/** What the base ref needs to bundle its contract with its own Redocly settings. */
-export const BASE_PATHS = ['docs/contracts', 'redocly.yaml', 'scripts/redocly-plugin.mjs'];
+/**
+ * Only the base ref's contract is taken; it is bundled with this branch's redocly.yaml, so a base without one (main
+ * before the first release that brings it) still bundles. Bundling applies no lint rules, so the result is the same.
+ */
+export const BASE_PATHS = ['docs/contracts'];
+export const BASE_ROOT = 'docs/contracts/http/openapi.yaml';
 const REDOCLY = join(ROOT, 'node_modules', '.bin', 'redocly');
 
 /**
@@ -54,9 +58,21 @@ export function stages({ baseRef, hasOasdiff, tmp }) {
       steps: [
         { cmd: 'git', args: ['archive', '--format=tar', '-o', join(tmp, 'base.tar'), baseRef, ...BASE_PATHS] },
         { cmd: 'tar', args: ['-xf', join(tmp, 'base.tar'), '-C', tmp] },
-        { cmd: REDOCLY, args: ['bundle', 'veryheard', '--output', join(ROOT, BASE_BUNDLE)], cwd: tmp },
+        {
+          cmd: REDOCLY,
+          args: [
+            'bundle',
+            join(tmp, BASE_ROOT),
+            '--config',
+            join(ROOT, 'redocly.yaml'),
+            '--output',
+            join(ROOT, BASE_BUNDLE),
+          ],
+        },
       ],
-      fix: `The contract at ${baseRef} could not be bundled: run \`git fetch origin develop\`, or set CONTRACTS_BASE_REF.`,
+      fix:
+        `The contract at ${baseRef} could not be bundled: check that the ref exists locally ` +
+        `(\`git fetch origin <branch>\`) and has ${BASE_ROOT}, or set CONTRACTS_BASE_REF.`,
     },
     {
       name: 'breaking',

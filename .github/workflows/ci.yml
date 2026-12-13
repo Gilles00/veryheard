@@ -197,7 +197,7 @@ jobs:
           CONTRACTS_BASE_REF: origin/${{ github.base_ref || 'develop' }}
       # contracts:check bundled the target branch's contract into build/openapi-base.json (api-boundary.md §6, D-060).
       # review: false and no token: by default the action uploads both specs to oasdiff.com and comments on the PR.
-      - name: Breaking changes against develop (oasdiff)
+      - name: Breaking changes against the target branch (oasdiff)
         uses: oasdiff/oasdiff-action/breaking@4f50425ca28af94d3ece0bd23d5a59bc321eacd8 # v0.2.4
         with:
           base: build/openapi-base.json
