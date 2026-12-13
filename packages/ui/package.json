@@ -5,14 +5,23 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./fonts": "./src/fonts/index.ts",
     "./theme.css": "./src/theme.css"
   },
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p src/fonts/tsconfig.json",
     "test": "vitest run"
+  },
+  "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "catalog:",
+    "@fontsource-variable/work-sans": "catalog:"
+  },
+  "peerDependencies": {
+    "next": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",
+    "next": "catalog:",
     "tailwindcss": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
