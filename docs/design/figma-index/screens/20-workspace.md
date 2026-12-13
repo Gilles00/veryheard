@@ -94,6 +94,8 @@ thirteen labelled rows in the order a company meets it (row 13 is the 1024 px ch
 | 13 1024 px | A02 | Inbox at 1024 × 768: sidebar, list and conversation; the context panel is closed | `388:16417` | draft |
 | 13 | A02 | Inbox at 1024 × 768: the context panel open as a drawer over the conversation (DEFAULT) | `388:16841` | draft |
 | 13 | A03 | Case detail at 1024 × 768 with the sidebar collapsed to `WS/SidebarRail`; the clocks row wraps | `388:17265` | draft |
+| M0 | M0 | Placeholder until the M0.11 shell (D-215), 393 / 1440, section `557:23964` | `557:23965`, `557:23972` | draft |
+| M0 | M0 | No access: the route guard refuses (D-215, M0.6d), 393 / 1440 | `557:23979`, `557:23986` | draft |
 
 A15 *AI & automation* (`218:7336`) moved to page 90 Archive on 2026-11-28: A44 *AI policy* (row 11) replaces it (D-157).
 

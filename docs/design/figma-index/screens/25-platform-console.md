@@ -86,6 +86,8 @@ WS/KpiCard, WS/SettingRow, WS/CheckRow, WS/ListItem, WS/Note).
 | S13 | Switch payments to live (dialog, Payments & tax) | `488:13690` | draft |
 | S13 | Add a connection (dialog, Provider connections) | `488:13820` | draft |
 | S14 | Decide a frozen claim (dialog) | `494:18693` | draft |
+| M0 | Placeholder until the M0.11 shell (D-215), 1440, section `557:43527` | `557:43528` | draft |
+| M0 | No access: the route guard refuses (D-215, M0.6d), 1440 | `557:43535` | draft |
 
 `Console/Sidebar` gained the states Usage & integrations, Analytics, Incidents & operations, Data governance, BPO providers
 and **Your account** (`492:17067`: no item highlighted, the name at the bottom shaded, as in the workspace) on 2026-11-28.
