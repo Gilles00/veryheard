@@ -5,10 +5,34 @@ Veryheard (`veryheard.com`) is a customer resolution network: a free customer ap
 paid workspace where companies turn conversations into owned, measured cases. It launches in global
 markets first (D-117). **Security and privacy come before features.**
 
-These instructions bind every agent working here: **Claude Code builds and debugs in its main session; a
-reviewer that did not write the change reviews every code pull request (the Claude Code `reviewer` subagent, plus
-`security-reviewer` for high-risk changes); a human merges** (D-168, D-191). Claude Code's subagents in
-`.claude/agents/` follow this file too (D-169). `CLAUDE.md` imports this file.
+These instructions bind every agent working here, Claude Code, Codex and OpenCode alike (D-212): **the agent
+Gordon is using builds and debugs in its main session; a reviewer that did not write the change reviews every code
+pull request (`reviewer`, plus `security-reviewer` for high-risk changes); a human merges** (D-168, D-191). Subagents
+follow this file too (D-169). Codex and OpenCode read it directly; Claude Code reads it through `CLAUDE.md`. Setup per
+agent, models and effort: `docs/agents/README.md`.
+
+## 0. Sessions: any agent continues where the last one stopped (D-212)
+
+Gordon switches between Claude Code, Codex and OpenCode, and a session can end at any moment (a usage limit, a crash).
+So the state of the work lives in the repository, never only in a chat.
+
+1. **Start, or when Gordon says "resume"**: run `pnpm agent:status`. It prints the branch, its work item and that
+   item's *Progress* section, uncommitted and unpushed work, and other items in flight. Continue from **Next**.
+   Uncommitted changes are the work of a session that was cut off: read `git diff`, then finish or fix them; never
+   discard them without asking Gordon. On `develop` with no item named, ask Gordon which item to take.
+2. **Plan in the file**: before writing code, write the plan as the *Progress* checklist of the work item
+   (`docs/delivery/work-items/TEMPLATE.md`) and commit it on the branch. A milestone with no work items yet starts with
+   writing them (`docs/delivery/work-items/README.md`).
+3. **Checkpoint every step**: one step is at most ~150 changed lines, not counting generated files. Commit it with its
+   box ticked and **Next** updated in the same commit, then push the branch. If you must stop mid-step, commit what
+   you have as `wip:` and say in **Next** what is missing.
+4. **Questions in the file**: a question for Gordon goes under *Progress › Questions* and his answer is written there
+   (and as a decision when it is one) before you act on it.
+5. **"handoff"** (or when your limit is near): commit and push, then write under *Progress › Handoff* what is
+   half-done, what failed and what to try next, in at most 15 lines, and commit that too.
+6. **Keep sessions short**: one work item per session; start a fresh session (`/clear` in Claude Code, a new session
+   in Codex or OpenCode) after each merged PR and after every 3–4 steps. The file carries the state, so a fresh session
+   loses nothing and costs far less than a long one.
 
 ## 1. Where the truth lives (in this order)
 
@@ -25,6 +49,12 @@ Start every task at `docs/README.md` (task index) and the work item you were giv
 links, not the whole tree. Find a decision by ID (`grep -n "D-161" docs/architecture/decisions/*.md`) and read only
 that row and the rows it names (extends / amended by / superseded by); never read a decisions file whole unless the
 work item says so.
+
+Before changing files in an area, read its rule file (it lists what to read first and the area's steps):
+`docs/agents/rules/database.md` (migrations, RLS, command functions), `api.md` (Django API), `security.md` (auth,
+two-step, billing, webhooks, uploads), `web.md` (web apps, design system). AI features: `docs/architecture/ai-platform.md`,
+`docs/contracts/ai/README.md`, `docs/delivery/testing/ai-evals.md`. CI and secrets: `docs/delivery/runbooks/ci-cd.md`,
+`secrets-and-rotation.md`, `dependency-updates.md`, `docs/architecture/environments-and-config.md`.
 
 ## 2. Rules that are never broken
 
@@ -69,14 +99,14 @@ work item says so.
    whether to (a) design it in Figma first (the default) or (b) build it in code from existing components and
    tokens only and add it to Figma afterwards; record the answer in the work item. **In Figma but not marked Ready
    for dev** → say so in your plan and wait for Gordon's go-ahead. Never invent a component, colour, spacing value
-   or text style outside the design system (`docs/design/`); if one seems needed, ask. Applies to Claude Code,
-   Codex and Cursor alike.
+   or text style outside the design system (`docs/design/`); if one seems needed, ask. Applies to every agent
+   (Claude Code, Codex, OpenCode, Cursor).
 
 ## 3. How work flows
 
-- One work item per session (`docs/delivery/work-items/`). Before coding, list the steps, the documents
-  you read and your questions; then build in order contract → security tests from the contract (committed before the
-  implementation) → migration → API → UI (D-191).
+- One work item per session (`docs/delivery/work-items/`). Before coding, write the steps, the documents you
+  read and your questions into the item's *Progress* section (§0); then build in order contract → security tests from
+  the contract (committed before the implementation) → migration → API → UI (D-191).
 - Branch from `develop`: `<type>/m<N>-<short-name>`. Conventional Commits with `Refs: M<N>.<n>`.
 - **Every commit's author and committer is `Gordon <gmatsiko@byanyuma.com>`** (D-186), for Claude Code, its subagents,
   Codex and every other agent. Check `git config user.name` and `git config user.email` before the first commit of a
@@ -84,11 +114,13 @@ work item says so.
   `GIT_AUTHOR_*` or `GIT_COMMITTER_*`. Never add a `Co-Authored-By:` line for Claude, Codex or any agent (D-187).
   **Every migration, RLS change and command function is its own PR** (D-052). Keep PRs under ~400 changed
   lines where possible.
-- Review before opening (D-191): run the `reviewer` subagent on every code PR (and `security-reviewer` too for
-  auth, two-step sign-in, RLS, command functions, billing, AI safety, webhooks, uploads, secrets or CI; no review
-  agent for docs-only PRs) and fix every P0 and P1. Docs-only means every changed file is Markdown under `docs/` or
-  at the root; any change under `.claude/`, `.github/`, `scripts/`, `supabase/`, `apps/` or `packages/` is a code PR,
-  and `.claude/settings.json`, `.claude/hooks/` or `.github/workflows/` also get `security-reviewer`. Open the PR with `gh pr create` using
+- Review before opening (D-191): run `reviewer` on every code PR (and `security-reviewer` too for auth, two-step
+  sign-in, RLS, command functions, billing, AI safety, webhooks, uploads, secrets or CI; no review agent for docs-only
+  PRs) and fix every P0 and P1. Any agent can review, as a subagent or a fresh session; both follow
+  `docs/agents/prompts/` (D-212). Docs-only means every changed file is Markdown under `docs/` or at the root; any
+  change under `.agents/`, `.claude/`, `.codex/`, `.opencode/`, `.github/`, `scripts/`, `supabase/`, `apps/` or
+  `packages/` is a code PR, and the agent guardrails (`.claude/settings.json`, `.claude/hooks/`, `.agents/guard/`,
+  `.codex/`, `.opencode/`, `opencode.jsonc`) or `.github/workflows/` also get `security-reviewer`. Open the PR with `gh pr create` using
   `.github/pull_request_template.md` (a code PR as a draft first, so CI runs before the review, D-204), post the review
   report as a comment, then stop. After Gordon's review, fix every
   P0 and P1 finding (or explain in a reply why it is wrong), push, re-check the fix commits, and stop again
@@ -132,6 +164,7 @@ docs/             this kit
 
 Root scripts (`package.json`; Node 26 from `.nvmrc`, pnpm from `packageManager`):
 
+- Any session: `pnpm agent:status` (where the work stands, §0).
 - Working now (M0.1): `pnpm install`, `pnpm dev`, `pnpm build`, `pnpm lint` (ESLint, Prettier check, knip),
   `pnpm format`, `pnpm typecheck`, `pnpm test` (Vitest per package, then the lint-boundary test).
 - Supabase (M0.2), through `scripts/supabase-dev.sh`, which reaches only `veryheard-dev` (D-053): `pnpm db:link`,
@@ -142,10 +175,31 @@ Root scripts (`package.json`; Node 26 from `.nvmrc`, pnpm from `packageManager`)
 - Placeholders that fail with the work item that brings them: `pnpm api:dev`, `pnpm api:test` (M0.4); `pnpm contracts:check`, `pnpm codegen` (M0.5);
   `pnpm e2e` (M0.6); `pnpm mobile:test` (M0.7); `pnpm fn:test` (M0.8).
 
+## 7. Tools and limits (every agent)
+
+- **Guardrails**: the same rules run in every agent: `.claude/hooks/guard.mjs` through `.claude/settings.json` in
+  Claude Code, `.codex/hooks.json` and `.codex/rules/` in Codex, `.opencode/plugins/veryheard-guard.js` and
+  `opencode.jsonc` in OpenCode (D-169, D-188, D-212). A blocked call or a refused prompt is the answer: never look for
+  another way to run it; tell Gordon what you need. Codex cannot show Gordon the guard's prompt, so a step that needs
+  his approval is handed to him to run himself. Only Gordon edits the guardrails.
+- **Git and GitHub** (D-188): push your own branches (`--force-with-lease` on them is fine), open, edit, label and
+  close PRs and issues and reply to review comments without asking. Pushing to `main` or `develop`, re-running CI,
+  merging, running workflows, releases, repository settings and other GitHub API writes need Gordon: say what you
+  are about to do and why first.
+- **Supabase and Vercel, MCP or CLI**: reads run freely; every write prompts Gordon (D-211). Say in your reply what
+  it does and which project it reaches before the prompt. Inspect the dev project by default
+  (`docs/delivery/runbooks/local-setup.md`); schema changes still go through migrations.
+- **Figma MCP**: `get_design_context` and `get_screenshot` with the node IDs from the screen inventory (§2 rule 13).
+  Generated code is a reference; rebuild with our components and tokens.
+- **Library APIs**: read the docs of the installed version (`pnpm why`, `uv pip show`, `flutter pub deps`).
+- **Never**: edit generated files (`packages/api-client`, `apps/mobile/packages/api_client`, database types; change
+  the contract and run `pnpm codegen`); run `playwright install`, download browsers, Xcode platforms or iOS Simulator
+  runtimes (D-142, D-144); add `--no-verify`, disable a test, lower a threshold or widen a permission to make CI pass.
+
 ## Code Review Rules
 
-These rules are for every reviewer, the Claude Code `reviewer` and `security-reviewer` subagents (D-168, D-191),
-and for the main session, which builds to them. Reviewers report P0 and P1 only; the lines below say what counts as P1 here. Cite the rule (for example "AGENTS.md › Tenant isolation") in each
+These rules are for every reviewer, `reviewer` and `security-reviewer` in any agent (D-168, D-191, D-212), and
+for the main session, which builds to them. Reviewers report P0 and P1 only; the lines below say what counts as P1 here. Cite the rule (for example "AGENTS.md › Tenant isolation") in each
 finding. Docs: `docs/delivery/testing/README.md` lists the tests each kind of change needs.
 
 ### Severity
@@ -219,7 +273,8 @@ finding. Docs: `docs/delivery/testing/README.md` lists the tests each kind of ch
 
 - Treat as P1: a commit in the PR whose author or committer is not `Gordon <gmatsiko@byanyuma.com>` (D-186).
 - Treat as P0: a change that widens `.claude/settings.json`, weakens or removes a rule in `.claude/hooks/guard.mjs`,
-  or gives a subagent edit tools it did not have, unless Gordon wrote it or approved it in the PR.
+  weakens the Codex or OpenCode guardrails (`.agents/guard/`, `.codex/`, `.opencode/`, `opencode.jsonc`, D-212), or
+  gives a subagent edit tools it did not have, unless Gordon wrote it or approved it in the PR.
 
 ### Tests and parity
 

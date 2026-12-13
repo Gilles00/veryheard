@@ -2,7 +2,7 @@
 
 Status: TODO
 Kind: db | cmd | api | web | mobile | ai | infra | docs
-Effort: xhigh (db, RLS, commands, auth, billing, AI safety, security) | high
+Effort: xhigh (db, RLS, commands, auth, billing, AI safety, security) | high | medium (docs, small fixes); per agent in `docs/agents/README.md`
 Branch: `<type>/m<N>-<short-name>`
 Depends on: M<N>.<n>, …
 
@@ -52,3 +52,23 @@ One or two sentences: what this delivers and for whom.
 ## Open questions
 
 - Q-xxx (blocking? yes/no)
+
+## Progress
+
+Kept by whichever agent is working (Claude Code, Codex or OpenCode) and committed with every step, so any agent can
+continue after a session ends (AGENTS.md › Sessions, D-212). Steps are at most ~150 changed lines each.
+
+Agent: <who did the last step> · PR: <#n, draft, or none yet>
+
+- [ ] 1. <step>
+- [ ] 2. <step>
+
+**Next**: <the exact next action, in one line>
+
+### Questions
+
+- <question> → <Gordon's answer and date, or *waiting*>
+
+### Handoff
+
+<Only when a session stopped mid-step: what is half-done, what failed, what to try next. At most 15 lines.>

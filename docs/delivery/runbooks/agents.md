@@ -1,5 +1,9 @@
 # Claude Code agents and guardrails (D-169, D-191)
 
+> **Any agent (D-212).** Codex and OpenCode work under the same rules, state and guard as Claude Code; this runbook
+> describes the Claude Code side. Switching agents, models per agent and setup: `docs/agents/README.md`. Area rules
+> live in `docs/agents/rules/`, not `.claude/rules/`.
+
 The main Claude Code session builds every Veryheard work item itself (D-191). Two project subagents in
 `.claude/agents/` review it; each starts with a fresh context, its own instructions and read-only tools, and inherits
 the project's permission rules and the guard hook. The main session keeps the work item, the plan and every question
@@ -22,10 +26,9 @@ Flutter app has its own developer; the main session notes parity changes the mob
 main session switches to Opus (`/model opus`) at `xhigh`; it also switches to Opus whenever Sonnet fails the same step
 twice, and back to Sonnet when the risky part is done.
 
-Area instructions (what to read first, the steps for that area) live in path-scoped rules in `.claude/rules/`
-(`database.md`, `api.md`, `web.md`, `security.md`). Each loads only when Claude works on files matching its
-`paths:`, so sessions that never touch an area do not pay for its instructions. They point at `AGENTS.md`; they do
-not repeat it.
+Area instructions (what to read first, the steps for that area) live in `docs/agents/rules/` (`database.md`,
+`api.md`, `web.md`, `security.md`), read before changing files in that area by every agent (D-212). They point at
+`AGENTS.md`; they do not repeat it.
 
 ## How a work item runs
 
