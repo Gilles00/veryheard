@@ -186,7 +186,7 @@ Root scripts (`package.json`; Node 26 from `.nvmrc`, pnpm from `packageManager`)
 - **Git and GitHub** (D-188): push your own branches (`--force-with-lease` on them is fine), open, edit, label and
   close PRs and issues and reply to review comments without asking. Pushing to `main` or `develop`, re-running CI,
   merging, running workflows, releases, repository settings and other GitHub API writes need Gordon: say what you
-  are about to do and why first.
+  are about to do and why first. Never change GitHub secrets, branch protection, rulesets or environments.
 - **Supabase and Vercel, MCP or CLI**: reads run freely; every write prompts Gordon (D-211). Say in your reply what
   it does and which project it reaches before the prompt. Inspect the dev project by default
   (`docs/delivery/runbooks/local-setup.md`); schema changes still go through migrations.

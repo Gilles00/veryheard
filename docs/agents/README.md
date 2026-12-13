@@ -49,15 +49,8 @@ agent's budget instead of the builder's: Claude Code builds, Codex reviews, or t
 
 ### Claude Code
 
-Apply `docs/agents/guard-update-for-gordon.patch` yourself (agents may not touch the guard): it lets Claude Code run
-`pnpm agent:status` and the adapter tests without a prompt, and stops it from editing the Codex and OpenCode
-guardrails. Then delete the patch file in the same commit.
-
-```sh
-git apply docs/agents/guard-update-for-gordon.patch
-node --test .claude/hooks/guard.test.mjs
-git rm docs/agents/guard-update-for-gordon.patch
-```
+Nothing to set up: `.claude/settings.json` and the guard (`.claude/hooks/guard.mjs`) load with the project. They
+already stop Claude Code from editing the Codex and OpenCode guardrails.
 
 ### Codex
 

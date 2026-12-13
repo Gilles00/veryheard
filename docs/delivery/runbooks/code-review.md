@@ -23,7 +23,7 @@ A PR is **docs-only** when every changed file is Markdown under `docs/` or at th
    checklist), fixes every P0/P1 or records why a finding is wrong, and re-checks only the fix commits until none is
    left (D-190, D-191).
 3. `gh pr ready <n>` (or `gh pr create` for a docs-only PR), then post the final report: `gh pr comment <n> --body-file <report.md>`. The report starts
-   "## Review: reviewer subagent" so it is easy to find, and ends with the agent line of D-189. Stop.
+   "## Review: reviewer (<agent>)" so it is easy to find, and ends with the agent line of D-189. Stop.
 4. Gordon reviews. In the next session the agent reads his comments (`gh pr view <n> --comments`,
    `gh api repos/{owner}/{repo}/pulls/<n>/comments`), fixes or answers each with evidence, pushes, re-checks the fix
    commits, and stops.
