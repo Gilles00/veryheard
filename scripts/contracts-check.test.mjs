@@ -119,6 +119,11 @@ describe('ci.yml contracts job', () => {
   it('runs contracts:check, then the pinned oasdiff step on its bundles, failing on errors, sending nothing out', () => {
     const job = block('contracts', '  ');
     const check = job.indexOf('run: pnpm contracts:check');
+    assert.match(
+      job,
+      /\n {10}CONTRACTS_BASE_REF: origin\/\$\{\{ github\.base_ref \|\| 'develop' \}\}\n/,
+      'the base is the PR target branch, develop on pushes (D-214)',
+    );
     const oasdiff = job.search(/uses: oasdiff\/oasdiff-action\/breaking@[0-9a-f]{40} # v\d+\.\d+\.\d+\n/);
     assert.ok(check !== -1 && oasdiff > check, 'the oasdiff step runs after contracts:check');
     const step = job.slice(oasdiff);

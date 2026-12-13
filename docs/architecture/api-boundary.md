@@ -90,5 +90,5 @@ Three ways code reaches data (D-111, D-113). Anything not listed here is not all
 - `/v1` changes are additive: new endpoints, new optional fields, new enum values (clients render unknown
   values neutrally). Removing or renaming anything needs `/v2` and a deprecation window agreed with the
   mobile release plan (D-060). `Deprecation` and `Sunset` headers announce removals.
-- CI: `oasdiff breaking` against `develop`; schema drift between `drf-spectacular` output and the contract
+- CI: `oasdiff breaking` against the PR's target branch (`develop`, or `main` for hotfix and release PRs, D-214); schema drift between `drf-spectacular` output and the contract
   fails the build; generated clients must be up to date (`pnpm codegen` leaves no diff).

@@ -177,7 +177,7 @@ Root scripts (`package.json`; Node 26 from `.nvmrc`, pnpm from `packageManager`)
   for later ones) and `pnpm contracts:bundle` (one file at `build/openapi.json`, git-ignored). `pnpm codegen` (M0.5b)
   writes the whole of `packages/api-client` from that bundle; commit what it writes. `pnpm contracts:check` (M0.5c)
   runs lint, codegen (a change in `packages/api-client` fails), the drift test and the breaking-change check against
-  `CONTRACTS_BASE_REF` (default `origin/develop`); without `oasdiff` installed it says that check runs in CI.
+  `CONTRACTS_BASE_REF` (default `origin/develop`; CI uses the PR's target branch, D-214); without `oasdiff` installed it says that check runs in CI.
 - Placeholders that fail with the work item that brings them: `pnpm api:dev`, `pnpm api:test` (M0.4);
   `pnpm e2e` (M0.6); `pnpm mobile:test` (M0.7); `pnpm fn:test` (M0.8).
 

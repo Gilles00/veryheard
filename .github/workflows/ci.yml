@@ -179,7 +179,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0 # contracts:check bundles origin/develop's contract (git archive) for oasdiff
+          fetch-depth: 0 # contracts:check bundles the target branch's contract (git archive) for oasdiff
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -193,8 +193,9 @@ jobs:
       - name: Lint, generated client, drift, base bundle
         run: pnpm contracts:check
         env:
-          CONTRACTS_BASE_REF: origin/develop
-      # contracts:check bundled develop's contract into build/openapi-base.json (api-boundary.md §6, D-060).
+          # The PR's target branch: develop, or main for hotfix and release PRs; pushes compare with develop (D-214).
+          CONTRACTS_BASE_REF: origin/${{ github.base_ref || 'develop' }}
+      # contracts:check bundled the target branch's contract into build/openapi-base.json (api-boundary.md §6, D-060).
       # review: false and no token: by default the action uploads both specs to oasdiff.com and comments on the PR.
       - name: Breaking changes against develop (oasdiff)
         uses: oasdiff/oasdiff-action/breaking@4f50425ca28af94d3ece0bd23d5a59bc321eacd8 # v0.2.4
