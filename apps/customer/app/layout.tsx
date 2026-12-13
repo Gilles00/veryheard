@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { connection } from 'next/server';
 import type { ReactNode } from 'react';
 
 import { fontVariables } from '@veryheard/ui/fonts';
@@ -11,7 +12,9 @@ export const metadata: Metadata = {
   icons: { icon: 'data:,' },
 };
 
-export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: ReactNode }>): Promise<ReactNode> {
+  // Every page renders per request, so each one carries that request's CSP nonce (proxy.ts, D-129).
+  await connection();
   return (
     <html lang="en" className={fontVariables}>
       <body>{children}</body>
