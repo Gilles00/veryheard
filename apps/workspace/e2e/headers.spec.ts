@@ -29,7 +29,7 @@ test('pages carry the D-129 headers and a fresh nonce on every request @smoke', 
   expect(nonceOf(second.headers()['content-security-policy'] ?? '')).not.toBe(nonce);
   // Next puts the response's nonce on every script it renders.
   const html = await first.text();
-  const scripts = html.match(/<script\b[^>]*>/g) ?? [];
+  const scripts = html.match(/<script\b[^>]*>/gi) ?? [];
   expect(scripts.length).toBeGreaterThan(0);
   for (const tag of scripts) expect(tag).toContain(`nonce="${nonce}"`);
 });
