@@ -1,9 +1,10 @@
 // Tests for `pnpm contracts:check` (M0.5c): each stage's failure stops the check and names its fixing command; the
 // breaking-change stage compares the base bundle with oasdiff when it is installed and defers to CI otherwise.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
-import { BASE_BUNDLE, BUNDLE, check, stages } from './contracts-check.mjs';
+import { BASE_BUNDLE, BUNDLE, baseRefFrom, check, stages } from './contracts-check.mjs';
 
 const ORDER = ['lint', 'client', 'drift', 'base bundle', 'breaking'];
 
@@ -91,5 +92,64 @@ describe('contracts:check', () => {
     assert.equal(failed, null);
     assert.ok(!calls.some(isCmd('oasdiff')));
     assert.ok(logs.some((line) => /oasdiff is not installed here: .* runs in CI/.test(line)));
+  });
+});
+
+describe('CONTRACTS_BASE_REF', () => {
+  it('defaults to origin/develop and refuses a value git would read as an option', () => {
+    assert.equal(baseRefFrom({}), 'origin/develop');
+    assert.equal(baseRefFrom({ CONTRACTS_BASE_REF: 'origin/main' }), 'origin/main');
+    assert.throws(() => baseRefFrom({ CONTRACTS_BASE_REF: '--output=/tmp/x' }), /not a git ref/);
+  });
+});
+
+// In CI the script's breaking stage defers to the workflow, so the workflow step itself is pinned here. Text checks
+// only, like deploy-tools-lock.test.mjs: no YAML package needed.
+describe('ci.yml contracts job', () => {
+  const ci = readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8');
+  /** A top-level job (two-space key) or a paths-filter list (twelve-space key), up to the next key at that depth. */
+  const block = (key, indent) => {
+    const start = ci.indexOf(`\n${indent}${key}:\n`);
+    assert.notEqual(start, -1, `${key} is missing from ci.yml`);
+    const rest = ci.slice(start + 1);
+    const next = rest.slice(1).search(new RegExp(`\\n${indent}\\S`));
+    return next === -1 ? rest : rest.slice(0, next + 1);
+  };
+
+  it('runs contracts:check, then the pinned oasdiff step on its bundles, failing on errors, sending nothing out', () => {
+    const job = block('contracts', '  ');
+    const check = job.indexOf('run: pnpm contracts:check');
+    const oasdiff = job.search(/uses: oasdiff\/oasdiff-action\/breaking@[0-9a-f]{40} # v\d+\.\d+\.\d+\n/);
+    assert.ok(check !== -1 && oasdiff > check, 'the oasdiff step runs after contracts:check');
+    const step = job.slice(oasdiff);
+    for (const line of [
+      `base: ${BASE_BUNDLE}`,
+      `revision: ${BUNDLE}`,
+      'fail-on: ERR',
+      'review: false',
+      "github-token: ''",
+    ]) {
+      assert.ok(step.includes(`\n          ${line}\n`), `oasdiff step: ${line}`);
+    }
+  });
+
+  it('runs on changes to the contract, the API, the client and everything the check runs', () => {
+    const filter = block('contracts', '            ');
+    for (const path of [
+      'docs/contracts/**',
+      'apps/api/**',
+      'packages/api-client/**',
+      'scripts/contracts-check.mjs',
+      'redocly.yaml',
+      'scripts/redocly-plugin.mjs',
+      'scripts/codegen/**',
+      'package.json',
+      'pnpm-lock.yaml',
+      'tsconfig.base.json',
+      '.nvmrc',
+      '.github/workflows/ci.yml',
+    ]) {
+      assert.ok(filter.includes(`- '${path}'`), `contracts filter: ${path}`);
+    }
   });
 });

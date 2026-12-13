@@ -96,6 +96,9 @@ jobs:
               - 'scripts/codegen/**'
               - 'package.json'
               - 'pnpm-lock.yaml'
+              - 'tsconfig.base.json' # codegen compiles packages/api-client/dist with it
+              - '.nvmrc'
+              - '.github/workflows/ci.yml' # the oasdiff step below
             db:
               - 'supabase/migrations/**'
               - 'supabase/tests/**'
@@ -176,7 +179,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0 # oasdiff compares with origin/develop
+          fetch-depth: 0 # contracts:check bundles origin/develop's contract (git archive) for oasdiff
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:

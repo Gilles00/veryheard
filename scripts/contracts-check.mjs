@@ -76,6 +76,13 @@ export function stages({ baseRef, hasOasdiff, tmp }) {
   ];
 }
 
+/** The base ref from the environment; a leading `-` would read as an option to git. */
+export function baseRefFrom(env) {
+  const ref = env.CONTRACTS_BASE_REF || 'origin/develop';
+  if (ref.startsWith('-')) throw new Error(`CONTRACTS_BASE_REF is not a git ref: ${ref}`);
+  return ref;
+}
+
 /** Runs a command from the repository root (or `cwd` below it); output streams unless captured. */
 export function spawnRunner({ cmd, args, cwd, capture }) {
   const result = spawnSync(cmd, args, {
@@ -110,8 +117,7 @@ export function check(list, { run = spawnRunner, log = console.log, error = cons
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const baseRef = process.env.CONTRACTS_BASE_REF || 'origin/develop';
-  if (baseRef.startsWith('-')) throw new Error(`CONTRACTS_BASE_REF is not a git ref: ${baseRef}`);
+  const baseRef = baseRefFrom(process.env);
   const hasOasdiff = spawnSync('oasdiff', ['--version'], { stdio: 'ignore' }).status === 0;
   mkdirSync(join(ROOT, 'build'), { recursive: true });
   const tmp = mkdtempSync(join(tmpdir(), 'vh-contracts-base-'));
