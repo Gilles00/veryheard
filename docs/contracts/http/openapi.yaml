@@ -21,21 +21,35 @@ security:
   - bearer: []
 tags:
   - name: public
+    description: Signed-out reads and actions under `/v1/public/*`, and `/v1/health`.
   - name: me
+    description: 'The signed-in person: profile, security, sessions, recovery, devices and data rights.'
   - name: companies
+    description: Company profiles, search and reports for customers.
   - name: conversations
+    description: Customer conversations and their public messages.
   - name: uploads
+    description: Upload intents, confirmation and attachment downloads through signed URLs.
   - name: cases
+    description: The customer's cases.
   - name: notifications
+    description: In-app notifications for every signed-in person.
   - name: ai
+    description: Veryheard AI sessions, turns and case drafts for customers.
   - name: knowledge
+    description: A company's knowledge articles and collections, which its AI agents answer from.
   - name: claims
+    description: Claiming a company page.
   - name: workspace
+    description: A company's workspace under `/v1/orgs/{org_id}/*`.
   - name: work-mode
     description: Workspace operations also used by staff work mode in the Veryheard app (D-102).
   - name: billing
+    description: A company's plan and usage, Stripe Checkout and the Stripe Customer Portal.
   - name: widget
+    description: The website widget.
   - name: platform
+    description: The platform console.
 paths:
   /v1/health:
     $ref: ./paths/public.yaml#/health

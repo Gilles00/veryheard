@@ -21,6 +21,7 @@ Boundary rules: `docs/architecture/api-boundary.md`. Internal endpoints: `intern
 | Versioning | Additive changes only within `/v1`; unknown fields and enum values must be ignored or shown neutrally by clients (`x-extensible-enum`) |
 | Streaming | AI turns: `text/event-stream` (events `status`, `delta`, `card`, `done`, `error`) |
 | Caching | `ETag` on public company pages and app config; `Cache-Control: no-store` on everything authenticated |
+| Commands | Every write (`post`, `put`, `patch`, `delete`) names the SQL command function it calls in `x-command` (`app.<name>`, D-113), or says in `x-command-reason` why it has none (for example a write that only calls Supabase Auth or a provider). Every operation has `x-milestone`, and every secured operation lists `401`. `pnpm contracts:lint` enforces these: errors for M0 and M1 operations, warnings for later milestones until their work items fix them |
 
 ## Error codes
 

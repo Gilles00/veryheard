@@ -173,6 +173,8 @@ Root scripts (`package.json`; Node 26 from `.nvmrc`, pnpm from `packageManager`)
   terminal only. pgTAP runs in CI's `db` job, not on this machine: `pnpm db:test` says so unless Docker runs (D-195).
   `pnpm db:role-password veryheard_api` is also Gordon's alone: it prints a new password and its SCRAM statement
   (D-198); agents never run it.
+- Contracts (M0.5a): `pnpm contracts:lint` (Redocly with `redocly.yaml`; errors for M0 and M1 operations, warnings
+  for later ones) and `pnpm contracts:bundle` (one file at `build/openapi.json`, git-ignored).
 - Placeholders that fail with the work item that brings them: `pnpm api:dev`, `pnpm api:test` (M0.4); `pnpm codegen` (M0.5b), `pnpm contracts:check` (M0.5c);
   `pnpm e2e` (M0.6); `pnpm mobile:test` (M0.7); `pnpm fn:test` (M0.8).
 
