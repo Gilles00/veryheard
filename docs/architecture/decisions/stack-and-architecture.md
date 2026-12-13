@@ -58,9 +58,9 @@ not prerequisites**: nothing waits for them to start. The PR named in *Recorded 
 marks it here and says so in its description; Gordon approves it by merging. Only a fallback that changes D-110,
 D-113 or D-125 also gets a new decision row. Each fallback is **DEFAULT** until Gordon confirms it.
 
-Status on 2026-12-08: **three of four ran** (M0.4). (a) and (b) pass; (c) passes for the stream itself, and records
-that a client closing the stream does not stop the server on Vercel (see its row); **(d) has not been run** and M0.4
-stays open until it is. No fallback was taken. The runs used the `spike/m0-api` branch's Vercel previews in `dub1`
+Status on 2026-12-13 (M0.4): (a) and (b) pass; (c) passes for the stream itself, and records that a client closing
+the stream does not stop the server on Vercel (see its row); in (d) the warm reads are within the bar, but **the cold
+start has not been run**, and M0.4 stays open until it is. No fallback was taken. The runs used the `spike/m0-api` branch's Vercel previews in `dub1`
 (the spike endpoints are in that branch's commits `470d7f5` to `344cd5b`; `344cd5b` is the ASGI try of (c)), reading `veryheard-dev` (D-202), measured from Gordon's Mac (no
 client in Europe or on the US East coast, D-202 point 3); this Mac's provider DNS refuses `vercel.app`, so the scripts
 resolve the preview through public DNS-over-HTTPS (Gordon, 2026-12-07). Scripts: `apps/api/tests/spikes/`.
@@ -213,7 +213,12 @@ the drift check and the contract stay clean.
   keep Fluid compute on. If p95 still misses the SLO, the result records the gap and a work item; changing the
   region or the runtime is a new decision with Gordon (D-125).
 - **Recorded by**: M0.4; writes repeated in M1.3.
-- **Result**: *Not run.* The script (`latency.py warm` and `cold`) is merged; no run has been recorded yet (Gordon,
-  2026-12-08). M0.4 stays open until this row has its numbers.
+- **Result**: **Warm: within the bar; cold start: not run.**
+  - Warm (`latency.py warm`, `Server-Timing` at the API, 2026-12-07): reads p95 **24–29 ms** for `GET /v1/health` and
+    **12–13 ms** for `/v1/_spike/whoami` (a read through the role switch), against the 300 ms bar. The numbers are
+    copied from PR #15's description; the raw output was not saved, and p50, p99, the client-side times and which
+    request rate gave which figure were not recorded (Gordon, 2026-12-13).
+  - Not yet recorded: the cold start (`latency.py cold`, 10 samples after 30 minutes idle), the memory setting, Fluid
+    compute, the bundle size and the slowest imports. M0.4 stays open until they are in.
 - **What works**: —
 - **Fallback taken**: —
