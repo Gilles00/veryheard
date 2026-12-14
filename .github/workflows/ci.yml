@@ -313,6 +313,8 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      # No secret, service key or server-only variable in any app's browser build (M0.6d, D-221).
+      - run: pnpm check:bundles
       # Browser smoke tests skip until the root script exists (M0.6 adds it with Playwright), as in nightly.yml.
       - id: smoke
         run: |
