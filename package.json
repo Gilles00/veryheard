@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "turbo run dev",
     "build": "turbo run build",
+    "check:bundles": "node scripts/check-client-bundles.mjs",
     "lint": "eslint . --max-warnings 0 && prettier --check . && knip",
     "format": "prettier --write .",
     "typecheck": "turbo run typecheck",

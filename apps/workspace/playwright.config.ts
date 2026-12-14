@@ -38,6 +38,11 @@ export default defineConfig({
     command: process.env.CI ? 'pnpm start' : 'pnpm dev',
     url: origin,
     reuseExistingServer: !process.env.CI,
-    env: { API_BASE_URL: process.env.API_BASE_URL ?? 'http://127.0.0.1:8000' },
+    // No test signs in yet, so the Supabase values are placeholders nothing calls (D-221).
+    env: {
+      API_BASE_URL: process.env.API_BASE_URL ?? 'http://127.0.0.1:8000',
+      NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL ?? 'http://127.0.0.1:54321',
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? 'sb_publishable_e2e',
+    },
   },
 });
