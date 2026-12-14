@@ -78,6 +78,15 @@ describe('apiClientForUser', () => {
     auth.jwksDown();
     const token = await auth.token(auth.claims());
     expect(await authorizationSent(auth, [sessionCookie(auth.session(token))])).toBeNull();
+    // It failed because the keys could not be fetched, not because of a key left over from another test.
+    expect(auth.jwksRequests).toBeGreaterThan(0);
+  });
+
+  it('verifies against the signing keys, fetched for this project', async () => {
+    const auth = await fakeAuth();
+    const token = await auth.token(auth.claims());
+    expect(await authorizationSent(auth, [sessionCookie(auth.session(token))])).toBe(`Bearer ${token}`);
+    expect(auth.jwksRequests).toBe(1);
   });
 });
 

@@ -8,7 +8,6 @@ export const STORAGE_KEY = 'sb-testref-auth-token';
 type Claims = Record<string, unknown>;
 type Header = Record<string, unknown>;
 
-const KID = 'test-signing-key';
 const ES256 = { name: 'ECDSA', hash: 'SHA-256' } as const;
 const b64url = (data: Uint8Array | string): string => Buffer.from(data).toString('base64url');
 const json = (status: number, body: unknown): Response =>
@@ -45,6 +44,8 @@ export interface FakeAuth {
   /** From now on a refresh succeeds and returns a new session; `refreshes` counts them. */
   allowRefresh(): void;
   readonly refreshes: number;
+  /** How often the JWKS was requested. */
+  readonly jwksRequests: number;
 }
 
 const now = (): number => Math.floor(Date.now() / 1000);
@@ -53,8 +54,12 @@ const USER_ID = '6f1c2b0e-9d4a-4c7e-8f3b-2a5d7e9c1b40';
 export async function fakeAuth(): Promise<FakeAuth> {
   const project = await newKeyPair();
   const other = await newKeyPair();
-  const jwk = { ...(await crypto.subtle.exportKey('jwk', project.publicKey)), kid: KID, alg: 'ES256', use: 'sig' };
+  // auth-js caches the JWKS per project for 10 minutes, across clients. A key id of its own per fake server keeps one
+  // test from verifying against a key an earlier test left in that cache.
+  const kid = `test-key-${crypto.randomUUID()}`;
+  const jwk = { ...(await crypto.subtle.exportKey('jwk', project.publicKey)), kid, alg: 'ES256', use: 'sig' };
   let serveJwks = true;
+  let jwksRequests = 0;
   let refreshable = false;
   let refreshes = 0;
 
@@ -74,7 +79,7 @@ export async function fakeAuth(): Promise<FakeAuth> {
     signJwt(options.otherKey ? other.privateKey : project.privateKey, body, {
       alg: 'ES256',
       typ: 'JWT',
-      kid: KID,
+      kid,
       ...options.header,
     });
   const session = (accessToken: string, expiresAt?: number): Session => {
@@ -107,6 +112,7 @@ export async function fakeAuth(): Promise<FakeAuth> {
     const request = new Request(input, init);
     const path = new URL(request.url).pathname;
     if (path === '/auth/v1/.well-known/jwks.json') {
+      jwksRequests += 1;
       return serveJwks ? json(200, { keys: [jwk] }) : json(503, { message: 'unavailable' });
     }
     if (path === '/auth/v1/user') {
@@ -134,6 +140,9 @@ export async function fakeAuth(): Promise<FakeAuth> {
     },
     allowRefresh: () => {
       refreshable = true;
+    },
+    get jwksRequests() {
+      return jwksRequests;
     },
     get refreshes() {
       return refreshes;
