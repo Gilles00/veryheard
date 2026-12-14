@@ -40,3 +40,43 @@ export function createSessionClient(options: SessionClientOptions) {
 }
 
 export type SessionClient = ReturnType<typeof createSessionClient>;
+
+type CookieToSet = Parameters<SetAllCookies>[0][number];
+
+export interface RefreshedSession {
+  /** Cookies the response must set: the refreshed session, or removals when it ended. */
+  readonly cookies: readonly CookieToSet[];
+  /** Headers `@supabase/ssr` asks for beside them (a response that sets cookies is never cached). */
+  readonly headers: Readonly<Record<string, string>>;
+}
+
+/**
+ * For `proxy.ts`, once per request before anything renders: refreshes the session when it has expired, writes the new
+ * cookies into the request (so server code sees them) and returns what the response must carry. It decides nothing
+ * about access; server code verifies the token before using it (`@veryheard/core/api/server`).
+ */
+export async function refreshSession(
+  options: Omit<SessionClientOptions, 'cookies'> & {
+    readonly request: { getAll(): { name: string; value: string }[]; set(name: string, value: string): unknown };
+  },
+): Promise<RefreshedSession> {
+  const cookies: CookieToSet[] = [];
+  const headers: Record<string, string> = {};
+  const supabase = createSessionClient({
+    ...options,
+    cookies: {
+      getAll: () => options.request.getAll(),
+      setAll: (list, extra) => {
+        for (const { name, value } of list) options.request.set(name, value);
+        cookies.push(...list);
+        Object.assign(headers, extra);
+      },
+    },
+  });
+  try {
+    await supabase.auth.getClaims();
+  } catch {
+    // getClaims throws, rather than returning an error, on some malformed tokens; the request goes on unsigned-in.
+  }
+  return { cookies, headers };
+}
