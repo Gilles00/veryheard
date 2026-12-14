@@ -53,3 +53,19 @@ test('finds the value of a server-only variable that is set, in any file, and ne
 test('ignores short or empty values, which would match by chance', () => {
   assert.deepEqual(scan(build({ 'chunks/app.js': 'abc' }), { OTP_PEPPER: 'abc', CRON_SECRET: '' }), []);
 });
+
+// Prerendered pages (`.next/server/app`): a server value passed as a prop lands in their HTML or RSC payload.
+const prerendered = { names: false, only: /\.(?:html|rsc|body)$/ };
+
+test('finds a secret or a server-only value in a prerendered page or RSC payload', () => {
+  const secret = 'internal-pepper-value-123';
+  const dir = build({ 'page.rsc': `1:["$","p",null,{"k":"${secret}"}]`, 'page.html': '{"role":"service_role"}' });
+  const kinds = scan(dir, { OTP_PEPPER: secret }, prerendered).map((finding) => finding.kind);
+  assert.deepEqual(kinds.sort(), ['the service_role key or claim', 'the value of OTP_PEPPER']);
+});
+
+test('in prerendered output, skips server code and allows variable names', () => {
+  const secretKey = ['sb', 'secret', 'abc123'].join('_');
+  const dir = build({ 'page.js': `x="${secretKey}"`, 'page.html': 'API_BASE_URL is server-only' });
+  assert.deepEqual(scan(dir, {}, prerendered), []);
+});
