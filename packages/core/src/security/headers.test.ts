@@ -34,8 +34,16 @@ describe('contentSecurityPolicy', () => {
 
   it('never allows inline scripts, and eval only in next dev', () => {
     for (const options of [{}, { turnstile: true, stripe: true, maps: true }, { dev: true }]) {
+      expect(directives(contentSecurityPolicy(nonce, options)).get('script-src')).not.toContain("'unsafe-inline'");
+    }
+    // Outside `next dev` nothing inline is allowed, styles included.
+    for (const options of [{}, { turnstile: true, stripe: true, maps: true }]) {
       expect(contentSecurityPolicy(nonce, options)).not.toContain('unsafe-inline');
     }
+    expect(directives(contentSecurityPolicy(nonce, { dev: true })).get('style-src')).toEqual([
+      "'self'",
+      "'unsafe-inline'",
+    ]);
     expect(contentSecurityPolicy(nonce)).not.toContain('unsafe-eval');
     expect(directives(contentSecurityPolicy(nonce, { dev: true })).get('script-src')).toContain("'unsafe-eval'");
   });
