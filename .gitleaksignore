@@ -1,0 +1,6 @@
+# gitleaks findings checked by hand and confirmed not to be secrets (AGENTS.md rule 9). One fingerprint per line,
+# exactly as gitleaks prints it, with the reason above it and Gordon's approval in the PR; never a pattern or a file.
+
+# #45 (M0.6g): a test UUID sent as `idempotency-key` in forward.test.ts, read as a generic API key. Approved by
+# Gordon, 2026-12-24; the test now uses a low-entropy UUID.
+5e80da5bf1945ca3ac93bc728383281e9e9fef86:packages/core/src/api/forward.test.ts:generic-api-key:198

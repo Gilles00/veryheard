@@ -195,7 +195,7 @@ describe('forwardToApi: what the API is sent', () => {
         accept: 'application/json',
         'accept-language': 'en-GB',
         'content-type': 'application/json',
-        'idempotency-key': '0d9d5c7e-2f0c-4a53-9b7e-3c1f5a8e6b21',
+        'idempotency-key': '00000000-0000-4000-8000-000000000001',
         'cf-turnstile-token': 'turnstile-token',
         cookie: 'sb-testref-auth-token=x; other=y',
         referer: `${APP}/o/acme`,
