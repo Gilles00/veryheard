@@ -36,7 +36,6 @@ coverage/
 .eslintcache
 playwright-report/
 test-results/
-tests/safari/.artifacts/
 *.tsbuildinfo
 
 # Python

@@ -1,7 +1,6 @@
 // Minimal W3C WebDriver client for Apple's safaridriver (D-144).
 // No npm packages: Node's fetch and child_process only. Erasable TypeScript, so `node --test` runs it as is.
 import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
-import { mkdir, writeFile } from 'node:fs/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 export type Target = 'mac' | 'iphone';
@@ -12,7 +11,6 @@ const CAPABILITIES: Record<Target, Json> = {
   iphone: { browserName: 'safari', platformName: 'iOS', 'safari:useSimulator': true, 'safari:deviceType': 'iPhone' },
 };
 const MAC_WINDOW = { width: 1440, height: 900 };
-const ARTIFACTS = new URL('./.artifacts/', import.meta.url);
 
 const PRODUCTION_HOSTS = [
   'veryheard.com',
@@ -145,11 +143,14 @@ export class Session {
     throw new Error(`Condition not met within ${String(timeoutMs)} ms`);
   }
 
-  /** PNG in tests/safari/.artifacts/ (git-ignored, overwritten on every run). */
-  async screenshot(name: string): Promise<void> {
-    const png = await this.cmd<string>('GET', '/screenshot');
-    await mkdir(ARTIFACTS, { recursive: true });
-    await writeFile(new URL(`${name}.png`, ARTIFACTS), Buffer.from(png, 'base64'));
+  /**
+   * Where the page is, for a failure message: its URL and title. No screenshot is saved: writing what the driver
+   * returns over HTTP to disk is a CodeQL finding (js/http-to-file-access), and the runs are watched (D-228).
+   */
+  async where(): Promise<string> {
+    const url = await this.cmd<string>('GET', '/url').catch(() => 'unknown URL');
+    const title = await this.title().catch(() => 'unknown title');
+    return `${url} (${title})`;
   }
 
   async quit(): Promise<void> {

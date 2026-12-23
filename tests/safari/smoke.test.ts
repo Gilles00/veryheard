@@ -10,8 +10,7 @@ for (const target of targets()) {
       assert.match(await safari.title(), /Veryheard/);
       await safari.find('main');
     } catch (err) {
-      await safari.screenshot(`home-${target}`);
-      throw err;
+      throw new Error(`Failed at ${await safari.where()}`, { cause: err });
     } finally {
       await safari.quit();
     }

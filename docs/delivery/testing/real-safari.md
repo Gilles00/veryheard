@@ -12,7 +12,7 @@ everything else stays in Playwright (`browser-tests.md`).
   are denied in `.claude/settings.json` (M0.0).
 - **No npm packages.** The client below is about 200 lines on Node's built-in `fetch` and test runner. WebdriverIO
   was measured at about 130 MB of packages, so it is not used.
-- **Screenshots** of failures go to `tests/safari/.artifacts/` (git-ignored, overwritten on every run).
+- **No screenshots** (D-228): a failing test names the page's URL and title; the Safari window is on screen while it runs.
 
 ## Privacy
 
@@ -29,6 +29,8 @@ a private window, and cannot read your history, AutoFill data or saved passwords
    runs are skipped; do not download one for this.
 3. If the iPhone session is refused, open the Simulator's Settings → Safari → Advanced and turn on **Web
    Inspector** and **Remote Automation** (the settings Apple lists for iPhones).
+4. If the Mac session times out ("timed out while connecting to a Safari instance") just after automation was turned
+   on, quit Safari (⌘Q) and run again. In M0.6e the first Mac runs timed out this way and every later one passed.
 
 ## Running
 
@@ -67,7 +69,7 @@ stripping): erasable TypeScript only (no enums, no parameter properties, `.ts` e
 
 - Find elements the way a person does: `findByText`, `findByLabel`. Use `find('[data-testid=…]')` only when nothing
   visible identifies the element.
-- Each test starts and quits its own session and saves a screenshot when it fails.
+- Each test starts and quits its own session and, when it fails, reports where the page was (`where()`).
 - Test accounts use `@veryheard.test` addresses (`E2E_TEST_PASSWORD`).
 
 ## Reference client
@@ -75,10 +77,11 @@ stripping): erasable TypeScript only (no enums, no parameter properties, `.ts` e
 M0.6e copied these files into `tests/safari/`, which is now the source: change the code there and this copy with it.
 The copy had to pass the repository's strict type checks and lint (`tests/safari/tsconfig.json`, also run by
 `pnpm typecheck`), so it differs from the first draft in a few lines: typed JSON, no `undefined` request body, an error
-when no element is found, `String()` in template literals, `void test(…)`, and only what tests use is exported. The
+when no element is found, `String()` in template literals, `void test(…)`, only what tests use is exported, and
+no screenshots (D-228). The
 WebDriver calls were checked against ChromeDriver, which speaks the same W3C protocol; the Safari capabilities follow
-Apple's documentation. In M0.6e the client started `safaridriver` on the Mac, which refused the session until remote
-automation is on (setup step 1); the first real run is M0.6e step 8b.
+Apple's documentation. First real run (M0.6e, 2026-12-24): the customer home passed in Mac Safari 27.2 and in the
+iPhone Simulator (iOS 27.2), twice in a row.
 
 `tests/safari/package.json` (no dependencies):
 
@@ -95,7 +98,6 @@ automation is on (setup step 1); the first real run is M0.6e step 8b.
 // Minimal W3C WebDriver client for Apple's safaridriver (D-144).
 // No npm packages: Node's fetch and child_process only. Erasable TypeScript, so `node --test` runs it as is.
 import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
-import { mkdir, writeFile } from 'node:fs/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 export type Target = 'mac' | 'iphone';
@@ -106,7 +108,6 @@ const CAPABILITIES: Record<Target, Json> = {
   iphone: { browserName: 'safari', platformName: 'iOS', 'safari:useSimulator': true, 'safari:deviceType': 'iPhone' },
 };
 const MAC_WINDOW = { width: 1440, height: 900 };
-const ARTIFACTS = new URL('./.artifacts/', import.meta.url);
 
 const PRODUCTION_HOSTS = [
   'veryheard.com',
@@ -239,11 +240,14 @@ export class Session {
     throw new Error(`Condition not met within ${String(timeoutMs)} ms`);
   }
 
-  /** PNG in tests/safari/.artifacts/ (git-ignored, overwritten on every run). */
-  async screenshot(name: string): Promise<void> {
-    const png = await this.cmd<string>('GET', '/screenshot');
-    await mkdir(ARTIFACTS, { recursive: true });
-    await writeFile(new URL(`${name}.png`, ARTIFACTS), Buffer.from(png, 'base64'));
+  /**
+   * Where the page is, for a failure message: its URL and title. No screenshot is saved: writing what the driver
+   * returns over HTTP to disk is a CodeQL finding (js/http-to-file-access), and the runs are watched (D-228).
+   */
+  async where(): Promise<string> {
+    const url = await this.cmd<string>('GET', '/url').catch(() => 'unknown URL');
+    const title = await this.title().catch(() => 'unknown title');
+    return `${url} (${title})`;
   }
 
   async quit(): Promise<void> {
@@ -312,8 +316,7 @@ for (const target of targets()) {
       assert.match(await safari.title(), /Veryheard/);
       await safari.find('main');
     } catch (err) {
-      await safari.screenshot(`home-${target}`);
-      throw err;
+      throw new Error(`Failed at ${await safari.where()}`, { cause: err });
     } finally {
       await safari.quit();
     }
