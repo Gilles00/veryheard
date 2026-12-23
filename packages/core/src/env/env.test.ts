@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { defineEnv, EnvError, origin, PUBLIC_NAMES, text, url } from './index.ts';
+import { defineEnv, EnvError, origin, PUBLIC_NAMES, publishableKey, text, url } from './index.ts';
 
 const env = defineEnv({
   server: { API_BASE_URL: origin(), SECRET: text() },
@@ -112,5 +112,16 @@ describe('defineEnv', () => {
     const shape = Object.fromEntries(PUBLIC_NAMES.map((name) => [name, text()]));
     const source = Object.fromEntries(PUBLIC_NAMES.map((name) => [name, 'value']));
     expect(defineEnv({ server: {}, public: shape }).parse(source).public).toEqual(source);
+  });
+});
+
+describe('publishableKey', () => {
+  it('accepts only a publishable key, never a secret key or a legacy JWT key', () => {
+    expect(publishableKey().safeParse('sb_publishable_abc123').success).toBe(true);
+    // The fake secret key is built at run time, so secret scanners see no secret-shaped literal in a fake value.
+    const rejected = [['sb', 'secret', 'abc123'].join('_'), 'eyJhbGciOiJIUzI1NiJ9.e30.x', '', ' '];
+    for (const value of rejected) {
+      expect(publishableKey().safeParse(value).success).toBe(false);
+    }
   });
 });

@@ -3,7 +3,10 @@
 
 /** Third-party sources a page may switch on (D-129). None is on by default. */
 export interface CspOptions {
-  /** `next dev` only: React rebuilds server error stacks with `eval` there. Never true in a build. */
+  /**
+   * `next dev` only, never true in a build: React rebuilds server error stacks with `eval`, and the dev server adds
+   * `<style>` elements without a nonce, so styles allow inline there (a nonce would make browsers ignore that).
+   */
   readonly dev?: boolean;
   /** Cloudflare Turnstile (D-120). */
   readonly turnstile?: boolean;
@@ -61,7 +64,7 @@ export function contentSecurityPolicy(nonce: string, options: CspOptions = {}): 
   const policy: Record<Directive, string[]> = {
     'default-src': ["'self'"],
     'script-src': ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", ...(options.dev ? ["'unsafe-eval'"] : [])],
-    'style-src': ["'self'", `'nonce-${nonce}'`],
+    'style-src': ["'self'", options.dev ? "'unsafe-inline'" : `'nonce-${nonce}'`],
     // `data:` keeps the empty icon each layout declares until a brand icon exists (M0.6b).
     'img-src': ["'self'", 'data:', 'blob:'],
     'font-src': ["'self'"],

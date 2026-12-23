@@ -21,9 +21,9 @@ test('pages carry the D-129 headers and a fresh nonce on every request @smoke', 
   expect(csp).toContain("default-src 'self'");
   expect(csp).toContain("frame-ancestors 'none'");
   expect(csp).toMatch(/script-src 'self' 'nonce-[A-Za-z0-9+/]{22}==' 'strict-dynamic'/);
-  expect(csp).not.toContain('unsafe-inline');
-  // `next dev` needs eval; the built app (CI runs it) must not allow it.
-  if (process.env.CI) expect(csp).not.toContain('unsafe-eval');
+  expect(/script-src [^;]*/.exec(csp)?.[0]).not.toContain('unsafe-inline');
+  // `next dev` needs eval and inline styles; the built app (CI runs it) allows neither.
+  if (process.env.CI) expect(csp).not.toMatch(/unsafe-eval|unsafe-inline/);
 
   const nonce = nonceOf(csp);
   expect(nonceOf(second.headers()['content-security-policy'] ?? '')).not.toBe(nonce);
@@ -32,6 +32,31 @@ test('pages carry the D-129 headers and a fresh nonce on every request @smoke', 
   const scripts = html.match(/<script\b[^>]*>/gi) ?? [];
   expect(scripts.length).toBeGreaterThan(0);
   for (const tag of scripts) expect(tag).toContain(`nonce="${nonce}"`);
+});
+
+// proxy.ts refreshes the Supabase session on every request (D-221). No test signs in yet, so these use no real session.
+const sessionCookieName = `sb-${new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? 'http://127.0.0.1:54321').hostname.split('.')[0] ?? ''}-auth-token`;
+const encode = (value: unknown): string => Buffer.from(JSON.stringify(value)).toString('base64url');
+
+test('the session refresh sets no cookie without a session and survives a broken one @smoke', async ({ request }) => {
+  const anonymous = await request.get('/');
+  expect(anonymous.status()).toBe(200);
+  expect(anonymous.headersArray().filter((h) => h.name.toLowerCase() === 'set-cookie')).toEqual([]);
+
+  const forged = `${encode({ alg: 'none', typ: 'JWT' })}.${encode({ sub: 'x', exp: 4102444800 })}.`;
+  const broken = [
+    'base64-bm90IGpzb24',
+    `base64-${encode({ access_token: forged, refresh_token: 'x', expires_at: 4102444800, token_type: 'bearer' })}`,
+  ];
+  for (const value of broken) {
+    const response = await request.get('/', { headers: { cookie: `${sessionCookieName}=${value}` } });
+    expect(response.status()).toBe(200);
+    expect(nonceOf(response.headers()['content-security-policy'] ?? '')).not.toBe('');
+    // Whatever the refresh writes back stays out of page scripts.
+    for (const { name, value: cookie } of response.headersArray()) {
+      if (name.toLowerCase() === 'set-cookie') expect(cookie).toMatch(/HttpOnly/i);
+    }
+  }
 });
 
 test('static files carry the headers that do not need a nonce @smoke', async ({ request, page }) => {
