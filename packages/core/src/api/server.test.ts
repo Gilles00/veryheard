@@ -5,19 +5,22 @@ import { describe, expect, it } from 'vitest';
 
 import { fakeAuth, PUBLISHABLE_KEY, sessionCookie, SUPABASE_URL, type FakeAuth } from '../supabase/fake-auth.ts';
 import { createSessionClient } from '../supabase/index.ts';
-import { apiClientForUser } from './for-user.ts';
+import { apiClientForUser, verifiedApiClient } from './for-user.ts';
 
 type Cookie = { name: string; value: string };
 
-/** Calls `getMe` as the user held in `cookies` and returns the Authorization header the API received. */
-async function authorizationSent(auth: FakeAuth, cookies: Cookie[]): Promise<string | null> {
-  const supabase = createSessionClient({
+const sessionOf = (auth: FakeAuth, cookies: Cookie[]) =>
+  createSessionClient({
     app: 'workspace',
     url: SUPABASE_URL,
     publishableKey: PUBLISHABLE_KEY,
     fetch: auth.fetch,
     cookies: { getAll: () => cookies, setAll: () => undefined },
   });
+
+/** Calls `getMe` as the user held in `cookies` and returns the Authorization header the API received. */
+async function authorizationSent(auth: FakeAuth, cookies: Cookie[]): Promise<string | null> {
+  const supabase = sessionOf(auth, cookies);
   const seen: (string | null)[] = [];
   const client = await apiClientForUser(supabase, {
     baseUrl: 'https://api.test',
@@ -87,6 +90,34 @@ describe('apiClientForUser', () => {
     const token = await auth.token(auth.claims());
     expect(await authorizationSent(auth, [sessionCookie(auth.session(token))])).toBe(`Bearer ${token}`);
     expect(auth.jwksRequests).toBe(1);
+  });
+});
+
+// The route guards (M0.6f) tell "no verified session" (sign in) apart from "signed in" (ask getMe).
+describe('verifiedApiClient', () => {
+  it('is null without a session or with a forged, expired or unverifiable token', async () => {
+    const auth = await fakeAuth();
+    const forged = await auth.token(auth.claims(), { otherKey: true });
+    const expired = await auth.token(auth.claims({ exp: now() - 60 }));
+    for (const cookies of [[], [sessionCookie(auth.session(forged))], [sessionCookie(auth.session(expired))]]) {
+      expect(await verifiedApiClient(sessionOf(auth, cookies), { baseUrl: 'https://api.test' })).toBeNull();
+    }
+  });
+
+  it("sends a verified user's token", async () => {
+    const auth = await fakeAuth();
+    const token = await auth.token(auth.claims());
+    const seen: (string | null)[] = [];
+    const client = await verifiedApiClient(sessionOf(auth, [sessionCookie(auth.session(token))]), {
+      baseUrl: 'https://api.test',
+      fetch: (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+        seen.push(new Request(input, init).headers.get('authorization'));
+        return Promise.resolve(new Response('{}', { status: 401, headers: { 'content-type': 'application/json' } }));
+      },
+    });
+    expect(client).not.toBeNull();
+    if (client) await getMe({ client });
+    expect(seen).toEqual([`Bearer ${token}`]);
   });
 });
 
