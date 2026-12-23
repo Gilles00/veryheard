@@ -16,7 +16,7 @@
       "ignoreDependencies": ["@fontsource-variable/bricolage-grotesque", "@fontsource-variable/work-sans"]
     },
     "apps/*": {
-      "entry": ["server/*.ts"]
+      "entry": ["server/*.ts", "i18n/request.ts"]
     }
   },
   "ignoreBinaries": ["oasdiff", "uv"]

@@ -1,6 +1,9 @@
 // Figma 556:2185 (393), 556:2192 (1440): the placeholder until the M0.11 shell (D-215).
+import { getTranslations } from 'next-intl/server';
+
 import { Placeholder } from '@veryheard/ui/components';
 
-export default function Page() {
-  return <Placeholder title="Veryheard" line="The customer app is on its way." />;
+export default async function Page() {
+  const t = await getTranslations('Home');
+  return <Placeholder title={t('title')} line={t('line')} />;
 }
