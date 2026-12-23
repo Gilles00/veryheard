@@ -245,7 +245,7 @@ const EXECUTORS = new Set(['script', 'arch', 'find', 'watch', 'parallel', 'flock
 const INNER = new Set(['git', 'gh', 'vercel', 'vc', 'node', 'env', 'bash', 'sh', 'zsh', 'dash', 'ksh', 'npx', 'pnpm', 'yarn', 'uv', 'uvx', 'supabase', 'eval']);
 const quote = (a) => `'${String(a).replace(/'/g, `'\\''`)}'`;
 const ASSIGN = /^[A-Za-z_][A-Za-z0-9_]*=/;
-const KEYWORDS = new Set(['do', 'then', 'else', 'elif', 'if', 'while', 'until', '!', '{', '}', 'done', 'fi']);
+const KEYWORDS = new Set(['do', 'then', 'else', 'elif', 'if', 'while', 'until', '!', '{', '}', 'done', 'fi', 'esac']);
 const base = (p) => String(p).split('/').pop();
 // Wrappers that run the rest of the line, with the options of theirs that take a value.
 const WRAPPERS = {
@@ -309,18 +309,34 @@ export function simpleCommands(cmd, depth = 0) {
   let i = 0;
   let pending = [];
   let prevSep = null;
+  let inCase = 0; // open `case … esac` blocks
+  let patterns = false; // the next words are case patterns, up to `)`
   while (i < cmd.length) {
     const t = tokenize(cmd, i);
     let next = t.end + 1;
     for (const s of t.inner) out.push(...simpleCommands(s, depth + 1));
-    if (t.tokens.length) {
+    // A case pattern (`*)`, `a|b)`) is only matched against a word: it never runs and never expands to file names.
+    // One word per alternative; anything longer is read as a command, as before, and `esac` always ends the block.
+    const pattern = patterns && t.tokens.length === 1 && t.tokens[0] !== 'esac' && (t.sep === ')' || t.sep === '|');
+    if (t.tokens.length) patterns = pattern && t.sep === '|';
+    else if (inCase > 0 && prevSep === ';' && (t.sep === ';' || t.sep === '&')) patterns = true; // `;;`, `;&`, `;;&`
+    if (t.tokens.length && !pattern) {
       const toks = t.tokens;
+      if (toks[0] === 'esac') inCase = Math.max(0, inCase - 1);
       const { k, env, hidden, split } = unwrap(toks);
       const entry = {
         program: k < toks.length ? base(toks[k]) : '', programPath: toks[k] ?? '', args: toks.slice(k + 1),
         argDyn: t.tokDyn.slice(k + 1), programDyn: t.tokDyn[k] ?? false, env, dynamic: t.dynamic || hidden,
         heredoc: '', wrapped: k > 0, piped: prevSep === '|',
       };
+      if (entry.programPath === 'case') {
+        // `case WORD in [PATTERN)]`: WORD is the only argument; the patterns follow, up to `)`.
+        inCase++;
+        const after = toks.slice(k + 2);
+        patterns = after[0] === 'in' && !(after.length > 1 && t.sep === ')');
+        entry.args = entry.args.slice(0, 1);
+        entry.argDyn = entry.argDyn.slice(0, 1);
+      }
       out.push(entry);
       for (const line of split) out.push(...simpleCommands(line, depth + 1));
       // Programs that run another program named in their arguments: check that program as well.
@@ -899,17 +915,75 @@ function vercelEntry(entry) {
 // Guardrail files: only reading them through Bash is allowed.
 
 // Any argument naming .claude (any case, any spelling of the path) except the editable agents/ and worktrees/.
-const norm = (p) => String(p).toLowerCase().replace(/\/+/g, '/').replace(/\/(\.\/)+/g, '/').replace(/^(\.\/)+/, '');
-const GUARDRAIL_PATHS = ['.claude', '.claude/settings.json', '.claude/settings.local.json', '.claude/hooks', '.claude/hooks/guard.mjs', '.claude/hooks/guard.test.mjs', '.agents', '.codex', '.opencode', 'opencode.jsonc'];
+const norm = (p, lower = true) => (lower ? String(p).toLowerCase() : String(p)).replace(/\/+/g, '/').replace(/\/(\.\/)+/g, '/').replace(/^(\.\/)+/, '');
+const GUARDRAIL_PATHS = ['.claude', '.claude/settings.json', '.claude/settings.local.json', '.claude/hooks', '.claude/hooks/guard.mjs', '.claude/hooks/guard.test.mjs', '.agents', '.codex', '.opencode', 'opencode.json', 'opencode.jsonc'];
+// The folders that are guardrails all the way down (.claude/agents/ and .claude/worktrees/ excepted).
+const GUARDRAIL_DIRS = ['.claude', '.agents', '.codex', '.opencode'];
 // The Codex and OpenCode guardrails (D-212): the adapters, their configuration and their rules.
 const AGENT_GUARDRAIL = /(^|\/)(\.agents|\.codex|\.opencode)(\/|$)|(^|\/)opencode\.jsonc?$/;
-const globRe = (g) => new RegExp(`(^|/)${g.replace(/[.+^${}()|\\]/g, '\\$&').replace(/\*/g, '[^/]*').replace(/\?/g, '[^/]').replace(/\\\[/g, '[').replace(/\\\]/g, ']')}(/|$)`);
+const reEsc = (c) => c.replace(/[\\^$.*+?()[\]{}|/-]/g, '\\$&');
+const validRe = (s) => {
+  try {
+    new RegExp(s);
+    return true;
+  } catch {
+    return false;
+  }
+};
+// A shell glob as the body of a regular expression. `*` and `?` stay within one segment; a bracket expression is one
+// character, read as the shell reads it (`[!x]` and `[^x]` negate, a `]` first is a member: `[]a]`). One it cannot
+// read exactly (a POSIX class such as `[[:alpha:]]`, a reversed range such as `[t-e]`) is any character, which errs
+// towards the guardrail. A `[` with no closing `]` is a plain character, as in the shell, so inline code such as
+// `jq '.[] | .name'` or `node -e "['a','t-e']"` is not read as a path.
+function globBody(g) {
+  let out = '';
+  for (let i = 0; i < g.length; i++) {
+    const c = g[i];
+    if (c === '*') out += '[^/]*';
+    else if (c === '?') out += '[^/]';
+    else if (c !== '[') out += reEsc(c);
+    else {
+      let j = i + 1;
+      const negate = g[j] === '!' || g[j] === '^';
+      if (negate) j++;
+      const first = j;
+      let members = '';
+      let exact = true;
+      for (; j < g.length && !(g[j] === ']' && j > first); j++) {
+        const named = g[j] === '[' && /[:=.]/.test(g[j + 1] ?? '') ? g.indexOf(`${g[j + 1]}]`, j + 2) : -1;
+        if (named !== -1) {
+          exact = false; // [:alpha:], [=a=], [.a.]
+          j = named + 1;
+        } else members += g[j] === '-' && j > first && g[j + 1] !== ']' ? '-' : reEsc(g[j]);
+      }
+      if (j >= g.length) {
+        out += '\\[';
+        continue;
+      }
+      const cls = `[${negate ? '^/' : ''}${members}]`;
+      out += exact && validRe(cls) ? cls : '[^/]';
+      i = j;
+    }
+  }
+  return out;
+}
+const globTouches = (g) => {
+  // The glob's last segments could name a guardrail path (`.cl?ude/settings.json`; `*.mjs` run in .claude/hooks) …
+  const tail = new RegExp(`(^|/)${globBody(g)}(/|$)`);
+  if (GUARDRAIL_PATHS.some((p) => tail.test(p))) return true;
+  // … or a folder on its way could be a guardrail folder (`.cod[e]x/hooks.json`). Only a segment that starts with a
+  // dot matches a dot folder in sh or zsh, so `apps/*/node_modules` does not count.
+  const segs = g.split('/');
+  return segs.some((s, i) => s.startsWith('.') && GUARDRAIL_DIRS.some((d) => new RegExp(`^${globBody(s)}$`).test(d)
+    && !(d === '.claude' && /^(agents|worktrees)$/.test(segs[i + 1] ?? '') && i + 2 < segs.length)));
+};
 const TOUCHES_GUARDRAIL = (a) => {
   const n = norm(a);
   if (/\.claude/.test(n) && !/\.claude\/(agents|worktrees)\//.test(n)) return true;
   if (AGENT_GUARDRAIL.test(n)) return true;
   if (!/[*?[]/.test(n)) return false;
-  try { const re = globRe(n); return GUARDRAIL_PATHS.some((g) => re.test(g)); } catch { return true; }
+  // Lower case, as the checks above read paths, and as typed: the shell matches classes by case (`[!A-Z]` matches a).
+  try { return globTouches(n) || globTouches(norm(a, false)); } catch { return true; }
 };
 // A glob whose last segment could expand to a .env file (.en[v], .env.loca?, apps/*/.env*).
 const ENV_NAMES = ['.env', '.env.local', '.env.production', '.env.staging', '.env.development', '.env.test', '.env.production.local'];
@@ -920,8 +994,9 @@ const ENV_GLOB = (a) => {
   if (segs.some((s) => /[*?[{]/.test(s)) && /^\.env(\.(?!example$)[\w.-]+)?$/.test(last)) return true;
   if (last.startsWith('.') && last.includes('{')) return true; // .{env,x}, .env.{local,x}
   if (!/[*?[]/.test(last) || !last.startsWith('.')) return false; // a leading * or ? never matches a dotfile in sh or zsh
-  const body = last.replace(/[.+^${}()|\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.');
-  try { const re = new RegExp(`^${body}$`); return ENV_NAMES.some((n) => re.test(n)); } catch { return true; }
+  // Lower case and as typed, as in TOUCHES_GUARDRAIL (`.en[!A-Z]` matches .env).
+  const typed = norm(a, false).split('/').pop();
+  try { return [last, typed].some((g) => { const re = new RegExp(`^${globBody(g)}$`); return ENV_NAMES.some((n) => re.test(n)); }); } catch { return true; }
 };
 const READERS = new Set(['test', '[', 'cat', 'less', 'more', 'head', 'tail', 'grep', 'egrep', 'fgrep', 'rg', 'wc', 'diff', 'cmp', 'file', 'stat', 'ls', 'bat', 'jq', 'sha256sum', 'shasum', 'md5']);
 const GIT_READERS = new Set(['add', 'diff', 'log', 'show', 'status', 'commit', 'blame', 'ls-files', 'check-ignore', 'grep', 'cat-file']);
