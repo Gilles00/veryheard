@@ -753,6 +753,66 @@ test('a case starts only with nothing but keywords before it, and a pattern neve
   ]) assert.ok(passes(bash(c)), `should allow: ${JSON.stringify(c)}`);
 });
 
+test('braces, zsh glob groups and qualifiers are read as the shell runs them; glob options ask (#43)', () => {
+  for (const c of [
+    // Brace expansion: bash and zsh run it by default, whether or not the files exist.
+    'cp /tmp/e .{claude,x}/settings.json',
+    'cp /tmp/e .cl{a,}ude/settings.json',
+    'cp /tmp/e .cl{a..a}ude/settings.json',
+    'cp /tmp/e .{codex,x}/hooks.json',
+    'cp /tmp/e .{agents,x}/guard/adapter.mjs',
+    'cat {.env,x}',
+    'cat {x,.env}',
+    'cat {.e,x}nv',
+    'cat apps/api/{.env,x}',
+    '{git,} push -f origin main',
+    'git {push,} -f origin main',
+    'git push -f origin {main,}',
+    // zsh glob groups and qualifiers (on by default in zsh).
+    'cp /tmp/e .(claude|x)/settings.json',
+    'cp /tmp/e .cl(a|b)ude/hooks/guard.mjs',
+    'cp /tmp/e .(codex|x)/hooks.json',
+    'cat .en(v|x)',
+    'cp /tmp/e */hooks.json(D)',
+    `ls *(e:'g""it push -f origin main':)`,
+    `ls *(e:'play""wright install':)`,
+    // Forms that need an option that is off by default.
+    'cp /tmp/e */hooks.json',
+    'cp /tmp/e */guard/adapter.mjs',
+    'cp /tmp/e .(#i)CLAUDE/settings.json',
+  ]) assert.ok(isDeny(bash(c)), `should deny: ${JSON.stringify(c)}`);
+  for (const c of [
+    'setopt extendedglob; ls',
+    'unsetopt caseglob; ls',
+    'shopt -s dotglob; ls',
+    'bash -O dotglob -c ls',
+    'zsh -o globdots -c ls',
+    'zsh --extended_glob -c ls',
+    'set -o extendedglob; ls',
+    'emulate ksh; ls',
+  ]) assert.ok(isAsk(bash(c)), `should ask: ${JSON.stringify(c)}`);
+  for (const c of [
+    'rm -rf apps/*/node_modules',
+    'rm -rf {dist,build}',
+    'mkdir -p apps/{a,b}/src',
+    'echo {a,b}',
+    'for i in {1..100}; do echo $i; done',
+    'pnpm --filter "{apps/*}" build',
+    "jq '{a: .b, c: .d}' package.json",
+    'touch .claude/agents/{a,b}.md',
+    'a=(1 2); echo ${a[0]}',
+    'f() { ls; }; f',
+    'ls *(.)',
+    'cat <(ls)',
+    '[[ x =~ ^(a|b)$ ]] && echo y',
+    "git commit -m 'fix(agents): x'",
+    'gh pr comment 42 --body "Fixes #43 (zsh .(claude|x))"',
+    'rm *.md',
+    'rm -rf docs/*/rules/x.md',
+    'set -o pipefail; ls',
+  ]) assert.ok(passes(bash(c)), `should allow: ${JSON.stringify(c)}`);
+});
+
 test('file tools: generated files, secrets, git internals and guardrails are protected', () => {
   for (const f of [
     '/repo/packages/api-client/src/index.ts',

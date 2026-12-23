@@ -133,11 +133,13 @@ function ansiC(cmd, i) {
 export function tokenize(cmd, start = 0) {
   const tokens = [];
   const tokDyn = []; // per token: does the shell compute part of it?
+  const tokBrace = []; // per token: does it hold an unquoted `{` (brace expansion)?
   const heredocs = [];
   const inner = []; // $(…) and `…` found inside double quotes
   let cur = '';
   let has = false;
   let curDyn = false;
+  let curBrace = false;
   let dynamic = false;
   let braceOpen = false;
   let i = start;
@@ -207,7 +209,7 @@ export function tokenize(cmd, start = 0) {
       continue;
     }
     if (c === '<' && cmd[i + 1] === '<' && cmd[i + 2] !== '<') {
-      if (has) { tokens.push(cur); tokDyn.push(curDyn); cur = ''; has = false; curDyn = false; }
+      if (has) { tokens.push(cur); tokDyn.push(curDyn); tokBrace.push(curBrace); cur = ''; has = false; curDyn = false; curBrace = false; }
       let j = i + 2;
       if (cmd[j] === '-') j++;
       while (cmd[j] === ' ' || cmd[j] === '\t') j++;
@@ -224,19 +226,41 @@ export function tokenize(cmd, start = 0) {
     if (c === '&' && (cmd[i - 1] === '>' || cmd[i - 1] === '<' || cmd[i + 1] === '>')) { cur += c; has = true; continue; }
     if (c === '|' && cmd[i - 1] === '>' && cur.endsWith('>')) { cur += c; has = true; continue; } // >| and >>| are redirects
     if (c === '$' || c === '`') markDyn();
-    if (c === '{') braceOpen = true;
+    if (c === '{') { braceOpen = true; curBrace = true; }
     if (c === ',' && braceOpen) markDyn(); // brace expansion: {a,b}
+    // In zsh a `(` inside a word is a glob group (`.(claude|x)`, `.cl(a|b)ude`) or glob qualifiers (`*(.)`), not a
+    // subshell; bash refuses the line. Read a short group as part of the word. `$(`, `<(`, `>(`, `=(`, `a=(` and `()`
+    // stay separators, and so does a group holding spaces, quotes or another command's syntax.
+    if (c === '(' && has && !/[$<>=]$/.test(cur) && cmd[i + 1] !== ')') {
+      const k = closeParen(cmd, i);
+      const group = cmd.slice(i + 1, k);
+      // Glob qualifiers that run code, on by default in zsh: `*(e:CODE:)`, `*(+CMD)`, `(#qe:CODE:)`. Read the code as
+      // commands, as written and with its quotes removed.
+      if (!group.includes('|') && (!group.startsWith('#') || group.startsWith('#q'))) {
+        for (const m of group.matchAll(/e([^\w\s])/g)) {
+          const end = group.indexOf({ '(': ')', '[': ']', '{': '}', '<': '>' }[m[1]] ?? m[1], m.index + 2);
+          const code = group.slice(m.index + 2, end < 0 ? group.length : end);
+          inner.push(code, tokenize(code).tokens.join(' '));
+        }
+        for (const m of group.matchAll(/\+([\w-]+)/g)) inner.push(m[1]);
+      }
+      if (k < cmd.length && !/[\s;&`$<>'"\\]/.test(group)) {
+        cur += cmd.slice(i, k + 1);
+        i = k;
+        continue;
+      }
+    }
     if (SEPARATORS.has(c)) break;
     if (/\s/.test(c)) {
-      if (has) { tokens.push(cur); tokDyn.push(curDyn); cur = ''; has = false; curDyn = false; }
+      if (has) { tokens.push(cur); tokDyn.push(curDyn); tokBrace.push(curBrace); cur = ''; has = false; curDyn = false; curBrace = false; }
       braceOpen = false;
       continue;
     }
     cur += c;
     has = true;
   }
-  if (has) { tokens.push(cur); tokDyn.push(curDyn); }
-  return { tokens, tokDyn, dynamic, heredocs, inner, end: i, sep: cmd[i] };
+  if (has) { tokens.push(cur); tokDyn.push(curDyn); tokBrace.push(curBrace); }
+  return { tokens, tokDyn, tokBrace, dynamic, heredocs, inner, end: i, sep: cmd[i] };
 }
 
 const SHELLS = new Set(['bash', 'sh', 'zsh', 'dash', 'ksh']);
@@ -301,6 +325,67 @@ function unwrap(toks) {
   return { k, env, hidden, split };
 }
 
+// Brace expansion, which bash and zsh run by default before anything else (`g{it,} push` runs `git push`): the words
+// of one token, nested groups and `{a..e}` or `{1..9}` sequences included. `${…}` is a parameter, not a brace group.
+// Past BRACE_MAX words the groups are read as `*`, which errs towards the checks.
+const BRACE_MAX = 1000;
+function braceSequence(body) {
+  const m = /^(-?\d+|[A-Za-z])\.\.(-?\d+|[A-Za-z])(?:\.\.(-?\d+))?$/.exec(body);
+  if (!m || /\d/.test(m[1]) !== /\d/.test(m[2])) return null;
+  const num = /\d/.test(m[1]);
+  const [a, b] = num ? [Number(m[1]), Number(m[2])] : [m[1].charCodeAt(0), m[2].charCodeAt(0)];
+  const step = Math.abs(Number(m[3] ?? 1)) || 1;
+  if (Math.abs(b - a) / step >= BRACE_MAX) return ['*'];
+  const pad = num && (/^-?0\d/.test(m[1]) || /^-?0\d/.test(m[2])) ? Math.max(m[1].length, m[2].length) : 0; // {01..10}
+  const out = [];
+  for (let v = a; a <= b ? v <= b : v >= b; v += a <= b ? step : -step) {
+    out.push(num ? `${v < 0 ? '-' : ''}${String(Math.abs(v)).padStart(pad - (v < 0 ? 1 : 0), '0')}` : String.fromCharCode(v));
+  }
+  return out;
+}
+function braces(word) {
+  for (let i = 0; i < word.length; i++) {
+    if (word[i] !== '{' || word[i - 1] === '$') continue;
+    let depth = 0;
+    let end = -1;
+    const commas = [];
+    for (let j = i; j < word.length && end < 0; j++) {
+      if (word[j] === '{') depth++;
+      else if (word[j] === '}' && --depth === 0) end = j;
+      else if (word[j] === ',' && depth === 1) commas.push(j);
+    }
+    if (end < 0) continue; // no closing `}`: this `{` is plain text
+    const parts = commas.length
+      ? [i, ...commas].map((from, n) => word.slice(from + 1, n < commas.length ? commas[n] : end))
+      : braceSequence(word.slice(i + 1, end));
+    if (!parts) continue; // `{}`, `{a}`: plain text
+    const out = [];
+    for (const p of parts) {
+      for (const w of braces(word.slice(0, i) + p + word.slice(end + 1))) {
+        if (out.length >= BRACE_MAX) return [...out, word.replace(/\{[^{}]*\}/g, '*')];
+        out.push(w);
+      }
+    }
+    return out.filter((w) => w !== ''); // an unquoted empty word is dropped: `{git,} push` is `git push`
+  }
+  return [word];
+}
+// The words the shell runs after brace expansion, each with its `dynamic` flag. Quoted braces are not expanded. An
+// expanded word is known exactly, so it stays dynamic only for what else it holds (`$`, a backtick, a `*` past BRACE_MAX).
+function expandBraces(t) {
+  const tokens = [];
+  const tokDyn = [];
+  t.tokens.forEach((tok, n) => {
+    const words = t.tokBrace[n] ? braces(tok) : [tok];
+    const expanded = words.length !== 1 || words[0] !== tok;
+    for (const w of words) {
+      tokens.push(w);
+      tokDyn.push(expanded ? t.tokDyn[n] && /[$`*]/.test(w) : t.tokDyn[n]);
+    }
+  });
+  return { tokens, tokDyn };
+}
+
 // Every simple command in a command line, with its program and arguments, including bash -c, eval, $(…), `…`,
 // heredoc and here-string scripts fed to a shell.
 export function simpleCommands(cmd, depth = 0) {
@@ -324,15 +409,17 @@ export function simpleCommands(cmd, depth = 0) {
     else if (t.sep === '`') patterns = false; // `…` where a pattern goes is a command substitution: what follows runs
     else if (inCase > 0 && prevSep === ';' && (t.sep === ';' || t.sep === '&')) patterns = true; // `;;`, `;&`, `;;&`
     if (t.tokens.length && !pattern) {
-      const toks = t.tokens;
-      if (toks[0] === 'esac') inCase = Math.max(0, inCase - 1);
+      if (t.tokens[0] === 'esac') inCase = Math.max(0, inCase - 1);
+      const { tokens: toks, tokDyn } = expandBraces(t); // the rules read what the shell runs (`{git,} push`)
       const { k, env, hidden, split } = unwrap(toks);
       const entry = {
         program: k < toks.length ? base(toks[k]) : '', programPath: toks[k] ?? '', args: toks.slice(k + 1),
-        argDyn: t.tokDyn.slice(k + 1), programDyn: t.tokDyn[k] ?? false, env, dynamic: t.dynamic || hidden,
+        argDyn: tokDyn.slice(k + 1), programDyn: tokDyn[k] ?? false, env, dynamic: t.dynamic || hidden,
         heredoc: '', wrapped: k > 0, piped: prevSep === '|',
       };
-      if (toks[k] === 'case' && !env.length && toks.slice(0, k).every((w) => KEYWORDS.has(w))) {
+      // Reserved words are read before brace expansion, so a group that expanded never starts a `case`.
+      const expanded = toks.length !== t.tokens.length || toks.some((w, n) => w !== t.tokens[n]);
+      if (toks[k] === 'case' && !env.length && toks.slice(0, k).every((w) => KEYWORDS.has(w)) && !expanded) {
         // `case WORD in [PATTERN)]`: WORD is the only argument; the patterns follow, up to `)`. Only a `case` with
         // nothing but keywords before it is the shell's; after `A=1`, `env` or `command` it is a program name.
         inCase++;
@@ -923,8 +1010,12 @@ function vercelEntry(entry) {
 // Any argument naming .claude (any case, any spelling of the path) except the editable agents/ and worktrees/.
 const norm = (p, lower = true) => (lower ? String(p).toLowerCase() : String(p)).replace(/\/+/g, '/').replace(/\/(\.\/)+/g, '/').replace(/^(\.\/)+/, '');
 const GUARDRAIL_PATHS = ['.claude', '.claude/settings.json', '.claude/settings.local.json', '.claude/hooks', '.claude/hooks/guard.mjs', '.claude/hooks/guard.test.mjs', '.agents', '.codex', '.opencode', 'opencode.json', 'opencode.jsonc'];
-// The folders that are guardrails all the way down (.claude/agents/ and .claude/worktrees/ excepted).
-const GUARDRAIL_DIRS = ['.claude', '.agents', '.codex', '.opencode'];
+// The folders that are guardrails all the way down (.claude/agents/ and .claude/worktrees/ excepted), with what each
+// holds: under dotglob, GLOB_DOTS or a zsh `(D)` qualifier a `*` also matches dot folders (`*/hooks.json(D)`).
+const GUARDRAIL_DIRS = {
+  '.claude': ['hooks', 'settings.json', 'settings.local.json'], '.agents': ['guard'],
+  '.codex': ['agents', 'config.toml', 'hooks', 'hooks.json', 'rules'], '.opencode': ['agents', 'plugins'],
+};
 // The Codex and OpenCode guardrails (D-212): the adapters, their configuration and their rules.
 const AGENT_GUARDRAIL = /(^|\/)(\.agents|\.codex|\.opencode)(\/|$)|(^|\/)opencode\.jsonc?$/;
 const reEsc = (c) => c.replace(/[\\^$.*+?()[\]{}|/-]/g, '\\$&');
@@ -947,7 +1038,30 @@ function globBody(g) {
     const c = g[i];
     if (c === '*') out += '[^/]*';
     else if (c === '?') out += '[^/]';
-    else if (c !== '[') out += reEsc(c);
+    else if (c === '(') {
+      // A zsh glob group: `(a|b)` is either word, `(#i)` and other glob flags (EXTENDED_GLOB) may change how the rest
+      // of the segment matches, and a group that ends the word holds qualifiers (`*(.)`), which only filter matches.
+      let j = i;
+      for (let depth = 0; j < g.length; j++) if (g[j] === '(') depth++; else if (g[j] === ')' && --depth === 0) break;
+      if (j >= g.length) {
+        out += '\\(';
+        continue;
+      }
+      const inside = g.slice(i + 1, j);
+      const alts = [];
+      for (let k = 0, depth = 0, from = 0; k <= inside.length; k++) {
+        if (k === inside.length || (inside[k] === '|' && depth === 0)) { alts.push(inside.slice(from, k)); from = k + 1; }
+        else if (inside[k] === '(') depth++;
+        else if (inside[k] === ')') depth--;
+      }
+      if (inside.startsWith('#')) {
+        out += '[^/]*';
+        const slash = g.indexOf('/', j);
+        j = (slash < 0 ? g.length : slash) - 1;
+      } else if (alts.length > 1) out += `(?:${alts.map(globBody).join('|')})`;
+      else if (j < g.length - 1) out += `(?:${globBody(inside)})`;
+      i = j;
+    } else if (c !== '[') out += reEsc(c);
     else {
       let j = i + 1;
       const negate = g[j] === '!' || g[j] === '^';
@@ -977,19 +1091,31 @@ const globTouches = (g) => {
   // The glob's last segments could name a guardrail path (`.cl?ude/settings.json`; `*.mjs` run in .claude/hooks) …
   const tail = new RegExp(`(^|/)${globBody(g)}(/|$)`);
   if (GUARDRAIL_PATHS.some((p) => tail.test(p))) return true;
-  // … or a folder on its way could be a guardrail folder (`.cod[e]x/hooks.json`). Only a segment that starts with a
-  // dot matches a dot folder in sh or zsh, so `apps/*/node_modules` does not count.
+  // … or a folder on its way could be a guardrail folder (`.cod[e]x/hooks.json`). With the default options only a
+  // segment that starts with a dot matches a dot folder; a first segment such as `*` counts only when the next one
+  // names what that folder holds (`*/hooks.json`), so `apps/*/node_modules` and `*/src` do not count.
   const segs = g.split('/');
-  return segs.some((s, i) => s.startsWith('.') && GUARDRAIL_DIRS.some((d) => new RegExp(`^${globBody(s)}$`).test(d)
+  const fits = (glob, name) => new RegExp(`^${globBody(glob)}$`).test(name);
+  return segs.some((s, i) => Object.entries(GUARDRAIL_DIRS).some(([d, holds]) => fits(s, d)
+    && (s.startsWith('.') || (i === 0 && i + 1 < segs.length && holds.some((h) => fits(segs[i + 1], h))))
     && !(d === '.claude' && /^(agents|worktrees)$/.test(segs[i + 1] ?? '') && i + 2 < segs.length)));
 };
 const TOUCHES_GUARDRAIL = (a) => {
   const n = norm(a);
   if (/\.claude/.test(n) && !/\.claude\/(agents|worktrees)\//.test(n)) return true;
   if (AGENT_GUARDRAIL.test(n)) return true;
-  if (!/[*?[]/.test(n)) return false;
+  if (!/[*?[(]/.test(n)) return false;
   // Lower case, as the checks above read paths, and as typed: the shell matches classes by case (`[!A-Z]` matches a).
   try { return globTouches(n) || globTouches(norm(a, false)); } catch { return true; }
+};
+// Shell options that change how globs or braces match (`setopt extendedglob`, `shopt -s dotglob`, `zsh -o globdots`).
+// The checks above read them with the default options, so turning one on asks Gordon. zsh ignores case and `_`.
+const GLOB_OPTION = /^(no)?(extendedglob|globdots|kshglob|caseglob|casematch|extglob|dotglob|nocaseglob|nocasematch|globstar|globsubst|shglob|bareglobqual|braceccl|ignorebraces|rcexpandparam|globassign)$/;
+const changesGlobs = (c) => {
+  if (['setopt', 'unsetopt', 'shopt', 'emulate'].includes(c.program)) return true;
+  if (c.program !== 'set' && !SHELLS.has(c.program)) return false;
+  const name = (a) => GLOB_OPTION.test(String(a).toLowerCase().replace(/_/g, ''));
+  return c.args.some((a, i) => /^[-+]O$/.test(a) || (/^[-+]o$/.test(a) && name(c.args[i + 1] ?? '')) || (/^--?[a-z_]+$/i.test(a) && name(a.replace(/^--?/, ''))));
 };
 // A glob whose last segment could expand to a .env file (.en[v], .env.loca?, apps/*/.env*).
 const ENV_NAMES = ['.env', '.env.local', '.env.production', '.env.staging', '.env.development', '.env.test', '.env.production.local'];
@@ -997,9 +1123,9 @@ const ENV_GLOB = (a) => {
   const segs = norm(a).split('/');
   const last = segs.pop();
   // apps/*/.env, ap[p]s/api/.env.local, apps/{api,x}/.env: a globbed folder in front of an env file name.
-  if (segs.some((s) => /[*?[{]/.test(s)) && /^\.env(\.(?!example$)[\w.-]+)?$/.test(last)) return true;
+  if (segs.some((s) => /[*?[{(]/.test(s)) && /^\.env(\.(?!example$)[\w.-]+)?$/.test(last)) return true;
   if (last.startsWith('.') && last.includes('{')) return true; // .{env,x}, .env.{local,x}
-  if (!/[*?[]/.test(last) || !last.startsWith('.')) return false; // a leading * or ? never matches a dotfile in sh or zsh
+  if (!/[*?[(]/.test(last) || !last.startsWith('.')) return false; // a leading * or ? never matches a dotfile in sh or zsh
   // Lower case and as typed, as in TOUCHES_GUARDRAIL (`.en[!A-Z]` matches .env).
   const typed = norm(a, false).split('/').pop();
   try { return [last, typed].some((g) => { const re = new RegExp(`^${globBody(g)}$`); return ENV_NAMES.some((n) => re.test(n)); }); } catch { return true; }
@@ -1104,6 +1230,7 @@ function bashDecision(cmd, currentBranch, ctx) {
     if (namesVercel && (c.programDyn || (['node', 'eval', ...SHELLS].includes(c.program) && c.dynamic))) {
       found.push(ask('the Vercel CLI behind a computed path (D-211)'));
     }
+    if (changesGlobs(c)) found.push(ask('a shell option that changes how globs match: the guard reads globs with the default options'));
     const gw = guardrailWrite(c);
     if (gw) return gw;
     if (c.args.some(ENV_GLOB)) return deny('a glob that can expand to a .env file (secrets, D-130)');
