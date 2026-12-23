@@ -52,8 +52,9 @@ async function expectProblem(response: Response, status: number, code: string): 
   expect(response.headers.get('content-type')).toBe('application/problem+json');
   expect(response.headers.get('cache-control')).toBe('no-store');
   const body = (await response.json()) as Record<string, unknown>;
-  expect(body).toMatchObject({ status, code, type: expect.stringMatching(/^https:\/\//), title: expect.any(String) });
-  expect(body.request_id).toEqual(expect.any(String));
+  expect(body).toMatchObject({ status, code });
+  expect(body.type).toMatch(/^https:\/\/api\.veryheard\.com\/problems\//);
+  for (const field of ['title', 'request_id']) expect(typeof body[field]).toBe('string');
 }
 
 const sameOrigin = { origin: APP, 'sec-fetch-site': 'same-origin' };
