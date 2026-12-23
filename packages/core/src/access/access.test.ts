@@ -142,6 +142,14 @@ describe('canEnterOrganisation', () => {
     expect(canEnterOrganisation(access({ memberships }), 'fernway')).toBe(false);
   });
 
+  it('refuses an organisation listed as both active and suspended', () => {
+    const memberships: MeAccess['memberships'] = [
+      { org_slug: 'fernway', status: 'active' },
+      { org_slug: 'fernway', status: 'suspended' },
+    ];
+    expect(canEnterOrganisation(access({ memberships }), 'fernway')).toBe(false);
+  });
+
   it('is not opened by a platform role (platform staff see no tenant content, D-029)', () => {
     expect(canEnterOrganisation(access({ memberships: [], platform_roles: ['support'] }), 'fernway')).toBe(false);
   });
