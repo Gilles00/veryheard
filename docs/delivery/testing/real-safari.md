@@ -10,9 +10,9 @@ everything else stays in Playwright (`browser-tests.md`).
   Xcode already has (installed for Flutter work). When none is installed, the iPhone run is skipped. Never
   download one: `xcodebuild -downloadPlatform`, `xcodebuild -downloadAllPlatforms` and `xcrun simctl runtime add`
   are denied in `.claude/settings.json` (M0.0).
-- **No npm packages.** The client below is about 180 lines on Node's built-in `fetch` and test runner. WebdriverIO
+- **No npm packages.** The client below is about 200 lines on Node's built-in `fetch` and test runner. WebdriverIO
   was measured at about 130 MB of packages, so it is not used.
-- **Screenshots** of failures go to `tests/safari/.artifacts/` (git-ignored, overwritten on every run).
+- **No screenshots** (D-228): a failing test names the page's URL and title; the Safari window is on screen while it runs.
 
 ## Privacy
 
@@ -29,6 +29,8 @@ a private window, and cannot read your history, AutoFill data or saved passwords
    runs are skipped; do not download one for this.
 3. If the iPhone session is refused, open the Simulator's Settings → Safari → Advanced and turn on **Web
    Inspector** and **Remote Automation** (the settings Apple lists for iPhones).
+4. If the Mac session times out ("timed out while connecting to a Safari instance") just after automation was turned
+   on, quit Safari (⌘Q) and run again. In M0.6e the first Mac runs timed out this way and every later one passed.
 
 ## Running
 
@@ -67,19 +69,27 @@ stripping): erasable TypeScript only (no enums, no parameter properties, `.ts` e
 
 - Find elements the way a person does: `findByText`, `findByLabel`. Use `find('[data-testid=…]')` only when nothing
   visible identifies the element.
-- Each test starts and quits its own session and saves a screenshot when it fails.
+- Each test starts and quits its own session and, when it fails, reports where the page was (`where()`).
 - Test accounts use `@veryheard.test` addresses (`E2E_TEST_PASSWORD`).
 
 ## Reference client
 
-M0.6e copies these files into `tests/safari/`. The WebDriver calls were checked against ChromeDriver, which speaks
-the same W3C protocol; the Safari capabilities follow Apple's documentation and get their first real run on the
-Mac in M0.6e.
+M0.6e copied these files into `tests/safari/`, which is now the source: change the code there and this copy with it.
+The copy had to pass the repository's strict type checks and lint (`tests/safari/tsconfig.json`, also run by
+`pnpm typecheck`), so it differs from the first draft in a few lines: typed JSON, no `undefined` request body, an error
+when no element is found, `String()` in template literals, `void test(…)`, only what tests use is exported, and
+no screenshots (D-228). The
+WebDriver calls were checked against ChromeDriver, which speaks the same W3C protocol; the Safari capabilities follow
+Apple's documentation. First real run (M0.6e, 2026-12-24): the customer home passed in Mac Safari 27.2 and in the
+iPhone Simulator (iOS 27.2), twice in a row.
 
 `tests/safari/package.json` (no dependencies):
 
 ```json
-{ "private": true, "type": "module" }
+{
+  "private": true,
+  "type": "module"
+}
 ```
 
 `tests/safari/webdriver.ts`:
@@ -88,7 +98,6 @@ Mac in M0.6e.
 // Minimal W3C WebDriver client for Apple's safaridriver (D-144).
 // No npm packages: Node's fetch and child_process only. Erasable TypeScript, so `node --test` runs it as is.
 import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
-import { mkdir, writeFile } from 'node:fs/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 export type Target = 'mac' | 'iphone';
@@ -99,14 +108,20 @@ const CAPABILITIES: Record<Target, Json> = {
   iphone: { browserName: 'safari', platformName: 'iOS', 'safari:useSimulator': true, 'safari:deviceType': 'iPhone' },
 };
 const MAC_WINDOW = { width: 1440, height: 900 };
-const ARTIFACTS = new URL('./.artifacts/', import.meta.url);
 
-const PRODUCTION_HOSTS = ['veryheard.com', 'www.veryheard.com', 'work.veryheard.com', 'console.veryheard.com', 'api.veryheard.com'];
+const PRODUCTION_HOSTS = [
+  'veryheard.com',
+  'www.veryheard.com',
+  'work.veryheard.com',
+  'console.veryheard.com',
+  'api.veryheard.com',
+];
 
-export function baseUrl(): string {
+function baseUrl(): string {
   const url = process.env.E2E_BASE_URL;
   if (!url) throw new Error('Set E2E_BASE_URL (the local app or staging; never production)');
-  if (PRODUCTION_HOSTS.includes(new URL(url).hostname)) throw new Error('Real Safari tests never run against production');
+  if (PRODUCTION_HOSTS.includes(new URL(url).hostname))
+    throw new Error('Real Safari tests never run against production');
   return url.replace(/\/$/, '');
 }
 
@@ -116,10 +131,10 @@ export function targets(): Target[] {
 }
 
 /** True when Xcode already has an iOS Simulator runtime. Never download one (D-144). */
-export function hasIosSimulatorRuntime(): boolean {
+function hasIosSimulatorRuntime(): boolean {
   try {
     const out = execFileSync('xcrun', ['simctl', 'list', 'runtimes', '--json'], { encoding: 'utf8' });
-    const runtimes = JSON.parse(out).runtimes as { identifier: string; isAvailable: boolean }[];
+    const { runtimes } = JSON.parse(out) as { runtimes: { identifier: string; isAvailable: boolean }[] };
     return runtimes.some((r) => r.isAvailable && r.identifier.includes('.iOS-'));
   } catch {
     return false;
@@ -129,7 +144,8 @@ export function hasIosSimulatorRuntime(): boolean {
 /** Reason to skip a target on this machine, or false to run it. */
 export function skipReason(target: Target): string | false {
   if (process.platform !== 'darwin') return 'real Safari runs only on macOS';
-  if (target === 'iphone' && !hasIosSimulatorRuntime()) return 'no iOS Simulator runtime installed (never download one, D-144)';
+  if (target === 'iphone' && !hasIosSimulatorRuntime())
+    return 'no iOS Simulator runtime installed (never download one, D-144)';
   return false;
 }
 
@@ -137,12 +153,12 @@ async function request<T>(method: 'GET' | 'POST' | 'DELETE', url: string, body?:
   const res = await fetch(url, {
     method,
     headers: { 'content-type': 'application/json' },
-    body: method === 'POST' ? JSON.stringify(body ?? {}) : undefined,
+    ...(method === 'POST' ? { body: JSON.stringify(body ?? {}) } : {}),
   });
   const json = (await res.json()) as { value: unknown };
   if (!res.ok) {
     const v = (json.value ?? {}) as { error?: string; message?: string };
-    throw new Error(`WebDriver ${method} ${url}: ${v.error ?? res.status} ${v.message ?? ''}`.trim());
+    throw new Error(`WebDriver ${method} ${url}: ${v.error ?? String(res.status)} ${v.message ?? ''}`.trim());
   }
   return json.value as T;
 }
@@ -178,7 +194,9 @@ export class Session {
 
   private async locate(using: 'css selector' | 'xpath', value: string): Promise<string> {
     const found = await this.cmd<Record<string, string>>('POST', '/element', { using, value });
-    return Object.values(found)[0];
+    const element = Object.values(found)[0];
+    if (element === undefined) throw new Error(`WebDriver found no element for ${value}`);
+    return element;
   }
 
   /** CSS selector; prefer findByText / findByLabel, and data-testid only when nothing visible identifies it. */
@@ -195,7 +213,10 @@ export class Session {
   /** A form field by its <label> text or aria-label. */
   findByLabel(label: string): Promise<string> {
     const l = xpathLiteral(label);
-    return this.locate('xpath', `//*[@aria-label=${l}] | //*[@id=//label[normalize-space(.)=${l}]/@for] | //label[normalize-space(.)=${l}]//input`);
+    return this.locate(
+      'xpath',
+      `//*[@aria-label=${l}] | //*[@id=//label[normalize-space(.)=${l}]/@for] | //label[normalize-space(.)=${l}]//input`,
+    );
   }
 
   async click(el: string): Promise<void> {
@@ -216,14 +237,17 @@ export class Session {
       if (await check().catch(() => false)) return;
       await sleep(200);
     }
-    throw new Error(`Condition not met within ${timeoutMs} ms`);
+    throw new Error(`Condition not met within ${String(timeoutMs)} ms`);
   }
 
-  /** PNG in tests/safari/.artifacts/ (git-ignored, overwritten on every run). */
-  async screenshot(name: string): Promise<void> {
-    const png = await this.cmd<string>('GET', '/screenshot');
-    await mkdir(ARTIFACTS, { recursive: true });
-    await writeFile(new URL(`${name}.png`, ARTIFACTS), Buffer.from(png, 'base64'));
+  /**
+   * Where the page is, for a failure message: its URL and title. No screenshot is saved: writing what the driver
+   * returns over HTTP to disk is a CodeQL finding (js/http-to-file-access), and the runs are watched (D-228).
+   */
+  async where(): Promise<string> {
+    const url = await this.cmd<string>('GET', '/url').catch(() => 'unknown URL');
+    const title = await this.title().catch(() => 'unknown title');
+    return `${url} (${title})`;
   }
 
   async quit(): Promise<void> {
@@ -236,7 +260,7 @@ export class Session {
 }
 
 /** Open a session on any running WebDriver server. */
-export async function connect(server: string, alwaysMatch: Json, driver?: ChildProcess, windowSize?: Json): Promise<Session> {
+async function connect(server: string, alwaysMatch: Json, driver?: ChildProcess, windowSize?: Json): Promise<Session> {
   const created = await request<{ sessionId: string }>('POST', `${server}/session`, { capabilities: { alwaysMatch } });
   const session = new Session(server, created.sessionId, driver);
   await session.cmd('POST', '/timeouts', { implicit: 5_000, pageLoad: 30_000 });
@@ -247,14 +271,25 @@ export async function connect(server: string, alwaysMatch: Json, driver?: ChildP
 /** Start Apple's safaridriver (ships with macOS) and open real Safari: on the Mac, or in the iPhone Simulator. */
 export async function startSafari(target: Target): Promise<Session> {
   const port = Number(process.env.SAFARIDRIVER_PORT ?? 4447);
-  const server = `http://127.0.0.1:${port}`;
+  const server = `http://127.0.0.1:${String(port)}`;
   const driver = spawn('safaridriver', ['--port', String(port)], { stdio: 'ignore' });
   let spawnError: Error | undefined;
-  driver.once('error', (err) => { spawnError = err; });
+  driver.once('error', (err) => {
+    spawnError = err;
+  });
   for (let i = 0; ; i++) {
     if (spawnError) throw new Error(`safaridriver did not start: ${spawnError.message}`);
-    if (await request('GET', `${server}/status`).then(() => true, () => false)) break;
-    if (i === 50) { driver.kill(); throw new Error('safaridriver did not answer; run `safaridriver --enable` once'); }
+    if (
+      await request('GET', `${server}/status`).then(
+        () => true,
+        () => false,
+      )
+    )
+      break;
+    if (i === 50) {
+      driver.kill();
+      throw new Error('safaridriver did not answer; run `safaridriver --enable` once');
+    }
     await sleep(100);
   }
   try {
@@ -274,15 +309,14 @@ import assert from 'node:assert/strict';
 import { skipReason, startSafari, targets } from './webdriver.ts';
 
 for (const target of targets()) {
-  test(`customer home loads in real Safari (${target})`, { skip: skipReason(target) }, async () => {
+  void test(`customer home loads in real Safari (${target})`, { skip: skipReason(target) }, async () => {
     const safari = await startSafari(target);
     try {
       await safari.open('/');
       assert.match(await safari.title(), /Veryheard/);
       await safari.find('main');
     } catch (err) {
-      await safari.screenshot(`home-${target}`);
-      throw err;
+      throw new Error(`Failed at ${await safari.where()}`, { cause: err });
     } finally {
       await safari.quit();
     }

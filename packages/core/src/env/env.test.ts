@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { defineEnv, EnvError, origin, PUBLIC_NAMES, publishableKey, text, url } from './index.ts';
+import { defineEnv, EnvError, origin, PUBLIC_NAMES, publishableKey, text, turnstileSiteKey, url } from './index.ts';
 
 const env = defineEnv({
   server: { API_BASE_URL: origin(), SECRET: text() },
@@ -122,6 +122,30 @@ describe('publishableKey', () => {
     const rejected = [['sb', 'secret', 'abc123'].join('_'), 'eyJhbGciOiJIUzI1NiJ9.e30.x', '', ' '];
     for (const value of rejected) {
       expect(publishableKey().safeParse(value).success).toBe(false);
+    }
+  });
+});
+
+describe('turnstileSiteKey', () => {
+  it("accepts Cloudflare's test site keys and a key of the same shape", () => {
+    for (const key of ['1x00000000000000000000AA', '2x00000000000000000000AB', '3x00000000000000000000FF']) {
+      expect(turnstileSiteKey().safeParse(key).success).toBe(true);
+    }
+    expect(turnstileSiteKey().safeParse('0x4AAAAAAA_example-key01').success).toBe(true);
+  });
+
+  it('refuses a secret key, a blank value and anything else', () => {
+    // Cloudflare's test secret key, built at run time like the fake keys above.
+    const secret = `1x${'0'.repeat(31)}AA`;
+    for (const value of [
+      secret,
+      '',
+      ' ',
+      '1x00000000000000000000A',
+      '1x00000000000000000000AA ',
+      'xx00000000000000000000AA',
+    ]) {
+      expect(turnstileSiteKey().safeParse(value).success).toBe(false);
     }
   });
 });

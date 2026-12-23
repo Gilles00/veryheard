@@ -4,10 +4,15 @@
 // `next.config.ts`.
 import { type NextRequest, NextResponse } from 'next/server';
 
-import { contentSecurityPolicy, newNonce } from '@veryheard/core/security';
+import { contentSecurityPolicy, newNonce, onPaths } from '@veryheard/core/security';
 import { refreshSession } from '@veryheard/core/supabase';
 
 import { env } from './env';
+
+// The pages that render the Turnstile widget (`@veryheard/ui/turnstile`): only these allow Cloudflare's script and frame
+// (D-129, D-226). The CSP belongs to the document, so a `next/link` navigation keeps the policy of the page it left:
+// links to these pages load a new document (`<a>`). Empty until the first one (M1.10).
+const TURNSTILE_PATHS: readonly string[] = [];
 
 export async function proxy(request: NextRequest): Promise<NextResponse> {
   const { public: config } = env.parse();
@@ -19,7 +24,10 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     request: request.cookies,
   });
 
-  const policy = contentSecurityPolicy(newNonce(), { dev: process.env.NODE_ENV === 'development' });
+  const policy = contentSecurityPolicy(newNonce(), {
+    dev: process.env.NODE_ENV === 'development',
+    turnstile: onPaths(request.nextUrl.pathname, TURNSTILE_PATHS),
+  });
   const headers = new Headers(request.headers);
   headers.set('Content-Security-Policy', policy);
   const response = NextResponse.next({ request: { headers } });

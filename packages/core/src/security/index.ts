@@ -87,6 +87,20 @@ export function contentSecurityPolicy(nonce: string, options: CspOptions = {}): 
     .join('; ');
 }
 
+/**
+ * The nonce in a Content-Security-Policy value, or `''` when there is none. A page reads it from the request's CSP header
+ * (set by `proxy.ts`) and hands it to a client component that loads a third-party script, such as `Turnstile`.
+ */
+export function nonceOf(policy: string | null | undefined): string {
+  const nonce = /'nonce-([^']*)'/.exec(policy ?? '')?.[1] ?? '';
+  return NONCE.test(nonce) ? nonce : '';
+}
+
+/** Whether `pathname` is one of `paths` or below one (`/claim` covers `/claim/x`, not `/claimed`): the CSP options. */
+export function onPaths(pathname: string, paths: readonly string[]): boolean {
+  return paths.some((path) => pathname === path || pathname.startsWith(`${path}/`));
+}
+
 /** The headers every response carries, pages and static files alike (D-129). */
 export function staticSecurityHeaders(): { key: string; value: string }[] {
   return [
