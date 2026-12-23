@@ -21,7 +21,13 @@ const forms = {
   'import()': (target) => `export const x = await import('${target}');\n`,
   'require()': (target) => `export const x = require('${target}');\n`,
 };
-const forbidden = ['../workspace/app/page.mjs', '../../../apps/console/lib/x.mjs', '@veryheard/workspace/inbox'];
+const forbidden = [
+  '../workspace/app/page.mjs',
+  '../../../apps/console/lib/x.mjs',
+  '@veryheard/workspace/inbox',
+  '@veryheard/core/messages/en/workspace.json',
+  '@veryheard/core/messages/fr/console.json',
+];
 
 for (const [form, write] of Object.entries(forms)) {
   for (const target of forbidden) {
@@ -31,8 +37,10 @@ for (const [form, write] of Object.entries(forms)) {
     });
   }
 
-  test(`customer app may ${form} shared packages`, async () => {
-    assert.deepEqual(await boundaryErrors('apps/customer/app/sample.mjs', write('@veryheard/core/format')), []);
+  test(`customer app may ${form} shared packages and its own catalogue`, async () => {
+    for (const target of ['@veryheard/core/format', '@veryheard/core/messages/en/customer.json']) {
+      assert.deepEqual(await boundaryErrors('apps/customer/app/sample.mjs', write(target)), []);
+    }
   });
 }
 
