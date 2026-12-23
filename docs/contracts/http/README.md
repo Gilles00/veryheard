@@ -37,7 +37,7 @@ always keeps one active owner) · `LAST_REQUIRED_METHOD` 409 (the last passkey o
 must use two-step) · `RECOVERY_LOCKED` 409 (recovery paused for 24 hours after *This wasn't me*, D-173) · `AI_KEY_REJECTED` 422 (a company's own AI provider key was not
 accepted by the provider or cannot use any model Veryheard needs; nothing is saved, D-179) · `RATE_LIMITED` 429 ·
 `AI_UNAVAILABLE` 503 ·
-`UPSTREAM_UNAVAILABLE` 503 · `INTERNAL` 500 · `BAD_REQUEST` 400, 413 or 415 (malformed JSON, a body over 1 MB, a
+`UPSTREAM_UNAVAILABLE` 503 (502 from a web app's same-origin `/v1` route when it cannot reach the API, D-221) · `INTERNAL` 500 · `BAD_REQUEST` 400, 413 or 415 (malformed JSON, a body over 1 MB, a
 body that is not JSON) · `METHOD_NOT_ALLOWED` 405 (with `Allow`). Any operation may return the last two; they are not
 listed per operation (D-205).
 SQL commands raise the same codes (`P0001`, message = code); Django maps them. User-facing copy for each code:
