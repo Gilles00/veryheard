@@ -1,6 +1,6 @@
 // The page each app shows until its M0.11 shell (D-215): the mark, a title and one line, centred. Figma: customer
 // 556:2185 / 556:2192, workspace 557:23965 / 557:23972, console 557:43528. Content is at most 480 px wide, as in
-// Figma; no token holds that width. The strings move into the message catalogues in M0.6e.
+// Figma; no token holds that width. Each app passes its strings from its message catalogue (D-031).
 import { VeryheardMark } from './veryheard-mark.tsx';
 
 export interface PlaceholderProps {

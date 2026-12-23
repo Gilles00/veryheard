@@ -17,6 +17,7 @@
     "@veryheard/core": "workspace:*",
     "@veryheard/ui": "workspace:*",
     "next": "catalog:",
+    "next-intl": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:"
   },

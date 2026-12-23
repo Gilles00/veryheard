@@ -18,6 +18,7 @@ catalog:
   '@types/react': 19.3.4
   '@types/react-dom': 19.3.0
   next: 16.5.2
+  next-intl: 4.17.3
   react: 19.3.1
   react-dom: 19.3.1
   server-only: 0.0.1
@@ -44,8 +45,14 @@ minimumReleaseAgeExclude:
 trustPolicy: no-downgrade
 
 # Install scripts run only for packages listed here with `true` and a reason; anything unreviewed fails the install.
+# `false` records a reviewed script that stays off.
 strictDepBuilds: true
-allowBuilds: {}
+allowBuilds:
+  # next-intl's message extractor, which we don't use. The native binaries come as platform packages, so neither script
+  # is needed: @parcel/watcher's compiles only when asked to build from source, and @swc/core's fetches @swc/wasm when
+  # its native binary fails to load.
+  '@parcel/watcher': false
+  '@swc/core': false
 
 # No git or tarball sources for transitive dependencies.
 blockExoticSubdeps: true

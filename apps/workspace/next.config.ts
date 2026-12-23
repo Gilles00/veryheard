@@ -1,4 +1,5 @@
 import type { NextConfig } from 'next';
+import createNextIntlPlugin from 'next-intl/plugin';
 
 import { staticSecurityHeaders } from '@veryheard/core/security';
 
@@ -15,4 +16,5 @@ const nextConfig: NextConfig = {
   experimental: { agentUpgrade: false },
 };
 
-export default nextConfig;
+// next-intl finds each request's locale and catalogue in `i18n/request.ts` (D-031).
+export default createNextIntlPlugin()(nextConfig);
