@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { contentSecurityPolicy, newNonce, staticSecurityHeaders } from './index.ts';
+import { contentSecurityPolicy, newNonce, nonceOf, onPaths, staticSecurityHeaders } from './index.ts';
 
 function directives(policy: string): Map<string, string[]> {
   return new Map(
@@ -73,6 +73,26 @@ describe('contentSecurityPolicy', () => {
     expect(stripe).not.toContain('googleapis.com');
 
     expect(contentSecurityPolicy(nonce, { maps: true })).toContain('https://maps.googleapis.com');
+  });
+});
+
+describe('nonceOf', () => {
+  it('reads the nonce of a policy, and gives nothing for a missing or malformed one', () => {
+    expect(nonceOf(contentSecurityPolicy(nonce, { turnstile: true }))).toBe(nonce);
+    for (const policy of [null, undefined, '', "default-src 'self'", "script-src 'nonce-abc'", "script-src 'nonce-'"]) {
+      expect(nonceOf(policy)).toBe('');
+    }
+  });
+});
+
+describe('onPaths', () => {
+  it('matches a listed path and the paths below it only', () => {
+    const paths = ['/claim', '/sign-in'];
+    for (const pathname of ['/claim', '/claim/abc', '/sign-in']) expect(onPaths(pathname, paths)).toBe(true);
+    for (const pathname of ['/', '/claimed', '/sign-inx', '/x/claim', '/Claim']) {
+      expect(onPaths(pathname, paths)).toBe(false);
+    }
+    expect(onPaths('/claim', [])).toBe(false);
   });
 });
 

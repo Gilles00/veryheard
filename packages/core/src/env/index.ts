@@ -48,6 +48,13 @@ export const origin = () =>
  */
 export const publishableKey = () => required(z.string().startsWith('sb_publishable_'));
 
+/**
+ * A Cloudflare Turnstile site key (D-120, D-226): a digit, `x`, then 22 letters, digits, `_` or `-`, like Cloudflare's
+ * test key `1x00000000000000000000AA`. A secret key (35 characters) is refused, so it never reaches a `NEXT_PUBLIC_*`
+ * variable. An app's schema reads it from the release in which one of its pages renders a widget.
+ */
+export const turnstileSiteKey = () => required(z.string().regex(/^[0-9]x[A-Za-z0-9_-]{22}$/));
+
 type Shape = Record<string, z.ZodType>;
 type Parsed<S extends Shape> = Readonly<{ [K in keyof S]: z.output<S[K]> }>;
 
