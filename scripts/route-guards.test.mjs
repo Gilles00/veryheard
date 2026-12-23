@@ -66,6 +66,14 @@ const SEGMENT_CONFIG = new Map([
 const STATIC_EXPORTS = new Set(['metadata', 'viewport']);
 // What may be imported from `next/cache`: only what clears a cache or turns caching off.
 const NEXT_CACHE_ALLOWED = new Set(['revalidatePath', 'revalidateTag', 'updateTag', 'refresh', 'unstable_noStore']);
+// Every way to Next's caching code: `next/cache`, its file, or Next's internals (Next ships no `exports` map).
+const NEXT_CACHE = /^next\/(cache(\.js)?|dist\/.*)$/;
+const MODULE_NODES = new Set([
+  'ImportDeclaration',
+  'ExportNamedDeclaration',
+  'ExportAllDeclaration',
+  'ImportExpression',
+]);
 
 /** The file's syntax tree; throws when it cannot be parsed. */
 const parse = (source, file) =>
@@ -127,10 +135,22 @@ function caching({ ast, visitorKeys }) {
   for (const { node } of walk(ast, visitorKeys)) {
     if (isDirective(node) && String(node.expression.value).startsWith('use cache'))
       problems.push(`line ${line(node)}: a cache directive could answer with an old render or getMe`);
-    // Imports, re-exports, `import()` and `require()` of `next/cache`.
-    const source = requires(node) ? node.arguments[0]?.value : node.source?.value;
-    if (source !== 'next/cache') continue;
+    // Imports, re-exports, `import()` and `require()`: a module named by anything but a fixed string cannot be checked.
+    const spec = requires(node) ? node.arguments[0] : MODULE_NODES.has(node.type) ? node.source : null;
+    if (!spec) continue;
+    const name =
+      spec.type === 'Literal'
+        ? spec.value
+        : spec.type === 'TemplateLiteral' && spec.expressions.length === 0
+          ? spec.quasis[0].value.cooked
+          : null;
+    if (typeof name !== 'string') {
+      problems.push(`line ${line(node)}: a module named at run time cannot be checked for caching`);
+      continue;
+    }
+    if (!NEXT_CACHE.test(name)) continue;
     const onlyClears =
+      name === 'next/cache' &&
       node.type === 'ImportDeclaration' &&
       node.importKind !== 'type' &&
       node.specifiers.every((x) => x.type === 'ImportSpecifier' && NEXT_CACHE_ALLOWED.has(x.imported.name));
@@ -407,6 +427,11 @@ test('refuses every way an entry point can skip the guard or run code before it'
     'next/cache through require': guardedPage(`const { unstable_cache } = require('next/cache');\n`),
     'next/cache through import()': guardedPage(`const cache = import('next/cache');\n`),
     'next/cache re-exported': guardedPage(`export { unstable_cache } from 'next/cache';\n`),
+    'next/cache in a template import()': guardedPage('const cache = import(`next/cache`);\n'),
+    'next/cache in a template require()': guardedPage('const { unstable_cache } = require(`next/cache`);\n'),
+    'next/cache.js': `import { unstable_cache } from 'next/cache.js';\n${guardedPage()}`,
+    "Next's internals": `import { unstable_cache } from 'next/dist/server/web/spec-extension/unstable-cache';\n${guardedPage()}`,
+    'a module named at run time': guardedPage(`const m = import(name);\nconst r = require('next/' + name);\n`),
     'shadowed by a const': `const requireOrgAccess = async () => {};\nexport default async function Page() {\n  await requireOrgAccess('a');\n}\n`,
     'shadowed by a parameter': page(
       `export default async function Page({ requireOrgAccess }) {\n  await requireOrgAccess('a');\n}\n`,
