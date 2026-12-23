@@ -321,6 +321,7 @@ export function simpleCommands(cmd, depth = 0) {
     const pattern = patterns && t.tokens.length === 1 && t.tokens[0] !== 'esac' && (t.sep === ')' || t.sep === '|')
       && !t.heredocs.length && !t.inner.length;
     if (t.tokens.length) patterns = pattern && t.sep === '|';
+    else if (t.sep === '`') patterns = false; // `…` where a pattern goes is a command substitution: what follows runs
     else if (inCase > 0 && prevSep === ';' && (t.sep === ';' || t.sep === '&')) patterns = true; // `;;`, `;&`, `;;&`
     if (t.tokens.length && !pattern) {
       const toks = t.tokens;
@@ -336,7 +337,9 @@ export function simpleCommands(cmd, depth = 0) {
         // nothing but keywords before it is the shell's; after `A=1`, `env` or `command` it is a program name.
         inCase++;
         const after = toks.slice(k + 2);
-        patterns = after[0] === 'in' && !(after.length > 1 && t.sep === ')');
+        // Patterns follow `in` and a newline or `(`, or `in PATTERN|`. A `$(`, `<(` or backtick after `in` starts a
+        // substitution, whose commands run.
+        patterns = after[0] === 'in' && (after.length === 1 ? t.sep === '\n' || t.sep === '(' : after.length === 2 && t.sep === '|');
         entry.args = entry.args.slice(0, 1);
         entry.argDyn = entry.argDyn.slice(0, 1);
       }

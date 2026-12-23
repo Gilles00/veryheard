@@ -735,9 +735,21 @@ test('a case starts only with nothing but keywords before it, and a pattern neve
     'case x in $(playwright install)|a) true;; esac',
     'if true; then case x in a) git push -f origin main;; esac; fi',
   ]) assert.ok(isDeny(bash(c)), `should deny: ${JSON.stringify(c)}`);
+  // A substitution where a pattern goes runs its commands, so piping into a shell there still asks (re-check of #42).
+  for (const c of [
+    'case x in $(./gen.sh|bash)|a) true;; esac',
+    'case x in a|$(./gen.sh|bash)) true;; esac',
+    'case x in\n$(./gen.sh|bash)) true;; esac',
+    'case x in a) true;; $(./gen.sh|bash)) true;; esac',
+    'case x in <(./gen.sh|bash)) true;; esac',
+    'case x in `./gen.sh|bash`) true;; esac',
+    'case x in a) true;; `./gen.sh|bash`) true;; esac',
+  ]) assert.ok(isAsk(bash(c)), `should ask: ${JSON.stringify(c)}`);
   for (const c of [
     'if true; then case x in *) true;; esac; fi',
     '! case x in *) false;; esac',
+    'case x in (a|b) true;; esac',
+    'case x in\n(a|b) true;;\nesac',
   ]) assert.ok(passes(bash(c)), `should allow: ${JSON.stringify(c)}`);
 });
 
