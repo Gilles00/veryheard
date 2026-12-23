@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { fontVariables } from '@veryheard/ui/fonts';
 
 import './globals.css';
+import { Providers } from './providers';
 
 export const metadata: Metadata = {
   title: 'Veryheard',
@@ -17,7 +18,9 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   await connection();
   return (
     <html lang="en" className={fontVariables}>
-      <body>{children}</body>
+      <body>
+        <Providers>{children}</Providers>
+      </body>
     </html>
   );
 }
