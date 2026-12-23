@@ -30,6 +30,10 @@
 - Deployment Protection on previews (Vercel Authentication); production domains public.
 - Git: previews on PR branches; automatic deployments for `develop`/`main` disabled (`git.deploymentEnabled`), the
   GitHub workflows deploy in order.
+  The web projects skip those builds with an Ignore Build Step command until M0.10 gives each a `vercel.json`
+  (D-222).
+- Web Preview variables until M0.10: `veryheard-dev`'s URL and publishable key, and `API_BASE_URL` set to the staging
+  API origin (D-222).
 - Cron (API project): `GET /internal/jobs/<queue>` every 5 minutes as the consumer safety net (`CRON_SECRET`).
 
 ## Firewall (each project)
