@@ -25,10 +25,22 @@ export async function verifiedAccessToken(supabase: { auth: SessionAuth }): Prom
   }
 }
 
+/**
+ * A client for `/v1` that sends the verified user's token, or `null` when there is no verified session. The route guards
+ * use the difference: `null` sends the person to sign in, a client asks `getMe` (M0.6f).
+ */
+export async function verifiedApiClient(
+  supabase: { auth: SessionAuth },
+  options: ApiClientOptions,
+): Promise<Client | null> {
+  const token = await verifiedAccessToken(supabase);
+  if (!token) return null;
+  const client = createApiClient(options);
+  client.setConfig({ auth: token });
+  return client;
+}
+
 /** A client for `/v1` that sends the verified user's token, or none: the API then treats the call as anonymous. */
 export async function apiClientForUser(supabase: { auth: SessionAuth }, options: ApiClientOptions): Promise<Client> {
-  const client = createApiClient(options);
-  const token = await verifiedAccessToken(supabase);
-  if (token) client.setConfig({ auth: token });
-  return client;
+  return (await verifiedApiClient(supabase, options)) ?? createApiClient(options);
 }

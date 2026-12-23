@@ -36,7 +36,9 @@ export default defineConfig({
   // local origin satisfies the env check.
   webServer: {
     command: process.env.CI ? 'pnpm start' : 'pnpm dev',
-    url: origin,
+    // Waits for the port, not a URL: `/` redirects to `/sign-in` (D-221), Next's 404 until M1, and Playwright follows
+    // redirects when it checks a URL.
+    port: Number(new URL(origin).port),
     reuseExistingServer: !process.env.CI,
     // No test signs in yet, so the Supabase values are placeholders nothing calls (D-221).
     env: {

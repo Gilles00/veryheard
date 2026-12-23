@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./access": "./src/access/index.ts",
     "./api/server": "./src/api/server.ts",
     "./env": "./src/env/index.ts",
     "./errors": "./src/errors/index.ts",

@@ -77,7 +77,8 @@ roles (all transfers through signed URLs); 5-minute signed URLs; exports expire 
 
 **Web apps (Next.js)**: Supabase session via `@supabase/ssr` in `HttpOnly` cookies that no page script reads
 (D-221); server code calls the API with the verified user's token, and browser calls go through a same-origin route
-that does the same; no secrets in client bundles (`server-only` imports); CSP nonces through middleware/proxy;
+that does the same; workspace and console routes open only once `getMe` confirms the access and any two-step check
+the person must do (D-221, D-223); no secrets in client bundles (`server-only` imports); CSP nonces through middleware/proxy;
 dependency on third-party scripts limited to Stripe.js, Turnstile, Google Maps JS on the pages that need them.
 
 **Mobile (Flutter)**: tokens in `flutter_secure_storage` (Keychain / Keystore); work-mode cache encrypted and
