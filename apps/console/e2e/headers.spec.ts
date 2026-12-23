@@ -3,6 +3,11 @@ import { type APIResponse, expect, test } from '@playwright/test';
 
 const nonceOf = (csp: string): string => /'nonce-([^']+)'/.exec(csp)?.[1] ?? '';
 
+// Every other console page needs a platform role and redirects here without a session (D-221). Until M1 builds sign-in,
+// Next's built-in 404 page answers, through the same proxy and headers.
+const PAGE = '/sign-in';
+const PAGE_STATUS = 404;
+
 function expectBaseline(response: APIResponse): void {
   const headers = response.headers();
   expect(headers['strict-transport-security']).toBe('max-age=63072000; includeSubDomains; preload');
@@ -14,8 +19,8 @@ function expectBaseline(response: APIResponse): void {
 }
 
 test('pages carry the D-129 headers and a fresh nonce on every request @smoke', async ({ request }) => {
-  const first = await request.get('/');
-  const second = await request.get('/');
+  const first = await request.get(PAGE);
+  const second = await request.get(PAGE);
   expectBaseline(first);
   const csp = first.headers()['content-security-policy'] ?? '';
   expect(csp).toContain("default-src 'self'");
@@ -39,8 +44,8 @@ const sessionCookieName = `sb-${new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? 
 const encode = (value: unknown): string => Buffer.from(JSON.stringify(value)).toString('base64url');
 
 test('the session refresh sets no cookie without a session and survives a broken one @smoke', async ({ request }) => {
-  const anonymous = await request.get('/');
-  expect(anonymous.status()).toBe(200);
+  const anonymous = await request.get(PAGE);
+  expect(anonymous.status()).toBe(PAGE_STATUS);
   expect(anonymous.headersArray().filter((h) => h.name.toLowerCase() === 'set-cookie')).toEqual([]);
 
   const forged = `${encode({ alg: 'none', typ: 'JWT' })}.${encode({ sub: 'x', exp: 4102444800 })}.`;
@@ -49,8 +54,8 @@ test('the session refresh sets no cookie without a session and survives a broken
     `base64-${encode({ access_token: forged, refresh_token: 'x', expires_at: 4102444800, token_type: 'bearer' })}`,
   ];
   for (const value of broken) {
-    const response = await request.get('/', { headers: { cookie: `${sessionCookieName}=${value}` } });
-    expect(response.status()).toBe(200);
+    const response = await request.get(PAGE, { headers: { cookie: `${sessionCookieName}=${value}` } });
+    expect(response.status()).toBe(PAGE_STATUS);
     expect(nonceOf(response.headers()['content-security-policy'] ?? '')).not.toBe('');
     // Whatever the refresh writes back stays out of page scripts.
     for (const { name, value: cookie } of response.headersArray()) {
@@ -60,7 +65,7 @@ test('the session refresh sets no cookie without a session and survives a broken
 });
 
 test('static files carry the headers that do not need a nonce @smoke', async ({ request, page }) => {
-  await page.goto('/');
+  await page.goto(PAGE);
   const src = await page.locator('script[src^="/_next/static/"]').first().getAttribute('src');
   expect(src).toBeTruthy();
   expectBaseline(await request.get(src ?? ''));
@@ -73,15 +78,19 @@ test('an inline script without the nonce is blocked; the app shows no CSP violat
     Object.assign(window, { cspViolations: seen });
     document.addEventListener('securitypolicyviolation', (event) => seen.push(event.violatedDirective));
   });
-  const violations = (): Promise<string[]> =>
-    page.evaluate(() => (window as unknown as { cspViolations: string[] }).cspViolations);
+  // Next's built-in 404 page, here until M1 builds sign-in, has inline styles the CSP blocks (D-221; Gordon, 2026-12-23):
+  // only script violations count on it. M1.4i's sign-in page restores the full check.
+  const violations = async (): Promise<string[]> =>
+    (await page.evaluate(() => (window as unknown as { cspViolations: string[] }).cspViolations)).filter((d) =>
+      d.startsWith('script-src'),
+    );
 
-  await page.goto('/');
+  await page.goto(PAGE);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   expect(await violations()).toEqual([]);
 
   // The real response, headers unchanged, with two inline scripts added: one without a nonce, one with the right one.
-  await page.route('/', async (route) => {
+  await page.route(PAGE, async (route) => {
     const response = await route.fetch();
     const nonce = nonceOf(response.headers()['content-security-policy'] ?? '');
     const body = (await response.text()).replace(
@@ -90,7 +99,7 @@ test('an inline script without the nonce is blocked; the app shows no CSP violat
     );
     await route.fulfill({ response, body });
   });
-  await page.goto('/');
+  await page.goto(PAGE);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   expect(await page.evaluate(() => 'nonced' in window)).toBe(true);
   expect(await page.evaluate(() => 'injected' in window)).toBe(false);
