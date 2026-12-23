@@ -26,5 +26,13 @@ session of the milestone writes its items from `docs/delivery/roadmap/m<N>.md` i
 
 ## Status
 
-Each item file has a `Status:` line (`TODO`, `IN PROGRESS`, `IN REVIEW`, `DONE`, `BLOCKED (Q-xxx)`); the roadmap row
-mirrors it when the PR merges.
+Each item file has a `Status:` line (`TODO`, `IN PROGRESS`, `IN REVIEW`, `DONE`, `BLOCKED (Q-xxx)`), and its roadmap row
+always says the same (D-227):
+
+- The first commit of an item's branch sets it to `IN PROGRESS` in both places.
+- The PR that completes the item (its last, when it has several) sets `Status: DONE (#n)`, ticks the Done-when boxes and
+  sets the roadmap row to `DONE (#n)` in its own last commit, so merging it completes the item. No later PR has to.
+- A `SPLIT` row becomes `DONE` in the PR that completes its last lettered item. The milestone's heading is `TODO` until
+  a row starts, then `IN PROGRESS`, and `DONE` when every row is `DONE` or `MOVED`.
+- From M0.0c, `pnpm agent:status` warns about a merged item that is not `DONE`, and `pnpm test` fails when a row, its
+  item and the milestone heading disagree.

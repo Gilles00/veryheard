@@ -144,6 +144,8 @@ two-step, billing, webhooks, uploads), `web.md` (web apps, design system). AI fe
   Figma node carries Gordon's recorded answer from the work item (D-161).
 - No new dependency without a line in the PR saying why, its licence and its version age.
 - Docs updated when behaviour changed; roadmap acceptance boxes ticked.
+- The item's last PR marks it `DONE (#n)` in its `Status:` line and its roadmap row, and ticks its Done-when boxes, so
+  the merge completes it; a merged item never stays `TODO` or `IN PROGRESS` (D-227).
 
 ## 5. Repository map (target; built in M0)
 
@@ -292,3 +294,5 @@ finding. Docs: `docs/delivery/testing/README.md` lists the tests each kind of ch
   `p_now`; web and Flutter behaving differently for the same contract (copy, formats, error handling,
   unknown enum values, offline outbox).
 - Treat typos in customer-facing copy and docs as P1 when they change meaning.
+- Treat as P1: the last PR of a work item that does not mark it `DONE` in its `Status:` line and roadmap row, or a
+  roadmap row that disagrees with its work item (D-227).
