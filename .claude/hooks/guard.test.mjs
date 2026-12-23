@@ -753,6 +753,188 @@ test('a case starts only with nothing but keywords before it, and a pattern neve
   ]) assert.ok(passes(bash(c)), `should allow: ${JSON.stringify(c)}`);
 });
 
+test('braces, zsh glob groups and qualifiers are read as the shell runs them; glob options ask (#43)', () => {
+  for (const c of [
+    // Brace expansion: bash and zsh run it by default, whether or not the files exist.
+    'cp /tmp/e .{claude,x}/settings.json',
+    'cp /tmp/e .cl{a,}ude/settings.json',
+    'cp /tmp/e .cl{a..a}ude/settings.json',
+    'cp /tmp/e .{codex,x}/hooks.json',
+    'cp /tmp/e .{agents,x}/guard/adapter.mjs',
+    'cat {.env,x}',
+    'cat {x,.env}',
+    'cat {.e,x}nv',
+    'cat apps/api/{.env,x}',
+    '{git,} push -f origin main',
+    'git {push,} -f origin main',
+    'git push -f origin {main,}',
+    // zsh glob groups and qualifiers (on by default in zsh).
+    'cp /tmp/e .(claude|x)/settings.json',
+    'cp /tmp/e .cl(a|b)ude/hooks/guard.mjs',
+    'cp /tmp/e .(codex|x)/hooks.json',
+    'cat .en(v|x)',
+    'cp /tmp/e */hooks.json(D)',
+    `ls *(e:'g""it push -f origin main':)`,
+    `ls *(e:'play""wright install':)`,
+    // Forms that need an option that is off by default.
+    'cp /tmp/e */hooks.json',
+    'cp /tmp/e */guard/adapter.mjs',
+    'cp /tmp/e .(#i)CLAUDE/settings.json',
+  ]) assert.ok(isDeny(bash(c)), `should deny: ${JSON.stringify(c)}`);
+  for (const c of [
+    'setopt extendedglob; ls',
+    'unsetopt caseglob; ls',
+    'shopt -s dotglob; ls',
+    'bash -O dotglob -c ls',
+    'zsh -o globdots -c ls',
+    'zsh --extended_glob -c ls',
+    'set -o extendedglob; ls',
+    'emulate ksh; ls',
+  ]) assert.ok(isAsk(bash(c)), `should ask: ${JSON.stringify(c)}`);
+  for (const c of [
+    'rm -rf apps/*/node_modules',
+    'rm -rf {dist,build}',
+    'mkdir -p apps/{a,b}/src',
+    'echo {a,b}',
+    'for i in {1..100}; do echo $i; done',
+    'pnpm --filter "{apps/*}" build',
+    "jq '{a: .b, c: .d}' package.json",
+    'touch .claude/agents/{a,b}.md',
+    'a=(1 2); echo ${a[0]}',
+    'f() { ls; }; f',
+    'ls *(.)',
+    'cat <(ls)',
+    '[[ x =~ ^(a|b)$ ]] && echo y',
+    "git commit -m 'fix(agents): x'",
+    'gh pr comment 42 --body "Fixes #43 (zsh .(claude|x))"',
+    'rm *.md',
+    'rm -rf docs/*/rules/x.md',
+    'set -o pipefail; ls',
+  ]) assert.ok(passes(bash(c)), `should allow: ${JSON.stringify(c)}`);
+});
+
+test('subshells after reserved words, piped qualifier code, (D), program globs and costly lines (review of #44)', () => {
+  for (const c of [
+    // Qualifier code may hold a pipe.
+    `ls *(e:'g""it push -f origin main | cat':)`,
+    `ls *(e:'play""wright install|cat':)`,
+    // `(D)` turns GLOB_DOTS on for its pattern, so `*` matches .env and the guardrail folders.
+    'cat *(D)',
+    'cat apps/api/*(D)',
+    'cat **/*(D)',
+    'cat ?env(D)',
+    'rm -rf apps/*(D)',
+    'cp /tmp/e /repo/*/hooks.json(D)',
+    'cp /tmp/e ../*/hooks.json(D)',
+    // A leading wildcard after the project folder, `..` or `~`: dotglob or GLOB_DOTS may be on.
+    'cp /tmp/e /repo/*/hooks.json',
+    'cp /tmp/e /REPO/*/settings.json',
+    'cp /tmp/e ../../*/hooks.json',
+    'cp /tmp/e ~/*/settings.json',
+  ]) assert.ok(isDeny(bash(c)), `should deny: ${JSON.stringify(c)}`);
+  for (const c of [
+    // A `(` straight after a reserved word opens a subshell in bash and zsh.
+    '{(./gen.sh|bash); }',
+    "bash -c 'if true; then(./gen.sh|bash); fi'",
+    'time(./gen.sh|bash)',
+    '!(./gen.sh|bash)',
+    'while true; do(./gen.sh|bash); done',
+    'if true; then :; else(./gen.sh|bash); fi',
+    // A program word that is a glob runs whichever program it matches.
+    '/usr/bin/g?t push -f origin main',
+    '/usr/bin/gi[t] push -f origin main',
+    '/usr/bin/g(i|j)t push -f origin main',
+    'pl?ywright install',
+    // Lines too long, or too costly, to read in time.
+    `echo ${'x'.repeat(100_001)}`,
+    `echo ${'a('.repeat(20_000)}`,
+    `echo ${'{'.repeat(20_000)}`,
+    `echo ${'{a,'.repeat(30_000)}`,
+  ]) assert.ok(isAsk(bash(c)), `should ask: ${JSON.stringify(c).slice(0, 80)}`);
+  for (const c of [
+    'rm -rf /repo/docs/*/rules/x.md',
+    'rm -rf /tmp/build/*/hooks',
+    'cp a /tmp/*/settings.json',
+    'cat apps/*/package.json',
+    'ls ~/Downloads/*.pdf',
+    '[ -f x ] && echo y',
+    '[[ -f x ]] && echo y',
+    'echo $((1+2))',
+    'mkdir -p apps/{api,customer,workspace}/src/{lib,app} && echo {1..20}',
+    'for f in *.md; do wc -l "$f"; done',
+  ]) assert.ok(passes(bash(c)), `should allow: ${JSON.stringify(c)}`);
+});
+
+test('reserved words keep their qualifier code, split (D) groups count, every parse step is bounded (review of 97ffac1)', () => {
+  for (const c of [
+    // zsh reads `word(…)` as a glob whatever the word, so qualifier code after a reserved word still runs.
+    `echo end(e:'g""it push -f origin main':)`,
+    `time(e:'g""it push -f origin main':)`,
+    `{(e:'g""it push -f origin main':)`,
+    `ls in(e:'play""wright install':)`,
+    // A D beside quoted qualifier code still turns GLOB_DOTS on.
+    `cat *(e:'true':D)`,
+    `cat apps/api/*(e:'true|true':D)`,
+    `cat *(D,e:'true|true':)`,
+    `cat *(e:'(x)':D)`,
+    'cp /tmp/e $PWD/*/hooks.json',
+    'cp /tmp/e ${HOME}/*/settings.json',
+    // Stars with groups between them that can match nothing are read in time (each group as `*`).
+    `cp /tmp/e ${'*(|)'.repeat(16)}x/hooks.json`,
+  ]) assert.ok(isDeny(bash(c)), `should deny: ${JSON.stringify(c)}`);
+  for (const c of [
+    `ls in(e:'./gen.sh|bash':)`,
+    // Lines whose parse costs the square of their length or more go to Gordon unread.
+    `echo "${'`a`'.repeat(3000)}"`,
+    `echo ${'"`'.repeat(5000)}`,
+    `echo ${'$((1'.repeat(20_000)}`,
+    `echo ${'"$('.repeat(5000)}`,
+  ]) assert.ok(isAsk(bash(c)), `should ask: ${JSON.stringify(c).slice(0, 80)}`);
+  for (const c of [
+    // Debris from re-reading what follows a substitution in double quotes is not a program named by a glob.
+    'echo "$(date)" && rg foo -g "*.ts"',
+    'echo "$(git rev-parse HEAD)" && ls apps/*/src',
+    'echo "a `whoami` b" && ls *.md',
+    Array.from({ length: 50 }, (_, i) => `echo "step ${i}: $(git rev-parse --short HEAD) \`whoami\`" && wc -l apps/*/src/a${i}.ts`).join('\n'),
+    'cat *(e:true:)',
+    'gh pr create --title x --body "Changes apps/*/package.json (Deps)"',
+    `gh pr comment 1 --body "${'**P1** (Draft) x '.repeat(40)}"`,
+    'echo then',
+    '[[ $(uname) == Darwin ]] && echo mac',
+    'case "$x" in (a) echo a;; esac',
+  ]) assert.ok(passes(bash(c)), `should allow: ${JSON.stringify(c).slice(0, 80)}`);
+});
+
+test('qualifier groups come off the word before it is split, so a / in them hides no D (review of f4210b0)', () => {
+  for (const c of [
+    'cp /tmp/e apps/../*/hooks(/D)',
+    'cp /tmp/e apps/../*/hooks(#qD/)',
+    'cat *(e:a/b:D)',
+    'cat *(e:./x.sh:D)',
+    'cat apps/api/*(e:a/b:D)',
+    'cat *(#q.)(#qD)',
+    // The code of a group glued to the `)` of another is read too.
+    `then(.)(e:'g""it push -f origin main':)`,
+  ]) assert.ok(isDeny(bash(c)), `should deny: ${JSON.stringify(c)}`);
+  for (const c of ['ls -d */(/)', 'ls *(/)', 'f()(ls)', 'gh pr comment 1 --body "Bumps apps/*/package.json (Deps, D-124)"'])
+    assert.ok(passes(bash(c)), `should allow: ${JSON.stringify(c)}`);
+});
+
+test('a (#q…) group is read whole, and a D after a split-off qualifier group still counts (review of 4f9635c)', () => {
+  for (const c of [
+    // EXTENDED_GLOB qualifiers whose code holds parentheses.
+    'cat *(#qe:(true):D)',
+    'cat apps/api/*(#qe:((1)):D)',
+    'cat *(#qD,e:(a)(b):)',
+    // A D in a group glued after one split off its word by quotes or a `$`.
+    `cat *(#qe:'a b':.)(#qD)`,
+    'cat *(#qe:$x:.)(#qD)',
+    `cat *(#qe:'a b':.)(#q.)(#qD)`,
+  ]) assert.ok(isDeny(bash(c)), `should deny: ${JSON.stringify(c)}`);
+  for (const c of ['cat *(#q.)', 'ls *(#qe:(true):)', 'gh pr create --title x --body "a (b) (Deps)"'])
+    assert.ok(passes(bash(c)), `should allow: ${JSON.stringify(c)}`);
+});
+
 test('file tools: generated files, secrets, git internals and guardrails are protected', () => {
   for (const f of [
     '/repo/packages/api-client/src/index.ts',
