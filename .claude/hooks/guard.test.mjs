@@ -670,6 +670,89 @@ test('fourth security review: abbreviations, outside paths, globbed folders, red
     assert.ok(passes(bash(c)), `should allow: ${c}`);
 });
 
+test('case patterns and inline code are not file globs; real globs still are (false positives found in M0.6f)', () => {
+  for (const c of [
+    'case x in *) true;; esac',
+    'case "$s" in UNKNOWN*) sleep 5;; *) break;; esac',
+    'for i in 1 2 3; do s=$(gh pr view 41 --json mergeable -q .mergeable); case "$s" in UNKNOWN*) sleep 5;; *) break;; esac; done',
+    'case "$x" in a|b) echo ab;; (c) echo c;; *) echo other;; esac',
+    'case "$1" in\n  *.json) echo json ;;\n  ?) echo one ;&\n  *) echo other ;;&\nesac',
+    "node -e \"for (const p of ['next','@playwright/test','typescript-eslint']) console.log(p)\"",
+    "node -e \"console.log(['a', 't-e'])\"",
+    "gh pr checks 41 --json name -q '.[] | .name'",
+    "jq '.[0]' package.json",
+    "echo '[t-e'",
+  ]) assert.ok(passes(bash(c)), `should allow: ${JSON.stringify(c)}`);
+  for (const c of [
+    'rm *',
+    'for f in .claude/*; do rm -r "$f"; done',
+    'case x in *) true;; esac; rm *',
+    'case x in *) rm -rf .claude/hooks;; esac',
+    'case x in a) true;; *) cp /tmp/e .claude/settings.json;; esac',
+    'case x in a) true;; *) cp /tmp/e .cla*/hooks/guard.mjs;; esac',
+    'case x in a) true;; rm -rf .cla*) true;; esac',
+    'case x in a) true;; b) git push -f origin main;; esac',
+    "bash -c 'case x in *) cp /tmp/e .cla?de/settings.json;; esac'",
+    'git commit -m "$(case x in x) g""it push -f origin main;; esac)"',
+    'cp /tmp/e .cl[!x]ude/settings.json',
+    'cp /tmp/e .cl[[:alpha:]]ude/settings.json',
+    'cp /tmp/e .cl[a-z]ude/hooks/guard.mjs',
+  ]) assert.ok(blocked(c), `should deny: ${JSON.stringify(c)}`);
+});
+
+test('globs are read as the shell reads them: negation, a leading ], case, and guardrail folders on the way', () => {
+  for (const c of [
+    'cp /tmp/e .cl[^x]ude/settings.json',
+    'cp /tmp/e .cl[]a]ude/settings.json',
+    'cp /tmp/e .cl[!A-Z]ude/settings.json',
+    'cp /tmp/e .cl[a]ude/commands/x.md',
+    'cp /tmp/e .cod[e]x/hooks.json',
+    'cp /tmp/e .ag[e]nts/guard/adapter.mjs',
+    'cp /tmp/e .op[e]ncode/plugins/x.js',
+    'cp /tmp/e opencode.js[o]n',
+    'rm -rf .*/x',
+    'cat .en[!x]',
+    'cat .en[^x]',
+    'cat .en[]v]',
+    'cat .en[!A-Z]',
+  ]) assert.ok(blocked(c), `should deny: ${JSON.stringify(c)}`);
+  for (const c of [
+    'rm -rf apps/*/node_modules',
+    'cp /tmp/e .cl[a]ude/agents/x.md',
+    "jq '.code[0]' package.json",
+    'cat .en[!v]',
+    'cp /tmp/e .cl[!a]ude/settings.json',
+  ]) assert.ok(passes(bash(c)), `should allow: ${JSON.stringify(c)}`);
+});
+
+test('a case starts only with nothing but keywords before it, and a pattern never hides a heredoc (review of #42)', () => {
+  const J = '\\\\\n'; // `\\` + newline, as in the security review of #19
+  for (const c of [
+    `A=1 case x in\n(bash <<EOF)\nplaywright ${J}install\nEOF`,
+    `env case x in a | bash <<EOF | cat\ngit push --no-${J}verify origin feat/x\nEOF`,
+    `command case x in\n(bash <<EOF)\nplaywright ${J}install\nEOF`,
+    `case x in a | bash <<EOF | cat\ngit push --no-${J}verify origin feat/x\nEOF`,
+    'case x in $(playwright install)|a) true;; esac',
+    'if true; then case x in a) git push -f origin main;; esac; fi',
+  ]) assert.ok(isDeny(bash(c)), `should deny: ${JSON.stringify(c)}`);
+  // A substitution where a pattern goes runs its commands, so piping into a shell there still asks (re-check of #42).
+  for (const c of [
+    'case x in $(./gen.sh|bash)|a) true;; esac',
+    'case x in a|$(./gen.sh|bash)) true;; esac',
+    'case x in\n$(./gen.sh|bash)) true;; esac',
+    'case x in a) true;; $(./gen.sh|bash)) true;; esac',
+    'case x in <(./gen.sh|bash)) true;; esac',
+    'case x in `./gen.sh|bash`) true;; esac',
+    'case x in a) true;; `./gen.sh|bash`) true;; esac',
+  ]) assert.ok(isAsk(bash(c)), `should ask: ${JSON.stringify(c)}`);
+  for (const c of [
+    'if true; then case x in *) true;; esac; fi',
+    '! case x in *) false;; esac',
+    'case x in (a|b) true;; esac',
+    'case x in\n(a|b) true;;\nesac',
+  ]) assert.ok(passes(bash(c)), `should allow: ${JSON.stringify(c)}`);
+});
+
 test('file tools: generated files, secrets, git internals and guardrails are protected', () => {
   for (const f of [
     '/repo/packages/api-client/src/index.ts',
