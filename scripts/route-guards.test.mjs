@@ -4,7 +4,8 @@
 // guarded segment, where each exported function and inline server action starts with `await guard(…)`, or on one of
 // the app's public lists. Anything else fails, so a new public route or action is a visible change to this file. Files
 // are parsed (typescript-eslint, as lint does), not matched as text, so comments, strings and shadowed names cannot pass.
-// Nothing in these apps or in the shared packages may cache a render or a fetch, so `getMe` is asked on every request.
+// Nothing in these apps or in the shared packages may cache a render or a fetch (no cache directive, no caching API
+// from `next/cache`, no caching segment config in any route file), so `getMe` is asked on every request.
 import assert from 'node:assert/strict';
 import {
   existsSync,
@@ -63,6 +64,8 @@ const SEGMENT_CONFIG = new Map([
   ['maxDuration', (v) => typeof v === 'number'],
 ]);
 const STATIC_EXPORTS = new Set(['metadata', 'viewport']);
+// What may be imported from `next/cache`: only what clears a cache or turns caching off.
+const NEXT_CACHE_ALLOWED = new Set(['revalidatePath', 'revalidateTag', 'updateTag', 'refresh', 'unstable_noStore']);
 
 /** The file's syntax tree; throws when it cannot be parsed. */
 const parse = (source, file) =>
@@ -116,16 +119,34 @@ const hasActions = ({ ast, visitorKeys }) =>
   prologue(ast.body).includes('use server') ||
   [...walk(ast, visitorKeys)].some(({ node }) => isFunction(node) && prologue(bodyOf(node)).includes('use server'));
 
-/** Cache directives anywhere in a file: one would answer with an old render or `getMe`. */
-const cacheDirectives = ({ ast, visitorKeys }) =>
-  [...walk(ast, visitorKeys)]
-    .filter(({ node }) => isDirective(node) && String(node.expression.value).startsWith('use cache'))
-    .map(({ node }) => `line ${line(node)}: a cache directive could answer with an old render or getMe`);
+const requires = (n) => n.type === 'CallExpression' && n.callee.type === 'Identifier' && n.callee.name === 'require';
+
+/** Cache directives and caching APIs anywhere in a file: either could answer with an old render or `getMe`. */
+function caching({ ast, visitorKeys }) {
+  const problems = [];
+  for (const { node } of walk(ast, visitorKeys)) {
+    if (isDirective(node) && String(node.expression.value).startsWith('use cache'))
+      problems.push(`line ${line(node)}: a cache directive could answer with an old render or getMe`);
+    // Imports, re-exports, `import()` and `require()` of `next/cache`.
+    const source = requires(node) ? node.arguments[0]?.value : node.source?.value;
+    if (source !== 'next/cache') continue;
+    const onlyClears =
+      node.type === 'ImportDeclaration' &&
+      node.importKind !== 'type' &&
+      node.specifiers.every((x) => x.type === 'ImportSpecifier' && NEXT_CACHE_ALLOWED.has(x.imported.name));
+    if (!onlyClears) problems.push(`line ${line(node)}: next/cache is used for more than clearing a cache`);
+  }
+  return problems;
+}
 
 /** Exported values of a route file that are neither functions nor allowed segment config. */
 function segmentConfig({ ast }) {
   const problems = [];
   for (const s of ast.body) {
+    // An export list, a re-export or `export *` could carry segment config past the check below; only types may.
+    const list = (s.type === 'ExportNamedDeclaration' && !s.declaration) || s.type === 'ExportAllDeclaration';
+    const typesOnly = s.exportKind === 'type' || (s.specifiers ?? [null]).every((x) => x?.exportKind === 'type');
+    if (list && !typesOnly) problems.push(`line ${line(s)}: an export list or re-export could carry segment config`);
     if (s.type !== 'ExportNamedDeclaration' || s.declaration?.type !== 'VariableDeclaration') continue;
     for (const v of s.declaration.declarations) {
       if (isFunction(v.init)) continue;
@@ -225,7 +246,7 @@ function coverage({ app, guard, guarded, public: open }, base = join(root, 'apps
       problems.push(`${path}: ${problem}`);
       continue;
     }
-    for (const p of cacheDirectives(parsed)) problems.push(`${path}: ${p}`);
+    for (const p of caching(parsed)) problems.push(`${path}: ${p}`);
     const name = path.split('/').at(-1) ?? '';
     const isRoute = path.startsWith('app/') && ROUTE_FILE.test(name);
     const actions = hasActions(parsed);
@@ -252,14 +273,16 @@ function coverage({ app, guard, guarded, public: open }, base = join(root, 'apps
 function packageProblems(base = join(root, 'packages')) {
   const problems = [];
   const seen = [];
-  for (const pkg of readdirSync(base, { withFileTypes: true }).filter((e) => e.isDirectory())) {
+  for (const pkg of readdirSync(base, { withFileTypes: true })) {
+    if (pkg.isSymbolicLink()) problems.push(`${pkg.name}: a symbolic link, which these checks cannot follow`);
+    if (!pkg.isDirectory()) continue;
     for (const { path, parsed, problem } of parsedFiles(join(base, pkg.name))) {
       const at = `${pkg.name}/${path}`;
       seen.push(at);
       if (problem) problems.push(`${at}: ${problem}`);
       else if (hasActions(parsed) && !listed(PUBLIC_ACTIONS.packages, at))
         problems.push(`${at}: a server action in a shared package and not on the public actions list`);
-      else for (const p of cacheDirectives(parsed)) problems.push(`${at}: ${p}`);
+      else for (const p of caching(parsed)) problems.push(`${at}: ${p}`);
     }
   }
   return { problems, seen };
@@ -290,7 +313,7 @@ const check = (source, file = fixtureFile) => {
   return [
     ...unguarded(parsed, { guard: 'requireOrgAccess', file, guardModule }),
     ...segmentConfig(parsed),
-    ...cacheDirectives(parsed),
+    ...caching(parsed),
   ];
 };
 const imp = `import { requireOrgAccess } from '../../../server/guard';\n`;
@@ -317,6 +340,7 @@ test('accepts guarded pages, layouts, handlers and actions, and allowed segment 
       `export default async function Layout({ children, params }: { children: unknown; params: Promise<{ slug: string }> }) {\n  await requireOrgAccess((await params).slug);\n}\n`,
     ),
     page(`export async function GET(req: Request, { params }: Ctx) {\n  await requireOrgAccess(params.slug);\n}\n`),
+    `import { revalidatePath } from 'next/cache';\n${guardedPage()}`,
   ];
   for (const source of sources) assert.deepEqual(check(source), [], source);
 });
@@ -377,6 +401,12 @@ test('refuses every way an entry point can skip the guard or run code before it'
     'unknown config': guardedPage(`export const toString = 'x';\n`),
     'metadata from a call': guardedPage(`export const metadata = { title: load() };\n`),
     'use cache': guardedPage(`async function data() {\n  'use cache';\n}\n`),
+    unstable_cache: `import { unstable_cache } from 'next/cache';\n${guardedPage()}`,
+    cacheLife: `import { cacheLife, revalidatePath } from 'next/cache';\n${guardedPage()}`,
+    'next/cache as a namespace': `import * as cache from 'next/cache';\n${guardedPage()}`,
+    'next/cache through require': guardedPage(`const { unstable_cache } = require('next/cache');\n`),
+    'next/cache through import()': guardedPage(`const cache = import('next/cache');\n`),
+    'next/cache re-exported': guardedPage(`export { unstable_cache } from 'next/cache';\n`),
     'shadowed by a const': `const requireOrgAccess = async () => {};\nexport default async function Page() {\n  await requireOrgAccess('a');\n}\n`,
     'shadowed by a parameter': page(
       `export default async function Page({ requireOrgAccess }) {\n  await requireOrgAccess('a');\n}\n`,
@@ -409,6 +439,10 @@ test('reads the whole app: other routers, links, extensions, public config, acti
   const files = {
     'app/layout.tsx': `export default function Root() {\n  async function act() {\n    'use server';\n  }\n}\n`,
     'app/about/layout.tsx': `export const fetchCache = 'force-cache';\nexport default function About() {}\n`,
+    'app/about/list/page.tsx': `const fetchCache = 'force-cache';\nexport { fetchCache };\nexport default function P() {}\n`,
+    'app/about/from/page.tsx': `export { fetchCache } from '../cfg';\nexport default function P() {}\n`,
+    'app/about/all/page.tsx': `export * from '../cfg';\nexport default function P() {}\n`,
+    'app/about/ok/page.tsx': `export type { Props } from '../cfg';\nexport const metadata = { title: 'x' };\nexport default function P() {}\n`,
     'app/o/[slug]/page.tsx': guardedPage(),
     'app/o/[slug]/loading.tsx': `export default async function Loading() {}\n`,
     'app/o/[slug]/error.tsx': `export default function Failed() {}\n`,
@@ -432,7 +466,10 @@ test('reads the whole app: other routers, links, extensions, public config, acti
   };
   withTree(files, (app) => {
     assert.deepEqual(pathsOf(coverage(config, app).problems), [
+      'app/about/all/page.tsx',
+      'app/about/from/page.tsx',
       'app/about/layout.tsx',
+      'app/about/list/page.tsx',
       'app/layout.tsx',
       'app/node_modules/x/page.tsx',
       'app/o/[slug]/broken/page.tsx',
@@ -456,13 +493,17 @@ test('refuses server actions, cache directives and links in the shared packages'
     'core/src/inline.tsx': `export function Form() {\n  async function act() {\n    'use server';\n  }\n}\n`,
     'core/src/cached.ts': `export async function load() {\n  'use cache';\n}\n`,
     'core/node_modules/dep/act.ts': `'use server';\nexport async function act() {}\n`,
+    'core/src/memo.ts': `import { unstable_cache } from 'next/cache';\nexport const load = unstable_cache(async () => 1);\n`,
     'ui/src/linked.ts': { link: 'core/src/fine.ts' },
+    linked: { link: 'core' },
   };
   withTree(files, (dir) => {
     assert.deepEqual(pathsOf(packageProblems(dir).problems), [
       'core/src/act.ts',
       'core/src/cached.ts',
       'core/src/inline.tsx',
+      'core/src/memo.ts',
+      'linked',
       'ui/src/linked.ts',
     ]);
   });
