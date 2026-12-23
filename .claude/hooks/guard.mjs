@@ -279,8 +279,16 @@ export function tokenize(cmd, start = 0) {
           i = k;
           continue;
         }
-        // Qualifiers split off their word (they hold quotes or spaces) still turn GLOB_DOTS on with a D: keep a mark.
-        if (group.includes('D')) cur += '(D)';
+        // Qualifiers split off their word (they hold quotes or spaces) still turn GLOB_DOTS on with a D, and so do the
+        // groups glued after them (`*(#qe:'a b':.)(#qD)`): keep a mark.
+        let dots = group.includes('D');
+        for (let e = k; !dots && cmd[e + 1] === '('; ) {
+          const f = closeParen(cmd, e + 1);
+          charge(f - e);
+          dots = cmd.slice(e + 2, f).includes('D');
+          e = f;
+        }
+        if (dots) cur += '(D)';
       }
     }
     if (SEPARATORS.has(c)) break;
@@ -1150,17 +1158,19 @@ function globBody(g, many = (g.match(/\(/g)?.length ?? 0) > MAX_GROUPS) {
 // A zsh glob qualifier group holding D (`*(D)`, `*(#qD.)`) turns GLOB_DOTS on for its pattern: `*` then matches dot
 // files and folders too. Read on the word as typed: a lower-case `d` is another qualifier.
 // Qualifier groups end the word (`*(D)`, `hooks(/D)`, `*(e:a/b:D)`, `*(#q.)(#qD)`) and may hold a `/`, so they come
-// off the word before it is split into segments. A group holding `|` or `)` is a pattern, and one holding whitespace
-// or after it is prose (`… (Deps)`). `tokenize` marks qualifiers it splits off their word (`*(e:'x':D)`). Returns the
-// word without them and whether they hold a D. One pass from the end, so a crafted word costs no more than its length.
+// off the word before it is split into segments. A bare group holding `|` or a group is a pattern, a `(#q…)` group is
+// qualifiers whatever its code holds (`(#qe:(true):D)`), and a group holding whitespace or after it is prose
+// (`… (Deps)`). `tokenize` marks qualifiers it splits off their word (`*(e:'x':D)`). Returns the word without them and
+// whether they hold a D. One pass from the end, so a crafted word costs no more than its length.
 function quals(a) {
   const w = String(a);
   let end = w.length;
   let dots = false;
   while (w[end - 1] === ')') {
-    const o = w.lastIndexOf('(', end - 2);
+    let o = end - 1;
+    for (let depth = 0; o >= 0; o--) if (w[o] === ')') depth++; else if (w[o] === '(' && --depth === 0) break;
     const q = o < 1 ? ')' : w.slice(o + 1, end - 1);
-    if (/[|)\s]/.test(q) || /\s/.test(w[o - 1])) break;
+    if ((!q.startsWith('#q') && /[|()]/.test(q)) || /\s/.test(q) || /\s/.test(w[o - 1])) break;
     dots ||= q.includes('D');
     end = o;
   }

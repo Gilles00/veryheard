@@ -920,6 +920,21 @@ test('qualifier groups come off the word before it is split, so a / in them hide
     assert.ok(passes(bash(c)), `should allow: ${JSON.stringify(c)}`);
 });
 
+test('a (#q…) group is read whole, and a D after a split-off qualifier group still counts (review of 4f9635c)', () => {
+  for (const c of [
+    // EXTENDED_GLOB qualifiers whose code holds parentheses.
+    'cat *(#qe:(true):D)',
+    'cat apps/api/*(#qe:((1)):D)',
+    'cat *(#qD,e:(a)(b):)',
+    // A D in a group glued after one split off its word by quotes or a `$`.
+    `cat *(#qe:'a b':.)(#qD)`,
+    'cat *(#qe:$x:.)(#qD)',
+    `cat *(#qe:'a b':.)(#q.)(#qD)`,
+  ]) assert.ok(isDeny(bash(c)), `should deny: ${JSON.stringify(c)}`);
+  for (const c of ['cat *(#q.)', 'ls *(#qe:(true):)', 'gh pr create --title x --body "a (b) (Deps)"'])
+    assert.ok(passes(bash(c)), `should allow: ${JSON.stringify(c)}`);
+});
+
 test('file tools: generated files, secrets, git internals and guardrails are protected', () => {
   for (const f of [
     '/repo/packages/api-client/src/index.ts',
