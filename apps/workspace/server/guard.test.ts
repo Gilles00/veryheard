@@ -7,7 +7,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { requireOrgAccess } from './guard';
 
-vi.mock('server-only', () => ({}));
 vi.mock('./supabase', () => ({ sessionClient: () => Promise.resolve({ session: 'this request' }) }));
 vi.mock('../env', () => ({ env: { parse: () => ({ server: { API_BASE_URL: 'https://api.test' } }) } }));
 // No session, an expired one or a forged token all make this `null`; core proves that against a fake Auth (M0.6d).
