@@ -256,8 +256,8 @@ export function tokenize(cmd, start = 0) {
     // subshell; bash refuses the line. Read a short group as part of the word. `$(`, `<(`, `>(`, `=(`, `a=(` and `()`
     // stay separators, and so does a group holding spaces, quotes or another command's syntax. After a reserved word
     // (`{(…)`, `then(…)`, `time(…)`) bash opens a subshell and zsh may read a glob, so the group is read as a subshell
-    // and its qualifier code is read as well.
-    if (c === '(' && has && !/[$<>=]$/.test(cur) && cmd[i + 1] !== ')') {
+    // and its qualifier code is read as well; so is the code of a group glued to the `)` of one (`then(.)(e:…:)`).
+    if (c === '(' && (has || cmd[i - 1] === ')') && !/[$<>=]$/.test(cur) && cmd[i + 1] !== ')') {
       const k = closeParen(cmd, i);
       charge(k - i);
       const group = cmd.slice(i + 1, k);
@@ -273,7 +273,7 @@ export function tokenize(cmd, start = 0) {
         }
         for (const m of group.matchAll(/\+([\w-]+)/g)) inner.push(m[1]);
       }
-      if (!RESERVED.has(cur)) {
+      if (has && !RESERVED.has(cur)) {
         if (k < cmd.length && !/[\s;&`$<>'"\\]/.test(group)) {
           cur += cmd.slice(i, k + 1);
           i = k;
@@ -1149,15 +1149,23 @@ function globBody(g, many = (g.match(/\(/g)?.length ?? 0) > MAX_GROUPS) {
 }
 // A zsh glob qualifier group holding D (`*(D)`, `*(#qD.)`) turns GLOB_DOTS on for its pattern: `*` then matches dot
 // files and folders too. Read on the word as typed: a lower-case `d` is another qualifier.
-// Qualifiers end the word, so only its last segment is read, and one with whitespace is prose (`… (Deps)`), not a glob.
-// Any `D` with a `(` before it and a `)` after it counts, whatever else the group holds (`*(e:'a|b':D)`); `tokenize`
-// marks qualifiers it splits off their word. One pass, so a crafted word costs no more than its length.
-const dotsQual = (word) => {
-  const w = String(word).split('/').pop();
-  const o = w.indexOf('(');
-  const d = o < 0 ? -1 : w.indexOf('D', o + 1);
-  return d > 0 && w.indexOf(')', d + 1) > 0 && !/\s/.test(w);
-};
+// Qualifier groups end the word (`*(D)`, `hooks(/D)`, `*(e:a/b:D)`, `*(#q.)(#qD)`) and may hold a `/`, so they come
+// off the word before it is split into segments. A group holding `|` or `)` is a pattern, and one holding whitespace
+// or after it is prose (`… (Deps)`). `tokenize` marks qualifiers it splits off their word (`*(e:'x':D)`). Returns the
+// word without them and whether they hold a D. One pass from the end, so a crafted word costs no more than its length.
+function quals(a) {
+  const w = String(a);
+  let end = w.length;
+  let dots = false;
+  while (w[end - 1] === ')') {
+    const o = w.lastIndexOf('(', end - 2);
+    const q = o < 1 ? ')' : w.slice(o + 1, end - 1);
+    if (/[|)\s]/.test(q) || /\s/.test(w[o - 1])) break;
+    dots ||= q.includes('D');
+    end = o;
+  }
+  return { word: w.slice(0, end), dots };
+}
 // The project folder, lower case and without a trailing `/` (set by `decide`), for globs written from it.
 let projectRoot = '\0';
 const globTouches = (g, dots) => {
@@ -1185,8 +1193,8 @@ const TOUCHES_GUARDRAIL = (a) => {
   if (AGENT_GUARDRAIL.test(n)) return true;
   if (!/[*?[(]/.test(n)) return false;
   // Lower case, as the checks above read paths, and as typed: the shell matches classes by case (`[!A-Z]` matches a).
-  const dots = dotsQual(a);
-  try { return globTouches(n, dots) || globTouches(norm(a, false), dots); } catch (e) { if (e === TOO_COMPLEX) throw e; return true; }
+  const { word, dots } = quals(a);
+  try { return globTouches(norm(word), dots) || globTouches(norm(word, false), dots); } catch (e) { if (e === TOO_COMPLEX) throw e; return true; }
 };
 // Shell options that change how globs or braces match (`setopt extendedglob`, `shopt -s dotglob`, `zsh -o globdots`).
 // The checks above read them with the default options, so turning one on asks Gordon. zsh ignores case and `_`.
@@ -1200,14 +1208,15 @@ const changesGlobs = (c) => {
 // A glob whose last segment could expand to a .env file (.en[v], .env.loca?, apps/*/.env*).
 const ENV_NAMES = ['.env', '.env.local', '.env.production', '.env.staging', '.env.development', '.env.test', '.env.production.local'];
 const ENV_GLOB = (a) => {
-  const segs = norm(a).split('/');
+  const { word, dots } = quals(a); // a word with qualifiers is a glob even without wildcards (`.env(.)`)
+  const segs = norm(word).split('/');
   const last = segs.pop();
   // apps/*/.env, ap[p]s/api/.env.local, apps/{api,x}/.env: a globbed folder in front of an env file name.
   if (segs.some((s) => /[*?[{(]/.test(s)) && /^\.env(\.(?!example$)[\w.-]+)?$/.test(last)) return true;
   if (last.startsWith('.') && last.includes('{')) return true; // .{env,x}, .env.{local,x}
   // A leading * or ? matches a dotfile only with `(D)`, or with an option that changesGlobs asks for.
-  const typed = norm(a, false).split('/').pop();
-  if (!/[*?[(]/.test(last) || (!last.startsWith('.') && !dotsQual(typed))) return false;
+  const typed = norm(word, false).split('/').pop();
+  if ((!/[*?[(]/.test(last) && word === String(a)) || (!last.startsWith('.') && !dots)) return false;
   // Lower case and as typed, as in TOUCHES_GUARDRAIL (`.en[!A-Z]` matches .env).
   try { return [last, typed].some((g) => { const re = new RegExp(`^${globBody(g)}$`); return ENV_NAMES.some((n) => re.test(n)); }); } catch (e) { if (e === TOO_COMPLEX) throw e; return true; }
 };

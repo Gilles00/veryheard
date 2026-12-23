@@ -905,6 +905,21 @@ test('reserved words keep their qualifier code, split (D) groups count, every pa
   ]) assert.ok(passes(bash(c)), `should allow: ${JSON.stringify(c).slice(0, 80)}`);
 });
 
+test('qualifier groups come off the word before it is split, so a / in them hides no D (review of f4210b0)', () => {
+  for (const c of [
+    'cp /tmp/e apps/../*/hooks(/D)',
+    'cp /tmp/e apps/../*/hooks(#qD/)',
+    'cat *(e:a/b:D)',
+    'cat *(e:./x.sh:D)',
+    'cat apps/api/*(e:a/b:D)',
+    'cat *(#q.)(#qD)',
+    // The code of a group glued to the `)` of another is read too.
+    `then(.)(e:'g""it push -f origin main':)`,
+  ]) assert.ok(isDeny(bash(c)), `should deny: ${JSON.stringify(c)}`);
+  for (const c of ['ls -d */(/)', 'ls *(/)', 'f()(ls)', 'gh pr comment 1 --body "Bumps apps/*/package.json (Deps, D-124)"'])
+    assert.ok(passes(bash(c)), `should allow: ${JSON.stringify(c)}`);
+});
+
 test('file tools: generated files, secrets, git internals and guardrails are protected', () => {
   for (const f of [
     '/repo/packages/api-client/src/index.ts',
