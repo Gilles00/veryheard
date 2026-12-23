@@ -19,5 +19,5 @@
       "entry": ["server/*.ts"]
     }
   },
-  "ignoreBinaries": ["oasdiff", "uv"]
+  "ignoreBinaries": ["oasdiff", "safaridriver", "uv"]
 }
