@@ -316,8 +316,10 @@ export function simpleCommands(cmd, depth = 0) {
     let next = t.end + 1;
     for (const s of t.inner) out.push(...simpleCommands(s, depth + 1));
     // A case pattern (`*)`, `a|b)`) is only matched against a word: it never runs and never expands to file names.
-    // One word per alternative; anything longer is read as a command, as before, and `esac` always ends the block.
-    const pattern = patterns && t.tokens.length === 1 && t.tokens[0] !== 'esac' && (t.sep === ')' || t.sep === '|');
+    // One plain word per alternative; anything longer, or carrying a heredoc or a substitution, is read as a command,
+    // as before, and `esac` always ends the block.
+    const pattern = patterns && t.tokens.length === 1 && t.tokens[0] !== 'esac' && (t.sep === ')' || t.sep === '|')
+      && !t.heredocs.length && !t.inner.length;
     if (t.tokens.length) patterns = pattern && t.sep === '|';
     else if (inCase > 0 && prevSep === ';' && (t.sep === ';' || t.sep === '&')) patterns = true; // `;;`, `;&`, `;;&`
     if (t.tokens.length && !pattern) {
@@ -329,8 +331,9 @@ export function simpleCommands(cmd, depth = 0) {
         argDyn: t.tokDyn.slice(k + 1), programDyn: t.tokDyn[k] ?? false, env, dynamic: t.dynamic || hidden,
         heredoc: '', wrapped: k > 0, piped: prevSep === '|',
       };
-      if (entry.programPath === 'case') {
-        // `case WORD in [PATTERN)]`: WORD is the only argument; the patterns follow, up to `)`.
+      if (toks[k] === 'case' && !env.length && toks.slice(0, k).every((w) => KEYWORDS.has(w))) {
+        // `case WORD in [PATTERN)]`: WORD is the only argument; the patterns follow, up to `)`. Only a `case` with
+        // nothing but keywords before it is the shell's; after `A=1`, `env` or `command` it is a program name.
         inCase++;
         const after = toks.slice(k + 2);
         patterns = after[0] === 'in' && !(after.length > 1 && t.sep === ')');

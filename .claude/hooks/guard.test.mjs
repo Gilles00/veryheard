@@ -725,6 +725,22 @@ test('globs are read as the shell reads them: negation, a leading ], case, and g
   ]) assert.ok(passes(bash(c)), `should allow: ${JSON.stringify(c)}`);
 });
 
+test('a case starts only with nothing but keywords before it, and a pattern never hides a heredoc (review of #42)', () => {
+  const J = '\\\\\n'; // `\\` + newline, as in the security review of #19
+  for (const c of [
+    `A=1 case x in\n(bash <<EOF)\nplaywright ${J}install\nEOF`,
+    `env case x in a | bash <<EOF | cat\ngit push --no-${J}verify origin feat/x\nEOF`,
+    `command case x in\n(bash <<EOF)\nplaywright ${J}install\nEOF`,
+    `case x in a | bash <<EOF | cat\ngit push --no-${J}verify origin feat/x\nEOF`,
+    'case x in $(playwright install)|a) true;; esac',
+    'if true; then case x in a) git push -f origin main;; esac; fi',
+  ]) assert.ok(isDeny(bash(c)), `should deny: ${JSON.stringify(c)}`);
+  for (const c of [
+    'if true; then case x in *) true;; esac; fi',
+    '! case x in *) false;; esac',
+  ]) assert.ok(passes(bash(c)), `should allow: ${JSON.stringify(c)}`);
+});
+
 test('file tools: generated files, secrets, git internals and guardrails are protected', () => {
   for (const f of [
     '/repo/packages/api-client/src/index.ts',
