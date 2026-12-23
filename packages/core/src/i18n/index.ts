@@ -1,5 +1,6 @@
-// Message catalogues (D-031: English first; every UI string in a catalogue from day one).
-// Stub: the catalogue library and `en` catalogues arrive with the web apps (M0.6); other languages wait on Q-009.
+// Message catalogues (D-031: English first; every UI string in a catalogue from day one). Each web app has its own,
+// `packages/core/messages/<locale>/<app>.json`, read by the app's `i18n/request.ts` through `next-intl`; an app never
+// loads another app's catalogue. Other languages wait on Q-009.
 
 export const DEFAULT_LOCALE = 'en';
 
