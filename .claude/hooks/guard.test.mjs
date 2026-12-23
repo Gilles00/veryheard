@@ -813,6 +813,58 @@ test('braces, zsh glob groups and qualifiers are read as the shell runs them; gl
   ]) assert.ok(passes(bash(c)), `should allow: ${JSON.stringify(c)}`);
 });
 
+test('subshells after reserved words, piped qualifier code, (D), program globs and costly lines (review of #44)', () => {
+  for (const c of [
+    // Qualifier code may hold a pipe.
+    `ls *(e:'g""it push -f origin main | cat':)`,
+    `ls *(e:'play""wright install|cat':)`,
+    // `(D)` turns GLOB_DOTS on for its pattern, so `*` matches .env and the guardrail folders.
+    'cat *(D)',
+    'cat apps/api/*(D)',
+    'cat **/*(D)',
+    'cat ?env(D)',
+    'rm -rf apps/*(D)',
+    'cp /tmp/e /repo/*/hooks.json(D)',
+    'cp /tmp/e ../*/hooks.json(D)',
+    // A leading wildcard after the project folder, `..` or `~`: dotglob or GLOB_DOTS may be on.
+    'cp /tmp/e /repo/*/hooks.json',
+    'cp /tmp/e /REPO/*/settings.json',
+    'cp /tmp/e ../../*/hooks.json',
+    'cp /tmp/e ~/*/settings.json',
+  ]) assert.ok(isDeny(bash(c)), `should deny: ${JSON.stringify(c)}`);
+  for (const c of [
+    // A `(` straight after a reserved word opens a subshell in bash and zsh.
+    '{(./gen.sh|bash); }',
+    "bash -c 'if true; then(./gen.sh|bash); fi'",
+    'time(./gen.sh|bash)',
+    '!(./gen.sh|bash)',
+    'while true; do(./gen.sh|bash); done',
+    'if true; then :; else(./gen.sh|bash); fi',
+    // A program word that is a glob runs whichever program it matches.
+    '/usr/bin/g?t push -f origin main',
+    '/usr/bin/gi[t] push -f origin main',
+    '/usr/bin/g(i|j)t push -f origin main',
+    'pl?ywright install',
+    // Lines too long, or too costly, to read in time.
+    `echo ${'x'.repeat(100_001)}`,
+    `echo ${'a('.repeat(20_000)}`,
+    `echo ${'{'.repeat(20_000)}`,
+    `echo ${'{a,'.repeat(30_000)}`,
+  ]) assert.ok(isAsk(bash(c)), `should ask: ${JSON.stringify(c).slice(0, 80)}`);
+  for (const c of [
+    'rm -rf /repo/docs/*/rules/x.md',
+    'rm -rf /tmp/build/*/hooks',
+    'cp a /tmp/*/settings.json',
+    'cat apps/*/package.json',
+    'ls ~/Downloads/*.pdf',
+    '[ -f x ] && echo y',
+    '[[ -f x ]] && echo y',
+    'echo $((1+2))',
+    'mkdir -p apps/{api,customer,workspace}/src/{lib,app} && echo {1..20}',
+    'for f in *.md; do wc -l "$f"; done',
+  ]) assert.ok(passes(bash(c)), `should allow: ${JSON.stringify(c)}`);
+});
+
 test('file tools: generated files, secrets, git internals and guardrails are protected', () => {
   for (const f of [
     '/repo/packages/api-client/src/index.ts',

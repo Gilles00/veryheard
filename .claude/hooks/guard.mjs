@@ -93,6 +93,16 @@ export const ALLOW_LINES = [
 // Shell parsing
 
 const SEPARATORS = new Set([';', '&', '|', '\n', '(', ')', '`']);
+// Reserved words of bash and zsh: a `(` straight after one opens a subshell (`{(…)`, `then(…)`, `time(…)`).
+const RESERVED = new Set(['!', '{', '}', 'if', 'then', 'else', 'elif', 'fi', 'do', 'done', 'while', 'until', 'for', 'case',
+  'esac', 'in', 'select', 'function', 'time', 'coproc', 'repeat', 'foreach', 'end', 'nocorrect', '[[', ']]']);
+// Characters the glob-group scan in `tokenize` and the brace expansion in `braces` may still read while one command is
+// decided. Each unclosed `(` or `{` is read to the end of its line or word, so a crafted line (`a(a(a(…`, `{{{…`)
+// costs the square of its length; past this budget the command goes to Gordon unread (bashDecision), so the hook
+// always answers in time.
+const SCAN_BUDGET = 10_000_000;
+let scanLeft = Infinity;
+const TOO_COMPLEX = new Error('a command too complex for the guard to read in time');
 
 // Reads one simple command from `start`, honouring quotes, backslashes and comments; stops at an unquoted
 // separator. `dynamic` is true when the shell would compute part of it ($, `, brace or arithmetic expansion).
@@ -230,13 +240,16 @@ export function tokenize(cmd, start = 0) {
     if (c === ',' && braceOpen) markDyn(); // brace expansion: {a,b}
     // In zsh a `(` inside a word is a glob group (`.(claude|x)`, `.cl(a|b)ude`) or glob qualifiers (`*(.)`), not a
     // subshell; bash refuses the line. Read a short group as part of the word. `$(`, `<(`, `>(`, `=(`, `a=(` and `()`
-    // stay separators, and so does a group holding spaces, quotes or another command's syntax.
-    if (c === '(' && has && !/[$<>=]$/.test(cur) && cmd[i + 1] !== ')') {
+    // stay separators, and so does a group holding spaces, quotes or another command's syntax. After a reserved word
+    // (`{(…)`, `then(…)`, `time(…)`) the `(` opens a subshell in both shells.
+    if (c === '(' && has && !/[$<>=]$/.test(cur) && cmd[i + 1] !== ')' && !RESERVED.has(cur)) {
       const k = closeParen(cmd, i);
+      if ((scanLeft -= k - i) < 0) throw TOO_COMPLEX;
       const group = cmd.slice(i + 1, k);
       // Glob qualifiers that run code, on by default in zsh: `*(e:CODE:)`, `*(+CMD)`, `(#qe:CODE:)`. Read the code as
-      // commands, as written and with its quotes removed.
-      if (!group.includes('|') && (!group.startsWith('#') || group.startsWith('#q'))) {
+      // commands, as written and with its quotes removed. The code may hold a `|`; reading an alternation such as
+      // `(here|there)` this way only adds harmless commands.
+      if (!group.startsWith('#') || group.startsWith('#q')) {
         for (const m of group.matchAll(/e([^\w\s])/g)) {
           const end = group.indexOf({ '(': ')', '[': ']', '{': '}', '<': '>' }[m[1]] ?? m[1], m.index + 2);
           const code = group.slice(m.index + 2, end < 0 ? group.length : end);
@@ -344,16 +357,19 @@ function braceSequence(body) {
   return out;
 }
 function braces(word) {
+  if ((scanLeft -= word.length) < 0) throw TOO_COMPLEX;
   for (let i = 0; i < word.length; i++) {
     if (word[i] !== '{' || word[i - 1] === '$') continue;
     let depth = 0;
     let end = -1;
     const commas = [];
-    for (let j = i; j < word.length && end < 0; j++) {
+    let j = i;
+    for (; j < word.length && end < 0; j++) {
       if (word[j] === '{') depth++;
       else if (word[j] === '}' && --depth === 0) end = j;
       else if (word[j] === ',' && depth === 1) commas.push(j);
     }
+    if ((scanLeft -= j - i) < 0) throw TOO_COMPLEX;
     if (end < 0) continue; // no closing `}`: this `{` is plain text
     const parts = commas.length
       ? [i, ...commas].map((from, n) => word.slice(from + 1, n < commas.length ? commas[n] : end))
@@ -674,7 +690,7 @@ const longOpt = (t, full, min) => { if (!t.startsWith('--')) return false; const
 const DANGEROUS_OUTPUT = (p) => {
   const n = norm(p);
   return n === '' || n.startsWith('/') || n.startsWith('~') || n.startsWith('$') || /(^|\/)\.\.(\/|$)/.test(n) || /(^|\/)\.git(\/|$)/.test(n)
-    || /(^|\/)\.(gitconfig|gitmodules|gitattributes|bashrc|bash_profile|bash_login|zshrc|zprofile|zshenv|zlogin|zlogout|profile|npmrc|netrc)$/.test(n) || TOUCHES_GUARDRAIL(n);
+    || /(^|\/)\.(gitconfig|gitmodules|gitattributes|bashrc|bash_profile|bash_login|zshrc|zprofile|zshenv|zlogin|zlogout|profile|npmrc|netrc)$/.test(n) || TOUCHES_GUARDRAIL(p);
 };
 
 const dd0 = (args) => args.indexOf('--');
@@ -1087,17 +1103,25 @@ function globBody(g) {
   }
   return out;
 }
-const globTouches = (g) => {
+// A zsh glob qualifier group holding D (`*(D)`, `*(#qD.)`) turns GLOB_DOTS on for its pattern: `*` then matches dot
+// files and folders too. Read on the word as typed: a lower-case `d` is another qualifier.
+const DOTS_QUAL = /\([^()|]*D[^()|]*\)/;
+// The project folder, lower case and without a trailing `/` (set by `decide`), for globs written from it.
+let projectRoot = '\0';
+const globTouches = (g, dots) => {
   // The glob's last segments could name a guardrail path (`.cl?ude/settings.json`; `*.mjs` run in .claude/hooks) …
   const tail = new RegExp(`(^|/)${globBody(g)}(/|$)`);
   if (GUARDRAIL_PATHS.some((p) => tail.test(p))) return true;
   // … or a folder on its way could be a guardrail folder (`.cod[e]x/hooks.json`). With the default options only a
-  // segment that starts with a dot matches a dot folder; a first segment such as `*` counts only when the next one
-  // names what that folder holds (`*/hooks.json`), so `apps/*/node_modules` and `*/src` do not count.
+  // segment that starts with a dot matches a dot folder, and with `(D)` any segment does. A segment such as `*` also
+  // counts where it could stand for the folders of the repository or home folder (first, after `..` only, or after the
+  // project folder or `~`) and the next segment names what that folder holds (`*/hooks.json`, `/repo/*/hooks.json`):
+  // dotglob or GLOB_DOTS may be on. So `apps/*/node_modules`, `*/src` and `/repo/docs/*/rules` do not count.
   const segs = g.split('/');
   const fits = (glob, name) => new RegExp(`^${globBody(glob)}$`).test(name);
+  const rootish = (i) => segs.slice(0, i).every((s) => s === '..') || ['~', projectRoot].includes(segs.slice(0, i).join('/').toLowerCase());
   return segs.some((s, i) => Object.entries(GUARDRAIL_DIRS).some(([d, holds]) => fits(s, d)
-    && (s.startsWith('.') || (i === 0 && i + 1 < segs.length && holds.some((h) => fits(segs[i + 1], h))))
+    && (s.startsWith('.') || dots || (rootish(i) && i + 1 < segs.length && holds.some((h) => fits(segs[i + 1], h))))
     && !(d === '.claude' && /^(agents|worktrees)$/.test(segs[i + 1] ?? '') && i + 2 < segs.length)));
 };
 const TOUCHES_GUARDRAIL = (a) => {
@@ -1106,7 +1130,8 @@ const TOUCHES_GUARDRAIL = (a) => {
   if (AGENT_GUARDRAIL.test(n)) return true;
   if (!/[*?[(]/.test(n)) return false;
   // Lower case, as the checks above read paths, and as typed: the shell matches classes by case (`[!A-Z]` matches a).
-  try { return globTouches(n) || globTouches(norm(a, false)); } catch { return true; }
+  const dots = DOTS_QUAL.test(String(a));
+  try { return globTouches(n, dots) || globTouches(norm(a, false), dots); } catch { return true; }
 };
 // Shell options that change how globs or braces match (`setopt extendedglob`, `shopt -s dotglob`, `zsh -o globdots`).
 // The checks above read them with the default options, so turning one on asks Gordon. zsh ignores case and `_`.
@@ -1125,9 +1150,10 @@ const ENV_GLOB = (a) => {
   // apps/*/.env, ap[p]s/api/.env.local, apps/{api,x}/.env: a globbed folder in front of an env file name.
   if (segs.some((s) => /[*?[{(]/.test(s)) && /^\.env(\.(?!example$)[\w.-]+)?$/.test(last)) return true;
   if (last.startsWith('.') && last.includes('{')) return true; // .{env,x}, .env.{local,x}
-  if (!/[*?[(]/.test(last) || !last.startsWith('.')) return false; // a leading * or ? never matches a dotfile in sh or zsh
-  // Lower case and as typed, as in TOUCHES_GUARDRAIL (`.en[!A-Z]` matches .env).
+  // A leading * or ? matches a dotfile only with `(D)`, or with an option that changesGlobs asks for.
   const typed = norm(a, false).split('/').pop();
+  if (!/[*?[(]/.test(last) || (!last.startsWith('.') && !DOTS_QUAL.test(typed))) return false;
+  // Lower case and as typed, as in TOUCHES_GUARDRAIL (`.en[!A-Z]` matches .env).
   try { return [last, typed].some((g) => { const re = new RegExp(`^${globBody(g)}$`); return ENV_NAMES.some((n) => re.test(n)); }); } catch { return true; }
 };
 const READERS = new Set(['test', '[', 'cat', 'less', 'more', 'head', 'tail', 'grep', 'egrep', 'fgrep', 'rg', 'wc', 'diff', 'cmp', 'file', 'stat', 'ls', 'bat', 'jq', 'sha256sum', 'shasum', 'md5']);
@@ -1208,7 +1234,19 @@ function bashDecision(cmd, currentBranch, ctx) {
     }
   }
 
-  const cmds = simpleCommands(cmd);
+  // Reading glob groups and brace words takes longer on crafted lines, and a hook that times out lets the command run.
+  // No routine line is this long, or this costly to read, so it goes to Gordon unread.
+  if (cmd.length > 100_000) return ask('a command too long for the guard to read in time');
+  let cmds;
+  scanLeft = SCAN_BUDGET;
+  try {
+    cmds = simpleCommands(cmd);
+  } catch (e) {
+    if (e !== TOO_COMPLEX) throw e;
+    return ask(e.message);
+  } finally {
+    scanLeft = Infinity;
+  }
   // The rules also read each command as the parser sees it. A nested shell joins a `\`+newline that the outer text
   // keeps (`sh -c "supabase db \\⏎push"`), so the raw line alone can hide a step (security review of #19).
   // A deny still wins over an ask.
@@ -1231,6 +1269,9 @@ function bashDecision(cmd, currentBranch, ctx) {
       found.push(ask('the Vercel CLI behind a computed path (D-211)'));
     }
     if (changesGlobs(c)) found.push(ask('a shell option that changes how globs match: the guard reads globs with the default options'));
+    // A program word that is a glob (`/usr/bin/g?t`, `gi[t]`, `g(i|j)t`) runs whichever program it matches; the rules
+    // read the word as typed, so they cannot tell which one.
+    if (!['[', '[['].includes(c.programPath) && /[*?]|\[.*\]|\(.*\)/.test(c.programPath)) found.push(ask('a program named by a glob: the guard cannot tell which program runs'));
     const gw = guardrailWrite(c);
     if (gw) return gw;
     if (c.args.some(ENV_GLOB)) return deny('a glob that can expand to a .env file (secrets, D-130)');
@@ -1331,6 +1372,7 @@ export function decide(input, { currentBranch, originSafe, claudeDirty, diffName
   const tool = input.tool_name ?? '';
   const ti = input.tool_input ?? {};
   const root = process.env.CLAUDE_PROJECT_DIR ?? input.cwd ?? process.cwd();
+  projectRoot = norm(root).replace(/\/+$/, '') || '\0';
 
   if (tool === 'Bash') {
     const cmd = String(ti.command ?? '');
