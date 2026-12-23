@@ -27,7 +27,8 @@
 - Web projects (`veryheard-customer`, `-workspace`, `-console`): **Automatically expose System Environment Variables
   stays off**. It would add `NEXT_PUBLIC_VERCEL_*` names, which `packages/core/env` refuses (D-216), so every request
   would get a 500. An app that needs a Vercel system value names it as a plain server variable in its schema.
-- Deployment Protection on previews (Vercel Authentication); production domains public.
+- Deployment Protection on previews (Vercel Authentication); production domains public. Until M0.10 deploys production, the web projects
+  protect all deployments, production URLs included (D-222).
 - Git: previews on PR branches; automatic deployments for `develop`/`main` disabled (`git.deploymentEnabled`), the
   GitHub workflows deploy in order.
   The web projects skip those builds with an Ignore Build Step command until M0.10 gives each a `vercel.json`
