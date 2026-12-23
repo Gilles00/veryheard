@@ -27,6 +27,7 @@ const forbidden = [
   '@veryheard/workspace/inbox',
   '@veryheard/core/messages/en/workspace.json',
   '@veryheard/core/messages/fr/console.json',
+  '../../../packages/core/messages/en/workspace.json',
 ];
 
 for (const [form, write] of Object.entries(forms)) {

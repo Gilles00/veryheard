@@ -38,6 +38,10 @@ const refused = {
   'a static metadata title': `export const metadata = { title: 'Veryheard' };`,
   'a nested metadata description': `export const metadata = { openGraph: { description: 'Get heard' } };`,
   'a generateMetadata title': `export function generateMetadata() { return { title: 'Veryheard' }; }`,
+  'an arrow generateMetadata title': `export const generateMetadata = async () => ({ title: 'Veryheard' });`,
+  'a string in a ternary child': `export const A = (t: (k: string) => string, open: boolean) => <p>{open ? t('hide') : 'Show'}</p>;`,
+  'a fallback string child': `export const A = (name?: string) => <p>{name ?? 'Unknown'}</p>;`,
+  'a string after && in an aria-label': `export const A = (busy: boolean) => <div aria-label={busy && 'Loading'} />;`,
 };
 
 const allowed = {
@@ -52,6 +56,9 @@ export const A = (t: (k: string) => string) => <Placeholder title={t('title')} l
   'attributes nobody reads': `export const A = () => <div className="flex" data-testid="home" role="status" id="a" />;`,
   'numbers and empty strings': `export const A = () => <p className="">{0}{''}</p>;`,
   'metadata that is not text': `export const metadata = { icons: { icon: 'data:,' } };`,
+  'conditions that are not text': `export const A = (t: (k: string) => string, on: boolean) => (
+  <p className={on ? 'font-bold' : 'font-normal'}>{on && <span>{t('on')}</span>}{t('x') ?? ''}</p>
+);`,
 };
 
 for (const app of ['customer', 'workspace', 'console']) {
