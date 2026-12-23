@@ -1,6 +1,6 @@
-// The workspace guard (D-215, D-221): no verified session → `/sign-in`; access `getMe` does not confirm → Next's 404,
-// which also hides whether the slug exists; an answer the guard cannot read → throws to Next's error page. Only an
-// active membership in the slug's organisation passes.
+// The workspace guard (D-215, D-221, D-223): no verified session, or a two-step check the session still owes →
+// `/sign-in`; access `getMe` does not confirm → Next's 404, which also hides whether the slug exists; an answer the
+// guard cannot read → throws to Next's error page. Only an active membership in the slug's organisation passes.
 import { createApiClient } from '@veryheard/api-client';
 import { verifiedApiClient } from '@veryheard/core/api/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -23,11 +23,20 @@ const member = (org_slug: string, status: string) => ({
   permissions: [],
   status,
 });
-const me = (memberships: unknown[], platform_roles: unknown[] = []) => ({
+const twoStep = (overrides: object = {}) => ({
+  required: true,
+  enrolled: true,
+  satisfied: true,
+  must_set_up_method: false,
+  ...overrides,
+});
+/** `getMe`'s answer; `two_step: null` leaves the field out, as before M1.4. */
+const me = (memberships: unknown[], platform_roles: unknown[] = [], two_step: object | null = twoStep()) => ({
   profile: { id: '6f1c2b0e-9d4a-4c7e-8f3b-2a5d7e9c1b40', display_name: 'Sam Rivera', language: 'en', status: 'active' },
   memberships,
   platform_roles,
   app_config: {},
+  ...(two_step ? { two_step } : {}),
 });
 
 /** A verified session; the API answers `getMe` with `answer`. */
@@ -86,8 +95,24 @@ describe('requireOrgAccess', () => {
     expect(await outcome()).toBe('not found');
   });
 
+  it.each([
+    ['no two-step state (before M1.4)', me([member('fernway', 'active')], [], null)],
+    ['a required two-step not yet satisfied', me([member('fernway', 'active')], [], twoStep({ satisfied: false }))],
+    ['a method still to set up', me([member('fernway', 'active')], [], twoStep({ must_set_up_method: true }))],
+    ['an unsatisfied two-step and no membership', me([], [], twoStep({ satisfied: false }))],
+  ])('sends a session with %s back to sign in, before any membership is checked', async (_, body) => {
+    signedIn(() => json(200, body));
+    expect(await outcome()).toBe('NEXT_REDIRECT;replace;/sign-in;307;');
+  });
+
   it("allows an active membership in the slug's organisation", async () => {
     signedIn(() => json(200, me([member('brightfield', 'suspended'), member('fernway', 'active')])));
+    expect(await outcome()).toBe('allowed');
+  });
+
+  it('allows a session without two-step where none is required', async () => {
+    const body = me([member('fernway', 'active')], [], twoStep({ required: false, enrolled: false, satisfied: false }));
+    signedIn(() => json(200, body));
     expect(await outcome()).toBe('allowed');
   });
 });

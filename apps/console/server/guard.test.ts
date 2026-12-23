@@ -1,5 +1,6 @@
-// The console guard (D-215, D-221): every console route but `/sign-in` needs a platform role. No verified session →
-// `/sign-in`; no platform role → Next's 404; an answer the guard cannot read → throws to Next's error page.
+// The console guard (D-215, D-221, D-223): every console route but `/sign-in` needs a platform role and a satisfied
+// two-step check. No verified session, or a two-step check the session still owes → `/sign-in`; no platform role →
+// Next's 404; an answer the guard cannot read → throws to Next's error page.
 import { createApiClient } from '@veryheard/api-client';
 import { verifiedApiClient } from '@veryheard/core/api/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -22,11 +23,20 @@ const owner = {
   permissions: [],
   status: 'active',
 };
-const me = (platform_roles: unknown, memberships: unknown[] = []) => ({
+const twoStep = (overrides: object = {}) => ({
+  required: true,
+  enrolled: true,
+  satisfied: true,
+  must_set_up_method: false,
+  ...overrides,
+});
+/** `getMe`'s answer; `two_step: null` leaves the field out, as before M1.4. */
+const me = (platform_roles: unknown, memberships: unknown[] = [], two_step: object | null = twoStep()) => ({
   profile: { id: '6f1c2b0e-9d4a-4c7e-8f3b-2a5d7e9c1b40', display_name: 'Sam Rivera', language: 'en', status: 'active' },
   memberships,
   platform_roles,
   app_config: {},
+  ...(two_step ? { two_step } : {}),
 });
 
 /** A verified session; the API answers `getMe` with `answer`. */
@@ -83,7 +93,20 @@ describe('requirePlatformAccess', () => {
     expect(await outcome()).toBe('not found');
   });
 
-  it('allows a person with a platform role', async () => {
+  it.each([
+    ['no two-step state (before M1.4)', me(['support'], [], null)],
+    [
+      'an unsatisfied two-step, even if getMe says none is required',
+      me(['support'], [], twoStep({ required: false, satisfied: false })),
+    ],
+    ['a method still to set up', me(['support'], [], twoStep({ must_set_up_method: true }))],
+    ['an unsatisfied two-step and no platform role', me([], [], twoStep({ satisfied: false }))],
+  ])('sends a session with %s back to sign in, before any role is checked', async (_, body) => {
+    signedIn(() => json(200, body));
+    expect(await outcome()).toBe('NEXT_REDIRECT;replace;/sign-in;307;');
+  });
+
+  it('allows a person with a platform role and a satisfied two-step', async () => {
     signedIn(() => json(200, me(['support'])));
     expect(await outcome()).toBe('allowed');
   });

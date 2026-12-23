@@ -1,9 +1,9 @@
-// Guarded routes take access only from `getMe` (D-215, D-221): anything the guards cannot confirm is refused, and an
-// answer they cannot read throws rather than guessing.
+// Guarded routes take access only from `getMe` (D-215, D-221, D-223): anything the guards cannot confirm is refused,
+// and an answer they cannot read throws rather than guessing.
 import { createApiClient } from '@veryheard/api-client';
 import { describe, expect, it } from 'vitest';
 
-import { canEnterConsole, canEnterOrganisation, readAccess, type MeAccess } from './index.ts';
+import { canEnterConsole, canEnterOrganisation, passesTwoStep, readAccess, type MeAccess } from './index.ts';
 
 type Body = Record<string, unknown>;
 
@@ -25,6 +25,8 @@ const me = (overrides: Body = {}): Body => ({
   app_config: {},
   ...overrides,
 });
+
+const cleared = { required: true, enrolled: true, satisfied: true, must_set_up_method: false };
 
 const json = (status: number, body: unknown): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -49,6 +51,12 @@ describe('readAccess', () => {
     expect(requests.map((r) => [r.method, new URL(r.url).pathname])).toEqual([['GET', '/v1/me']]);
   });
 
+  it('reads the two-step fields the guards use, when getMe sends them', async () => {
+    const twoStep = { ...cleared, required_by: [{ reason: 'role' }], method_last_used: 'totp' };
+    const { access } = await read(() => json(200, me({ two_step: twoStep })));
+    expect(access.two_step).toEqual({ required: true, satisfied: true, must_set_up_method: false });
+  });
+
   it('never follows a redirect or uses a cached answer', async () => {
     const { requests } = await read(() => json(200, me()));
     expect(requests[0]?.redirect).toBe('error');
@@ -56,7 +64,7 @@ describe('readAccess', () => {
   });
 
   it('ignores fields it does not read, because /v1 grows additively', async () => {
-    const body = me({ memberships: [membership({ seat: 'full' })], two_step: { required: true }, later: 1 });
+    const body = me({ memberships: [membership({ seat: 'full' })], notifications: { email: true }, later: 1 });
     await expect(read(() => json(200, body))).resolves.toBeDefined();
   });
 
@@ -94,6 +102,11 @@ describe('readAccess', () => {
       me({ platform_roles: 'support' }),
       me({ platform_roles: [1] }),
       me({ platform_roles: [''] }),
+      me({ two_step: null }),
+      me({ two_step: true }),
+      me({ two_step: {} }),
+      me({ two_step: { ...cleared, satisfied: 'yes' } }),
+      me({ two_step: { required: true, satisfied: true } }),
     ];
     for (const body of unknown) {
       await expect(
@@ -163,5 +176,37 @@ describe('canEnterConsole', () => {
   it('refuses a person without one, whatever their memberships', () => {
     expect(canEnterConsole(access())).toBe(false);
     expect(canEnterConsole(access({ memberships: [] }))).toBe(false);
+  });
+});
+
+describe('passesTwoStep', () => {
+  const withTwoStep = (two_step: Partial<NonNullable<MeAccess['two_step']>>): MeAccess =>
+    access({ two_step: { required: false, satisfied: false, must_set_up_method: false, ...two_step } });
+
+  it('in an organisation, needs a satisfied two-step only where getMe says it is required (D-164)', () => {
+    expect(passesTwoStep(withTwoStep({}), 'organisation')).toBe(true);
+    expect(passesTwoStep(withTwoStep({ required: true, satisfied: true }), 'organisation')).toBe(true);
+    expect(passesTwoStep(withTwoStep({ required: true }), 'organisation')).toBe(false);
+  });
+
+  it('in the console, always needs a satisfied two-step: every platform staff member must use it (D-027)', () => {
+    expect(passesTwoStep(withTwoStep({ satisfied: true }), 'console')).toBe(true);
+    expect(passesTwoStep(withTwoStep({ required: true, satisfied: true }), 'console')).toBe(true);
+    expect(passesTwoStep(withTwoStep({}), 'console')).toBe(false);
+    expect(passesTwoStep(withTwoStep({ required: true }), 'console')).toBe(false);
+  });
+
+  it('refuses while a method must be set up, even in a satisfied session', () => {
+    for (const scope of ['organisation', 'console'] as const) {
+      expect(passesTwoStep(withTwoStep({ must_set_up_method: true }), scope)).toBe(false);
+      expect(passesTwoStep(withTwoStep({ required: true, satisfied: true, must_set_up_method: true }), scope)).toBe(
+        false,
+      );
+    }
+  });
+
+  it('refuses when getMe sends no two-step state (before M1.4 adds it)', () => {
+    expect(passesTwoStep(access(), 'organisation')).toBe(false);
+    expect(passesTwoStep(access(), 'console')).toBe(false);
   });
 });
