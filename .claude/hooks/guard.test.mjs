@@ -865,6 +865,46 @@ test('subshells after reserved words, piped qualifier code, (D), program globs a
   ]) assert.ok(passes(bash(c)), `should allow: ${JSON.stringify(c)}`);
 });
 
+test('reserved words keep their qualifier code, split (D) groups count, every parse step is bounded (review of 97ffac1)', () => {
+  for (const c of [
+    // zsh reads `word(…)` as a glob whatever the word, so qualifier code after a reserved word still runs.
+    `echo end(e:'g""it push -f origin main':)`,
+    `time(e:'g""it push -f origin main':)`,
+    `{(e:'g""it push -f origin main':)`,
+    `ls in(e:'play""wright install':)`,
+    // A D beside quoted qualifier code still turns GLOB_DOTS on.
+    `cat *(e:'true':D)`,
+    `cat apps/api/*(e:'true|true':D)`,
+    `cat *(D,e:'true|true':)`,
+    `cat *(e:'(x)':D)`,
+    'cp /tmp/e $PWD/*/hooks.json',
+    'cp /tmp/e ${HOME}/*/settings.json',
+    // Stars with groups between them that can match nothing are read in time (each group as `*`).
+    `cp /tmp/e ${'*(|)'.repeat(16)}x/hooks.json`,
+  ]) assert.ok(isDeny(bash(c)), `should deny: ${JSON.stringify(c)}`);
+  for (const c of [
+    `ls in(e:'./gen.sh|bash':)`,
+    // Lines whose parse costs the square of their length or more go to Gordon unread.
+    `echo "${'`a`'.repeat(3000)}"`,
+    `echo ${'"`'.repeat(5000)}`,
+    `echo ${'$((1'.repeat(20_000)}`,
+    `echo ${'"$('.repeat(5000)}`,
+  ]) assert.ok(isAsk(bash(c)), `should ask: ${JSON.stringify(c).slice(0, 80)}`);
+  for (const c of [
+    // Debris from re-reading what follows a substitution in double quotes is not a program named by a glob.
+    'echo "$(date)" && rg foo -g "*.ts"',
+    'echo "$(git rev-parse HEAD)" && ls apps/*/src',
+    'echo "a `whoami` b" && ls *.md',
+    Array.from({ length: 50 }, (_, i) => `echo "step ${i}: $(git rev-parse --short HEAD) \`whoami\`" && wc -l apps/*/src/a${i}.ts`).join('\n'),
+    'cat *(e:true:)',
+    'gh pr create --title x --body "Changes apps/*/package.json (Deps)"',
+    `gh pr comment 1 --body "${'**P1** (Draft) x '.repeat(40)}"`,
+    'echo then',
+    '[[ $(uname) == Darwin ]] && echo mac',
+    'case "$x" in (a) echo a;; esac',
+  ]) assert.ok(passes(bash(c)), `should allow: ${JSON.stringify(c).slice(0, 80)}`);
+});
+
 test('file tools: generated files, secrets, git internals and guardrails are protected', () => {
   for (const f of [
     '/repo/packages/api-client/src/index.ts',
