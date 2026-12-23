@@ -204,6 +204,9 @@ catalogs:
     '@tailwindcss/postcss':
       specifier: 4.3.5
       version: 4.3.5
+    '@tanstack/react-query':
+      specifier: 5.108.7
+      version: 5.108.7
     '@types/node':
       specifier: 26.6.12
       version: 26.6.12
@@ -304,6 +307,9 @@ importers:
 
   apps/console:
     dependencies:
+      '@tanstack/react-query':
+        specifier: 'catalog:'
+        version: 5.108.7(@types/react@19.3.4)(react@19.3.1)
       '@veryheard/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
@@ -356,6 +362,9 @@ importers:
 
   apps/customer:
     dependencies:
+      '@tanstack/react-query':
+        specifier: 'catalog:'
+        version: 5.108.7(@types/react@19.3.4)(react@19.3.1)
       '@veryheard/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
@@ -405,6 +414,9 @@ importers:
 
   apps/workspace:
     dependencies:
+      '@tanstack/react-query':
+        specifier: 'catalog:'
+        version: 5.108.7(@types/react@19.3.4)(react@19.3.1)
       '@veryheard/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
@@ -1506,6 +1518,18 @@ packages:
 
   '@tailwindcss/postcss@4.3.5':
     resolution: {integrity: sha512-FAV37Tlx9wBiT/hkfgVD0Q6CWsP2oUX3lf28nrfjW8+ksILjnpuFulUqWDfNR4/ZiEHHDRBX8DUTzD1Rys687A==}
+
+  '@tanstack/query-core@5.108.7':
+    resolution: {integrity: sha512-xtKF9iDnfshAv9PCytGLAjt7CmZASPhDLa+7CacrrvvAo4ZEMyIlYxM0hcXHsWjoMzbLuPlqcgungQibpaDsyA==}
+
+  '@tanstack/react-query@5.108.7':
+    resolution: {integrity: sha512-vM3UWn7Q+0GYWrYl3ijwJMr6M77tbZfxNZjnsgT2yYAbr3D5jL7JqfLS/yWCICeAc3TWLCIvshTxH0i3+vqL5A==}
+    peerDependencies:
+      '@types/react': ^18 || ^19
+      react: ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
 
   '@turbo/darwin-64@2.11.16':
     resolution: {integrity: sha512-aAr51BpWcjhMxKGZVvwW7pndXpG1VpZChdxmsCkx1s76QfppWn5Fk+KNdnkZcgssYZ16VtY6+9JAh6YSrZEPLg==}
@@ -3331,6 +3355,15 @@ snapshots:
       '@tailwindcss/oxide': 4.3.5
       postcss: 8.5.34
       tailwindcss: 4.3.5
+
+  '@tanstack/query-core@5.108.7': {}
+
+  '@tanstack/react-query@5.108.7(@types/react@19.3.4)(react@19.3.1)':
+    dependencies:
+      '@tanstack/query-core': 5.108.7
+      react: 19.3.1
+    optionalDependencies:
+      '@types/react': 19.3.4
 
   '@turbo/darwin-64@2.11.16':
     optional: true

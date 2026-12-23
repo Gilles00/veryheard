@@ -7,6 +7,7 @@ import type { ReactNode } from 'react';
 import { fontVariables } from '@veryheard/ui/fonts';
 
 import './globals.css';
+import { Providers } from './providers';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('Metadata');
@@ -24,8 +25,10 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   return (
     <html lang={await getLocale()} className={fontVariables}>
       <body>
-        {/* Passes this app's catalogue to client components (next-intl). */}
-        <NextIntlClientProvider>{children}</NextIntlClientProvider>
+        {/* This app's catalogue (next-intl), then TanStack Query, for client components. */}
+        <NextIntlClientProvider>
+          <Providers>{children}</Providers>
+        </NextIntlClientProvider>
       </body>
     </html>
   );

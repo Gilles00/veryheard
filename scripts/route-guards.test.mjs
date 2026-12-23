@@ -27,13 +27,19 @@ import tseslint from 'typescript-eslint';
 const root = fileURLToPath(new URL('..', import.meta.url));
 
 const APPS = [
-  { app: 'workspace', guard: 'requireOrgAccess', guarded: 'app/o/[slug]/', public: ['app/layout.tsx', 'app/page.tsx'] },
-  // Every console route but `/sign-in` needs a platform role (D-221).
+  // The same-origin `/v1` route forwards a call as the caller's own verified user; the API decides access (D-224).
+  {
+    app: 'workspace',
+    guard: 'requireOrgAccess',
+    guarded: 'app/o/[slug]/',
+    public: ['app/layout.tsx', 'app/page.tsx', 'app/v1/[...path]/route.ts'],
+  },
+  // Every console route but `/sign-in` and `/v1` needs a platform role (D-221, D-224).
   {
     app: 'console',
     guard: 'requirePlatformAccess',
     guarded: 'app/(platform)/',
-    public: ['app/layout.tsx', 'app/sign-in/'],
+    public: ['app/layout.tsx', 'app/sign-in/', 'app/v1/[...path]/route.ts'],
   },
 ];
 // Server actions outside the guarded segments, each listed on purpose (none yet). A public route file is not a licence

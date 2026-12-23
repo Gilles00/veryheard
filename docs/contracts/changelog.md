@@ -5,6 +5,7 @@ change.
 
 | Date | Change |
 |---|---|
+| 2026-12-23 | The web apps' same-origin `/v1` route (M0.6g, D-221) answers `502 UPSTREAM_UNAVAILABLE` when it cannot reach the API, and refuses with the existing codes `400 BAD_REQUEST` (a path that is not a plain `/v1/…` path), `403 FORBIDDEN` (a write from another origin) and `405 METHOD_NOT_ALLOWED`. Additive; web clients only, which show their copy for each code as for any API answer; Flutter calls the API directly and is unchanged |
 | 2026-12-06 | `GET /v1/health` declares throttle scope `public_ip` and a `429 RATE_LIMITED` response (D-202). Additive; uptime monitors stay far below 60 a minute |
 | 2026-12-06 | New error codes `BAD_REQUEST` (400 malformed JSON, 413 body over 1 MB, 415 body not JSON) and `METHOD_NOT_ALLOWED` (405, with `Allow`), which any operation may return (D-205). Additive; nothing released. Web and Flutter clients show their generic error copy for both, as for any unknown code |
 | 2026-12-05 | Internal AI handoff contracts and a proposed read-only MCP tool contract (D-184). Documentation only; no live routes and no released client changes. |
