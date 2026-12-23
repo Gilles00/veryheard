@@ -77,7 +77,8 @@ The copy had to pass the repository's strict type checks and lint (`tests/safari
 `pnpm typecheck`), so it differs from the first draft in a few lines: typed JSON, no `undefined` request body, an error
 when no element is found, `String()` in template literals, `void test(…)`, and only what tests use is exported. The
 WebDriver calls were checked against ChromeDriver, which speaks the same W3C protocol; the Safari capabilities follow
-Apple's documentation, and the client reached Safari on the Mac in M0.6e.
+Apple's documentation. In M0.6e the client started `safaridriver` on the Mac, which refused the session until remote
+automation is on (setup step 1); the first real run is M0.6e step 8b.
 
 `tests/safari/package.json` (no dependencies):
 
