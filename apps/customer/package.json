@@ -12,6 +12,7 @@
     "e2e:smoke": "playwright test --grep @smoke"
   },
   "dependencies": {
+    "@tanstack/react-query": "catalog:",
     "@veryheard/api-client": "workspace:*",
     "@veryheard/core": "workspace:*",
     "@veryheard/ui": "workspace:*",
