@@ -37,7 +37,9 @@
   skips only when every changed file is under `docs/`, `.claude/`, `.codex/`, `.opencode/`, `.agents/`, `.github/`,
   `supabase/`, `scripts/`, `apps/api/`, `apps/mobile/` or another web app, is Markdown at the root, or is
   `opencode.jsonc`; the API builds only for changes under `apps/api/`. A branch's first deployment, a redeploy, a
-  previous commit missing from the shallow clone and any `git` error all build. The dashboard's Ignored Build Step
+  previous commit missing from the shallow clone and any `git` error all build. The web projects never get
+  `VERCEL_GIT_PREVIOUS_SHA` (their system variables stay unexposed, D-216), nor does a branch's first deployment; then
+  the script compares the branch with `develop`'s tip instead, and builds if it cannot fetch it (D-229). The dashboard's Ignored Build Step
   command stays empty, so the rule lives in the repository; a new path that a build reads belongs on neither list
   (it then builds by default) unless the script and its test change with it.
 - Web Preview variables until M0.10: `veryheard-dev`'s URL and publishable key, and `API_BASE_URL` set to the staging
