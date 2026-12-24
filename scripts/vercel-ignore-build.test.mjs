@@ -55,7 +55,8 @@ function commit(root, message) {
 }
 
 // A repository with every path in FILES; `change` edits it on a feature branch after the base commit. With
-// `origin`, a bare repository is added as `origin` whose `develop` is the base commit, or the base plus
+// `origin`, a bare repository stands in for GitHub (passed as VERYHEARD_REPO_URL, not as a remote: Vercel's clone has
+// no `origin`) whose `develop` is the base commit, or the base plus
 // `developChange` when given (develop moved on after the branch started). Returns the base SHA.
 function repo(t, change, { origin = false, developChange } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'vercel-ignore-'));
@@ -63,16 +64,16 @@ function repo(t, change, { origin = false, developChange } = {}) {
   git(root, 'init', '-q', '-b', 'develop');
   for (const f of FILES) write(root, f);
   const base = commit(root, 'base');
+  let bare;
   if (origin) {
-    const bare = mkdtempSync(join(tmpdir(), 'vercel-ignore-origin-'));
+    bare = mkdtempSync(join(tmpdir(), 'vercel-ignore-origin-'));
     t.after(() => rmSync(bare, { recursive: true, force: true }));
     git(bare, 'init', '-q', '--bare');
-    git(root, 'remote', 'add', 'origin', bare);
     if (developChange) {
       developChange(root);
       commit(root, 'develop moves on');
     }
-    git(root, 'push', '-q', 'origin', 'HEAD:develop');
+    git(root, 'push', '-q', bare, 'HEAD:develop');
     git(root, 'reset', '-q', '--hard', base);
   }
   git(root, 'checkout', '-q', '-b', 'feat/m0-something');
@@ -80,10 +81,10 @@ function repo(t, change, { origin = false, developChange } = {}) {
     change(root);
     commit(root, 'change');
   }
-  return { root, base };
+  return { root, base, url: origin ? bare : undefined };
 }
 
-function run({ root, base }, project, env = {}) {
+function run({ root, base, url }, project, env = {}) {
   const cwd = PROJECTS.includes(project) ? join(root, 'apps', project) : root;
   mkdirSync(cwd, { recursive: true });
   const r = spawnSync('sh', [SCRIPT, project], {
@@ -94,6 +95,8 @@ function run({ root, base }, project, env = {}) {
       HOME: root,
       VERCEL_GIT_COMMIT_REF: 'feat/m0-something',
       VERCEL_GIT_PREVIOUS_SHA: base,
+      // Never the network in tests: a local repository, or a path that does not exist.
+      VERYHEARD_REPO_URL: url ?? join(root, 'no-such-repository.git'),
       ...env,
     },
   });
@@ -187,7 +190,7 @@ function expectBuildsWithoutPrevious(ctx, expected) {
   }
 }
 
-test('no previous SHA and no origin to fetch develop from: builds', (t) => {
+test('no previous SHA and develop cannot be fetched: builds', (t) => {
   expectBuildsWithoutPrevious(repo(t, touching('docs/README.md')), PROJECTS);
 });
 
