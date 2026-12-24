@@ -3,6 +3,7 @@
   "framework": "django",
   "installCommand": "uv sync --locked --no-dev --no-editable",
   "buildCommand": "python manage.py check",
+  "ignoreCommand": "sh ../../scripts/vercel-ignore-build.sh api",
   "regions": ["dub1"],
   "functions": {
     "veryheard/wsgi.py": {

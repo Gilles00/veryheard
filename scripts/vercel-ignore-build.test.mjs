@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -197,4 +197,13 @@ test('outside a git repository it builds', (t) => {
   const root = mkdtempSync(join(tmpdir(), 'vercel-ignore-nogit-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   assert.equal(run({ root, base: 'b'.repeat(40) }, 'customer').built, true);
+});
+
+test("each project's vercel.json runs this script for itself and leaves develop and main to the workflows", () => {
+  const repoRoot = join(dirname(SCRIPT), '..');
+  for (const project of PROJECTS) {
+    const config = JSON.parse(readFileSync(join(repoRoot, 'apps', project, 'vercel.json'), 'utf8'));
+    assert.equal(config.ignoreCommand, `sh ../../scripts/vercel-ignore-build.sh ${project}`, project);
+    assert.deepEqual(config.git?.deploymentEnabled, { main: false, develop: false }, project);
+  }
 });
