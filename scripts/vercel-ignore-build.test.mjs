@@ -1,0 +1,209 @@
+// Tests for scripts/vercel-ignore-build.sh, each Vercel project's `ignoreCommand` (D-225). One throwaway git
+// repository per case; the script runs from the project's root directory, as Vercel runs it, with the Vercel
+// variables set. Exit 0 skips the build, anything else builds.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), 'vercel-ignore-build.sh');
+const PROJECTS = ['customer', 'workspace', 'console', 'api'];
+const WEB = ['customer', 'workspace', 'console'];
+// Every file holds this marker; the script must never print it (paths only, no contents).
+const CONTENT = 'FILE-CONTENT-MARKER';
+
+const FILES = [
+  'apps/customer/app/page.tsx',
+  'apps/workspace/app/page.tsx',
+  'apps/console/app/page.tsx',
+  'apps/api/veryheard/urls.py',
+  'apps/mobile/pubspec.yaml',
+  'packages/core/src/index.ts',
+  'docs/README.md',
+  'README.md',
+  'package.json',
+  'pnpm-lock.yaml',
+  '.github/workflows/ci.yml',
+  '.claude/agents/reviewer.md',
+  '.codex/hooks.json',
+  '.opencode/plugins/guard.js',
+  '.agents/guard/rules.mjs',
+  'opencode.jsonc',
+  'supabase/migrations/0001_init.sql',
+  'scripts/agent-status.mjs',
+];
+
+function git(root, ...args) {
+  const r = spawnSync('git', args, { cwd: root, encoding: 'utf8' });
+  assert.equal(r.status, 0, `git ${args.join(' ')}: ${r.stderr}`);
+  return r.stdout.trim();
+}
+
+function write(root, path) {
+  mkdirSync(dirname(join(root, path)), { recursive: true });
+  writeFileSync(join(root, path), `${CONTENT} ${Math.random()}\n`);
+}
+
+function commit(root, message) {
+  git(root, 'add', '-A');
+  git(root, '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-q', '-m', message);
+  return git(root, 'rev-parse', 'HEAD');
+}
+
+// A repository with every path in FILES; `change` edits it after the base commit. Returns the base SHA.
+function repo(t, change) {
+  const root = mkdtempSync(join(tmpdir(), 'vercel-ignore-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  git(root, 'init', '-q', '-b', 'develop');
+  for (const f of FILES) write(root, f);
+  const base = commit(root, 'base');
+  if (change) {
+    change(root);
+    commit(root, 'change');
+  }
+  return { root, base };
+}
+
+function run({ root, base }, project, env = {}) {
+  const cwd = PROJECTS.includes(project) ? join(root, 'apps', project) : root;
+  mkdirSync(cwd, { recursive: true });
+  const r = spawnSync('sh', [SCRIPT, project], {
+    cwd,
+    encoding: 'utf8',
+    env: {
+      PATH: process.env.PATH,
+      HOME: root,
+      VERCEL_GIT_COMMIT_REF: 'feat/m0-something',
+      VERCEL_GIT_PREVIOUS_SHA: base,
+      ...env,
+    },
+  });
+  const output = `${r.stdout}${r.stderr}`;
+  assert.ok(!output.includes(CONTENT), `printed file contents: ${output}`);
+  assert.ok(output.trim().length > 0, 'says why it built or skipped');
+  return { built: r.status !== 0, output };
+}
+
+function expectBuilds(ctx, expected) {
+  for (const project of PROJECTS) {
+    const { built, output } = run(ctx, project);
+    assert.equal(built, expected.includes(project), `${project}: ${output}`);
+  }
+}
+
+const touching =
+  (...paths) =>
+  (root) =>
+    paths.forEach((p) => write(root, p));
+
+for (const [name, paths] of [
+  ['docs only', ['docs/README.md', 'README.md', 'docs/new-page.md']],
+  ['agent guardrails', ['.claude/agents/reviewer.md', '.codex/hooks.json', '.opencode/plugins/guard.js']],
+  ['guard and opencode config', ['.agents/guard/rules.mjs', 'opencode.jsonc']],
+  ['supabase', ['supabase/migrations/0001_init.sql', 'supabase/migrations/0002_next.sql']],
+  ['workflows', ['.github/workflows/ci.yml']],
+  ['scripts and the mobile app', ['scripts/agent-status.mjs', 'apps/mobile/pubspec.yaml']],
+]) {
+  test(`a ${name} change skips all four projects`, (t) => {
+    expectBuilds(repo(t, touching(...paths)), []);
+  });
+}
+
+test('a deleted docs file skips all four projects', (t) => {
+  expectBuilds(
+    repo(t, (root) => rmSync(join(root, 'docs/README.md'))),
+    [],
+  );
+});
+
+test('a packages/ change builds the three web apps and skips the API', (t) => {
+  expectBuilds(repo(t, touching('packages/core/src/index.ts')), WEB);
+});
+
+test('a change in one web app builds only that app', (t) => {
+  expectBuilds(repo(t, touching('apps/workspace/app/page.tsx')), ['workspace']);
+});
+
+test('a change in apps/api builds only the API', (t) => {
+  expectBuilds(repo(t, touching('apps/api/veryheard/urls.py')), ['api']);
+});
+
+for (const path of ['pnpm-lock.yaml', 'package.json', 'new-root-file.json']) {
+  test(`a change to ${path} builds the three web apps`, (t) => {
+    expectBuilds(repo(t, touching(path)), WEB);
+  });
+}
+
+test('a file moved from docs/ into packages/ builds the web apps (both paths count)', (t) => {
+  expectBuilds(
+    repo(t, (root) => {
+      mkdirSync(join(root, 'packages/core/src/moved'), { recursive: true });
+      renameSync(join(root, 'docs/README.md'), join(root, 'packages/core/src/moved/README.md'));
+    }),
+    WEB,
+  );
+});
+
+test('a docs change and a web change together build that web app', (t) => {
+  expectBuilds(repo(t, touching('docs/README.md', 'apps/console/app/page.tsx')), ['console']);
+});
+
+for (const branch of ['develop', 'main']) {
+  test(`${branch} skips every project (the workflows deploy it)`, (t) => {
+    const ctx = repo(t, touching('packages/core/src/index.ts', 'apps/api/veryheard/urls.py'));
+    for (const project of PROJECTS) {
+      assert.equal(run(ctx, project, { VERCEL_GIT_COMMIT_REF: branch }).built, false, project);
+    }
+  });
+}
+
+test('an empty VERCEL_GIT_PREVIOUS_SHA (first deployment of the branch) builds', (t) => {
+  const ctx = repo(t, touching('docs/README.md'));
+  for (const project of PROJECTS) {
+    assert.equal(run(ctx, project, { VERCEL_GIT_PREVIOUS_SHA: '' }).built, true, project);
+  }
+});
+
+test('no change since the previous deployment (a redeploy of the same commit) builds', (t) => {
+  expectBuilds(repo(t), PROJECTS);
+});
+
+test('a previous SHA missing from the shallow clone builds', (t) => {
+  const ctx = repo(t, touching('docs/README.md'));
+  const missing = 'a'.repeat(40);
+  for (const project of PROJECTS) {
+    assert.equal(run(ctx, project, { VERCEL_GIT_PREVIOUS_SHA: missing }).built, true, project);
+  }
+});
+
+test('a previous SHA that is not a commit hash builds', (t) => {
+  const ctx = repo(t, touching('docs/README.md'));
+  assert.equal(run(ctx, 'customer', { VERCEL_GIT_PREVIOUS_SHA: '--output=/tmp/x' }).built, true);
+});
+
+test('an unknown or missing project name builds and says so', (t) => {
+  const ctx = repo(t, touching('docs/README.md'));
+  for (const project of ['mobile', '']) {
+    const { built, output } = run(ctx, project);
+    assert.equal(built, true, project);
+    assert.match(output, /project/i);
+  }
+});
+
+test('outside a git repository it builds', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'vercel-ignore-nogit-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  assert.equal(run({ root, base: 'b'.repeat(40) }, 'customer').built, true);
+});
+
+test("each project's vercel.json runs this script for itself and leaves develop and main to the workflows", () => {
+  const repoRoot = join(dirname(SCRIPT), '..');
+  for (const project of PROJECTS) {
+    const config = JSON.parse(readFileSync(join(repoRoot, 'apps', project, 'vercel.json'), 'utf8'));
+    assert.equal(config.ignoreCommand, `sh ../../scripts/vercel-ignore-build.sh ${project}`, project);
+    assert.deepEqual(config.git?.deploymentEnabled, { main: false, develop: false }, project);
+  }
+});
