@@ -49,17 +49,33 @@ function write(root, path) {
 
 function commit(root, message) {
   git(root, 'add', '-A');
-  git(root, '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-q', '-m', message);
+  const id = ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', '-c', 'commit.gpgsign=false'];
+  git(root, ...id, 'commit', '-q', '-m', message);
   return git(root, 'rev-parse', 'HEAD');
 }
 
-// A repository with every path in FILES; `change` edits it after the base commit. Returns the base SHA.
-function repo(t, change) {
+// A repository with every path in FILES; `change` edits it on a feature branch after the base commit. With
+// `origin`, a bare repository is added as `origin` whose `develop` is the base commit, or the base plus
+// `developChange` when given (develop moved on after the branch started). Returns the base SHA.
+function repo(t, change, { origin = false, developChange } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'vercel-ignore-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   git(root, 'init', '-q', '-b', 'develop');
   for (const f of FILES) write(root, f);
   const base = commit(root, 'base');
+  if (origin) {
+    const bare = mkdtempSync(join(tmpdir(), 'vercel-ignore-origin-'));
+    t.after(() => rmSync(bare, { recursive: true, force: true }));
+    git(bare, 'init', '-q', '--bare');
+    git(root, 'remote', 'add', 'origin', bare);
+    if (developChange) {
+      developChange(root);
+      commit(root, 'develop moves on');
+    }
+    git(root, 'push', '-q', 'origin', 'HEAD:develop');
+    git(root, 'reset', '-q', '--hard', base);
+  }
+  git(root, 'checkout', '-q', '-b', 'feat/m0-something');
   if (change) {
     change(root);
     commit(root, 'change');
@@ -160,11 +176,36 @@ for (const branch of ['develop', 'main']) {
   });
 }
 
-test('an empty VERCEL_GIT_PREVIOUS_SHA (first deployment of the branch) builds', (t) => {
-  const ctx = repo(t, touching('docs/README.md'));
+// No previous SHA: a branch's first deployment, and every deployment of a project whose system variables are not
+// exposed (the web apps, D-216). The script then compares the branch with develop's tip (D-229).
+const NO_PREVIOUS = { VERCEL_GIT_PREVIOUS_SHA: '' };
+
+function expectBuildsWithoutPrevious(ctx, expected) {
   for (const project of PROJECTS) {
-    assert.equal(run(ctx, project, { VERCEL_GIT_PREVIOUS_SHA: '' }).built, true, project);
+    const { built, output } = run(ctx, project, NO_PREVIOUS);
+    assert.equal(built, expected.includes(project), `${project}: ${output}`);
   }
+}
+
+test('no previous SHA and no origin to fetch develop from: builds', (t) => {
+  expectBuildsWithoutPrevious(repo(t, touching('docs/README.md')), PROJECTS);
+});
+
+test('no previous SHA: a branch that changed only docs, compared with develop, skips all four', (t) => {
+  expectBuildsWithoutPrevious(repo(t, touching('docs/README.md', '.github/workflows/ci.yml'), { origin: true }), []);
+});
+
+test('no previous SHA: a branch that changed packages/, compared with develop, builds the web apps', (t) => {
+  expectBuildsWithoutPrevious(repo(t, touching('packages/core/src/index.ts'), { origin: true }), WEB);
+});
+
+test('no previous SHA: a branch identical to develop builds (nothing to compare)', (t) => {
+  expectBuildsWithoutPrevious(repo(t, undefined, { origin: true }), PROJECTS);
+});
+
+test('no previous SHA: develop moved on in packages/ after the branch started, so the web apps build', (t) => {
+  const developChange = touching('packages/core/src/index.ts');
+  expectBuildsWithoutPrevious(repo(t, touching('docs/README.md'), { origin: true, developChange }), WEB);
 });
 
 test('no change since the previous deployment (a redeploy of the same commit) builds', (t) => {
