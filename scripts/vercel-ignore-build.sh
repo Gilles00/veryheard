@@ -1,13 +1,14 @@
 #!/bin/sh
 # The `ignoreCommand` of every Vercel project (D-225): exit 0 skips the build, anything else builds.
 # A push builds a project only when it changed something that project is built from since the project's last
-# successful deployment on that branch, or, when Vercel gives no previous deployment, since develop (D-229). Vercel runs this in the project's root directory (`apps/<app>`), in a
-# shallow clone, before any install: POSIX sh and git only. It skips only when sure; any doubt builds.
+# successful deployment on that branch or, when Vercel gives no previous deployment, since develop (D-229). Vercel
+# runs this in the project's root directory (`apps/<app>`), in a shallow clone, before any install: POSIX sh and git
+# only. It skips only when sure; any doubt builds.
 # Prints one line saying why, with at most one file path and never a file's contents.
 #
 # Usage: sh ../../scripts/vercel-ignore-build.sh <customer|workspace|console|api>
 # Reads VERCEL_GIT_COMMIT_REF and VERCEL_GIT_PREVIOUS_SHA (set by Vercel when an Ignored Build Step exists and the
-# project exposes system environment variables).
+# project exposes system environment variables), and VERYHEARD_REPO_URL (tests only; default: the GitHub repository).
 
 project="${1:-}"
 ref="${VERCEL_GIT_COMMIT_REF:-}"
@@ -42,11 +43,15 @@ if [ -n "$previous" ]; then
   since="the previous deployment"
 else
   # No previous SHA: the branch's first deployment, or a project whose system variables are not exposed (the web
-  # apps, D-216). Compare the branch with develop's tip instead (D-229). A two-dot diff, so what develop gained after
-  # the branch started counts too: more builds, never fewer. git's output stays hidden (the remote URL may hold a
-  # token); a failed fetch builds.
-  git fetch --quiet --no-tags --depth=1 origin develop >/dev/null 2>&1 || build "no previous SHA and develop could not be fetched"
-  previous="$(git rev-parse --verify --quiet 'FETCH_HEAD^{commit}' 2>/dev/null)" || build "no previous SHA and no develop commit"
+  # apps, D-216). Compare the branch with develop's tip instead (D-229). Vercel's clone has no `origin` remote and
+  # those projects get no repository variables either, so the URL is fixed (public repository, D-220); if the fetch
+  # fails (a private repository, no network) the project builds. A two-dot diff, so what develop gained after the
+  # branch started counts too: more builds, never fewer. git's output stays hidden and it never prompts.
+  url="${VERYHEARD_REPO_URL:-https://github.com/Gilles00/veryheard.git}"
+  GIT_TERMINAL_PROMPT=0 git fetch --quiet --no-tags --depth=1 "$url" develop >/dev/null 2>&1 ||
+    build "no previous SHA and develop could not be fetched"
+  previous="$(git rev-parse --verify --quiet 'FETCH_HEAD^{commit}' 2>/dev/null)" ||
+    build "no previous SHA and no develop commit"
   since="develop"
 fi
 
