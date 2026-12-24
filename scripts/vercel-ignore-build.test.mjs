@@ -167,6 +167,10 @@ test('an empty VERCEL_GIT_PREVIOUS_SHA (first deployment of the branch) builds',
   }
 });
 
+test('no change since the previous deployment (a redeploy of the same commit) builds', (t) => {
+  expectBuilds(repo(t), PROJECTS);
+});
+
 test('a previous SHA missing from the shallow clone builds', (t) => {
   const ctx = repo(t, touching('docs/README.md'));
   const missing = 'a'.repeat(40);
