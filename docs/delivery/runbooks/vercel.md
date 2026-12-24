@@ -29,10 +29,17 @@
   would get a 500. An app that needs a Vercel system value names it as a plain server variable in its schema.
 - Deployment Protection on previews (Vercel Authentication); production domains public. Until M0.10 deploys production, the web projects
   protect all deployments, production URLs included (D-222).
-- Git: previews on PR branches; automatic deployments for `develop`/`main` disabled (`git.deploymentEnabled`), the
-  GitHub workflows deploy in order.
-  The web projects skip those builds with an Ignore Build Step command until M0.10 gives each a `vercel.json`
-  (D-222).
+- Git: previews on PR branches; automatic deployments for `develop`/`main` disabled (`git.deploymentEnabled` in each
+  project's `vercel.json`), the GitHub workflows deploy in order.
+- Ignored Build Step (D-225): each project's `vercel.json` sets `ignoreCommand` to
+  `sh ../../scripts/vercel-ignore-build.sh <project>`, so a push builds a project only when it changed something that
+  project is built from since its last successful deployment on that branch (`VERCEL_GIT_PREVIOUS_SHA`). A web app
+  skips only when every changed file is under `docs/`, `.claude/`, `.codex/`, `.opencode/`, `.agents/`, `.github/`,
+  `supabase/`, `scripts/`, `apps/api/`, `apps/mobile/` or another web app, is Markdown at the root, or is
+  `opencode.jsonc`; the API builds only for changes under `apps/api/`. A branch's first deployment, a redeploy, a
+  previous commit missing from the shallow clone and any `git` error all build. The dashboard's Ignored Build Step
+  command stays empty, so the rule lives in the repository; a new path that a build reads belongs on neither list
+  (it then builds by default) unless the script and its test change with it.
 - Web Preview variables until M0.10: `veryheard-dev`'s URL and publishable key, and `API_BASE_URL` set to the staging
   API origin (D-222).
 - Cron (API project): `GET /internal/jobs/<queue>` every 5 minutes as the consumer safety net (`CRON_SECRET`).
