@@ -72,10 +72,8 @@ select is(
   'veryheard_ingest owns nothing'
 );
 select ok(
-  'statement_timeout=2s' = any (
-    (select setconfig from pg_catalog.pg_db_role_setting
-     where setrole = 'veryheard_ingest'::regrole and setdatabase = 0)
-  ),
+  (select setconfig from pg_catalog.pg_db_role_setting
+   where setrole = 'veryheard_ingest'::regrole and setdatabase = 0) @> array['statement_timeout=2s'],
   'veryheard_ingest statements stop after 2 seconds'
 );
 select is(

@@ -36,7 +36,7 @@ organisations: D-145.
    After the M0.8 migration, do the same for `veryheard_ingest`, `webhook-ingest`'s login (D-231):
    `pnpm db:role-password veryheard_ingest`, run the statement, keep the password in your password manager, and
    store the transaction pooler URL with user `veryheard_ingest.<ref>` as the secret `INGEST_DATABASE_URL`: in the
-   `staging` and `production` GitHub Environments (`deploy.yml` passes it to the functions), and on dev as a function
+   `staging` and `production` GitHub Environments (`deploy.yml` passes it to the functions from M0.8's PR 2), and on dev as a function
    secret on `veryheard-dev`. It goes nowhere else; the role can only call `private.ingest_provider_event`.
 4. **Storage**: buckets come from migrations; check that no bucket is public except `public-assets`.
 5. **Network**: SSL enforcement on; consider network restrictions when static egress exists. The API checks the
