@@ -46,6 +46,7 @@ Region: Supabase `eu-west-1` (Ireland); Vercel Functions `dub1` (Dublin) (D-125,
 | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | all web apps (`NEXT_PUBLIC_` prefix), Flutter, API | No | D-111 |
 | `SUPABASE_JWKS_URL`, `SUPABASE_JWT_ISSUER` | API | No | D-128 |
 | `DATABASE_URL` (Supavisor transaction pooler, user `veryheard_api`) | API | Yes | D-113; connected with `sslmode=verify-full` against the bundled Supabase root CA (D-206); a URL asking for a weaker `sslmode` is refused |
+| `INGEST_DATABASE_URL` (Supavisor transaction pooler, user `veryheard_ingest`) | edge `webhook-ingest` | Yes | D-231; set by `deploy.yml` from the GitHub Environment (on dev, by Gordon); the role can only call `private.ingest_provider_event` |
 | `SUPABASE_SECRET_KEY` | API (storage signing, auth admin for deletion), edge functions | Yes | Never in clients |
 | `API_BASE_URL` | web apps (server only), Flutter | No | The API's origin with no path, `https://api.veryheard.com`; the client adds `/v1` from the contract (D-216) |
 | `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS` | API | Key yes | Previews add Vercel's `VERCEL_URL` and `VERCEL_BRANCH_URL` to the allowed hosts themselves; `CORS_ALLOWED_ORIGINS` lists `https://` origins of our web apps, comma-separated (empty until the web apps call the API from the browser) |
