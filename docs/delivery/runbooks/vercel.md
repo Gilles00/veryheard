@@ -20,9 +20,9 @@
   `apps/api/vercel.json` sets `framework: django`, `installCommand: uv sync --locked --no-dev --no-editable` (into the
   Python builder's virtual environment, exactly as `uv.lock` says) and `buildCommand: python manage.py check`, which
   imports the settings and URLs and fails the build when a variable is missing or malformed.
-- Environments: **Production**; a **Custom Environment `staging`** (Pro) with the staging domains, deployed by
-  `deploy.yml` with `--target=staging`; **Preview** for PR previews (staging database values from M0.10;
-  `veryheard-dev` values until then, D-202). Variables per environment; secrets marked **Sensitive**; never
+- Environments: **Production**, deployed by `deploy.yml`; **Preview** for PR previews (staging database values from
+  M0.10; `veryheard-dev` values until then, D-202). No staging deployment for now: custom environments need Pro, and
+  the team stays on Hobby, so the staging domains in the table above wait for a later decision (D-230). Variables per environment; secrets marked **Sensitive**; never
   `NEXT_PUBLIC_` for anything secret.
 - Web projects (`veryheard-customer`, `-workspace`, `-console`): **Automatically expose System Environment Variables
   stays off**. It would add `NEXT_PUBLIC_VERCEL_*` names, which `packages/core/env` refuses (D-216), so every request

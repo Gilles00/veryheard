@@ -5,18 +5,23 @@ production; only the workflows do (D-055).
 
 ## Order (staging and production)
 
+Staging runs steps 1–2 only: Vercel Hobby has no staging environment, so the API and web apps deploy to production
+alone and PR previews stand in for them on staging (D-230); the run says so in a notice.
+
 1. **Migrations** (`supabase db push` with the environment's project ref). Migrations are backward compatible with
    the previous API and the two latest mobile releases (expand → migrate → contract).
 2. **Edge functions** (`supabase functions deploy webhook-ingest auth-send-email`) and changed function secrets.
 3. **API** (`vercel deploy --prebuilt --prod` for `veryheard-api` in that environment's scope).
 4. **Web apps** (customer, workspace, console).
-5. **Smoke test**: `/v1/health`, sign-in page loads, a synthetic customer→company message on staging.
+5. **Smoke test**: `/v1/health`, sign-in page loads, a synthetic customer→company message on staging (production
+   only while staging has no apps, D-230).
 Vercel Git integration builds **previews** only; branch deployments for `develop`/`main` are disabled in
 `vercel.json` so the workflow controls order.
 
 ## Release checklist
 
-- [ ] Included PRs merged to `develop` and verified on staging (web, API and the staging app build)
+- [ ] Included PRs merged to `develop` and verified on staging (web, API and the staging app build); while staging
+      has no web or API deployment (D-230), verify the web and API changes on their PR previews
 - [ ] Migrations reviewed for compatibility with the previous web/API release and the two latest app versions
 - [ ] Contract changelog reviewed; no breaking change in `/v1`
 - [ ] Release PR lists items; production approval given

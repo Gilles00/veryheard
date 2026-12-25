@@ -432,9 +432,11 @@ jobs:
         run: |
           echo "$RESULTS" | jq -e 'to_entries | all(.value.result == "success" or .value.result == "skipped")'
 
+  # `!cancelled()` replaces the implicit `success()`, which is false whenever a job `ci-ok` needs, even indirectly, was
+  # skipped (most pushes skip `db`, `functions` or `api`), and so skipped every deploy; `ci-ok` itself must succeed.
   deploy-staging:
     needs: ci-ok
-    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    if: ${{ !cancelled() && needs.ci-ok.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/develop' }}
     permissions:
       contents: read
     uses: $/.github/workflows/deploy.yml
@@ -459,7 +461,7 @@ jobs:
 
   deploy-production:
     needs: ci-ok
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: ${{ !cancelled() && needs.ci-ok.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     permissions:
       contents: read
     uses: $/.github/workflows/deploy.yml
@@ -484,7 +486,7 @@ jobs:
 
   release-tag:
     needs: deploy-production
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.deploy-production.outputs.smoke_passed == 'true'
+    if: ${{ !cancelled() && needs.deploy-production.result == 'success' && needs.deploy-production.outputs.smoke_passed == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
