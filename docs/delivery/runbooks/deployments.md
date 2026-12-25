@@ -5,6 +5,9 @@ production; only the workflows do (D-055).
 
 ## Order (staging and production)
 
+Staging runs steps 1–2 only: Vercel Hobby has no staging environment, so the API and web apps deploy to production
+alone and PR previews stand in for them on staging (D-230); the run says so in a notice.
+
 1. **Migrations** (`supabase db push` with the environment's project ref). Migrations are backward compatible with
    the previous API and the two latest mobile releases (expand → migrate → contract).
 2. **Edge functions** (`supabase functions deploy webhook-ingest auth-send-email`) and changed function secrets.

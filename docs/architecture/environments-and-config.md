@@ -7,7 +7,7 @@
 | Local | `pnpm dev` (three Next.js apps), `pnpm api:dev` (Django), against the dev project | `veryheard-dev` (cloud, D-053), ref in `.env.local` | `dev` flavour on a simulator / device | Claude Code through `scripts/supabase-dev.sh` |
 | CI | GitHub Actions runner | `supabase start` (local stack on the runner, Postgres 17) | Flutter tests only | Every PR |
 | Preview | Vercel preview per PR (web apps and API) | **Staging** database, read-mostly, from M0.10; until then API previews read `veryheard-dev` (D-202). PRs with migrations are tested against dev, not previews | — | Vercel Git integration |
-| Staging | `staging.veryheard.com`, `work.staging…`, `console.staging…`, `api.staging.veryheard.com` | `veryheard-staging` (Free, D-145) | `staging` flavour: TestFlight, Play internal | `deploy.yml` (staging) after `ci-ok` on `develop` |
+| Staging | `staging.veryheard.com`, `work.staging…`, `console.staging…`, `api.staging.veryheard.com` | `veryheard-staging` (Free, D-145) | `staging` flavour: TestFlight, Play internal | `deploy.yml` (staging) after `ci-ok` on `develop`: the database and edge functions only for now; the web and API domains wait, with PR previews standing in (D-230) |
 | Production | `veryheard.com`, `work.veryheard.com`, `console.veryheard.com`, `api.veryheard.com` | `veryheard-prod` (Pro + PITR) | `prod` flavour in the stores | `deploy.yml` (production) after `ci-ok` on `main`, with approval |
 
 Region: Supabase `eu-west-1` (Ireland); Vercel Functions `dub1` (Dublin) (D-125, D-194).

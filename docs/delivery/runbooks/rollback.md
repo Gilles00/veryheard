@@ -27,9 +27,10 @@ Code prepares and never runs a staging or production rollback itself.
 3. **Web apps and API** (Vercel instant rollback, minutes): promote the previous production deployment of the
    affected project (`veryheard-api`, customer, workspace, console). Safe because every migration is backward
    compatible with the previous API release (expand → migrate → contract).
-4. **Edge functions**: run the `deploy` workflow manually for the environment with `ref` set to the previous release
-   tag (the `ref` input is added to `workflow_dispatch` in M0.10); it redeploys functions from that tag. Migrations
-   in that run are no-ops because none are removed.
+4. **Edge functions**: Gordon runs the `deploy` workflow manually for the environment with `ref` set to the previous
+   release tag (M0.10); every checkout uses that tag, so it redeploys the functions (and, in production, the API and
+   web apps) from it. A run with a `ref` skips the migrations with a notice: the older tree lacks the newer migrations,
+   which `supabase db push` refuses, and the database is only fixed forward (levers 5–6).
 5. **Database change that is wrong but harmless to keep**: fix forward with a new migration in its own PR (D-052);
    there are no down-migrations.
 6. **Security fix in the database** (an RLS policy or command function that leaks): a `sec:` migration that restores
