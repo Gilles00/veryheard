@@ -37,6 +37,24 @@ begin
     raise exception 'veryheard_ingest is a member of another role';
   end if;
 
+  -- Nobody may hold veryheard_ingest's privileges, or every member could write "verified" events. The one expected row
+  -- is the admin membership Postgres 16+ gives the role that created it (the migration's role).
+  if exists (
+    select 1 from pg_catalog.pg_auth_members
+    where roleid = 'veryheard_ingest'::regrole
+      and member <> (select oid from pg_catalog.pg_roles where rolname = current_user)
+  ) then
+    raise exception 'another role is a member of veryheard_ingest';
+  end if;
+
+  -- Before the grants below it holds nothing: no grant, owned object, policy or default privilege, in any database.
+  if exists (
+    select 1 from pg_catalog.pg_shdepend
+    where refclassid = 'pg_catalog.pg_authid'::regclass and refobjid = 'veryheard_ingest'::regrole
+  ) or exists (select 1 from pg_catalog.pg_default_acl where defaclrole = 'veryheard_ingest'::regrole) then
+    raise exception 'veryheard_ingest already holds privileges, objects or default privileges';
+  end if;
+
   select pg_catalog.array_agg(rolname::text order by rolname::text) into v_set
   from pg_catalog.pg_roles where pg_catalog.pg_has_role('veryheard_ingest', oid, 'SET');
   select pg_catalog.array_agg(rolname::text order by rolname::text) into v_usage
@@ -68,9 +86,10 @@ alter table private.provider_inbox enable row level security, force row level se
 
 revoke all on table private.provider_inbox from public, anon, authenticated, service_role;
 
--- Queue inbox (pgmq); jobs.inbox consumes it. Nobody but the owner reaches its tables until then.
+-- Queue inbox (pgmq); jobs.inbox consumes it. Nobody but the owner reaches its tables until then: Supabase's default
+-- privileges in schema pgmq also give pg_monitor select on new queue tables, so it is revoked too.
 select pgmq.create('inbox');
-revoke all on table pgmq.q_inbox, pgmq.a_inbox from public, anon, authenticated, service_role;
+revoke all on table pgmq.q_inbox, pgmq.a_inbox from public, anon, authenticated, service_role, pg_monitor;
 
 -- Stores one provider event whose signature webhook-ingest has verified, and queues its id, in one transaction.
 -- Returns true when stored, false for a replay (same provider and event id), which changes and queues nothing.

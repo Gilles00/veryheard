@@ -5,7 +5,7 @@
 begin;
 \ir _helpers.psql
 
-select plan(48);
+select plan(51);
 
 -- Temporary look-alike types cannot take over the definer function (D-199). With search_path = '', Postgres still
 -- looks type names up in the session's temporary schema first, and code the function calls inherits that path. These
@@ -53,6 +53,26 @@ select is(
   'veryheard_ingest is a member of no role'
 );
 select is(
+  (select count(*) from pg_catalog.pg_auth_members
+   where roleid = 'veryheard_ingest'::regrole and member <> 'postgres'::regrole),
+  0::bigint,
+  'no role but its creator (postgres, admin only) is a member of veryheard_ingest'
+);
+select is(
+  (select count(*) from pg_catalog.pg_auth_members
+   where roleid = 'veryheard_ingest'::regrole and (inherit_option or set_option)),
+  0::bigint,
+  'no role inherits or sets veryheard_ingest'
+);
+select is(
+  (select pg_catalog.array_agg(pg_catalog.pg_describe_object(classid, objid, objsubid) || ':' || deptype
+                               order by pg_catalog.pg_describe_object(classid, objid, objsubid))
+   from pg_catalog.pg_shdepend
+   where refclassid = 'pg_catalog.pg_authid'::regclass and refobjid = 'veryheard_ingest'::regrole),
+  array['function private.ingest_provider_event(text,text,jsonb):a', 'schema private:a'],
+  'veryheard_ingest is named in exactly two grants (usage on private, execute on the function), in any database'
+);
+select is(
   (select pg_catalog.array_agg(rolname::text collate "default" order by rolname::text collate "default")
    from pg_catalog.pg_roles where pg_catalog.pg_has_role('veryheard_ingest', oid, 'SET')),
   array['veryheard_ingest'],
@@ -76,14 +96,17 @@ select ok(
    where setrole = 'veryheard_ingest'::regrole and setdatabase = 0) @> array['statement_timeout=2s'],
   'veryheard_ingest statements stop after 2 seconds'
 );
+-- Every schema in the database: usage only on private and on the three PUBLIC reaches (information_schema,
+-- pg_catalog, and public, which stays empty); create on none.
 select is(
-  (select pg_catalog.string_agg(s.schema || ':' || p.priv, ',' order by s.schema, p.priv)
-   from unnest(array['app', 'private', 'audit', 'pgmq', 'cron']) as s(schema)
+  (select pg_catalog.string_agg(n.nspname::text collate "default" || ':' || p.priv, ','
+                                order by n.nspname::text collate "default", p.priv)
+   from pg_catalog.pg_namespace n
    cross join unnest(array['CREATE', 'USAGE']) as p(priv)
-   where pg_catalog.to_regnamespace(s.schema) is not null
-     and pg_catalog.has_schema_privilege('veryheard_ingest', s.schema, p.priv)),
-  'private:USAGE',
-  'veryheard_ingest holds only usage on private'
+   where n.nspname !~ '^pg_(toast|temp_|toast_temp_)'
+     and pg_catalog.has_schema_privilege('veryheard_ingest', n.oid, p.priv)),
+  'information_schema:USAGE,pg_catalog:USAGE,private:USAGE,public:USAGE',
+  'veryheard_ingest has usage on private and PUBLIC''s schemas only, and create nowhere'
 );
 
 -- The table: RLS forced, no policies, no grants; columns and checks as in the contract.
@@ -168,12 +191,12 @@ select is(
 select has_table('pgmq', 'q_inbox', 'pgmq queue inbox exists');
 select is(
   (select pg_catalog.string_agg(r.role || ':' || t.tbl, ',' order by r.role, t.tbl)
-   from unnest(array['anon', 'authenticated', 'service_role', 'service_worker', 'veryheard_api',
-                     'veryheard_ingest']) as r(role)
+   from unnest(array['public', 'anon', 'authenticated', 'service_role', 'service_worker', 'veryheard_api',
+                     'veryheard_ingest', 'pg_monitor']) as r(role)
    cross join unnest(array['pgmq.q_inbox', 'pgmq.a_inbox']) as t(tbl)
    where pg_catalog.has_table_privilege(r.role, t.tbl, 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER')),
   null,
-  'no request, API or ingest role holds a privilege on the inbox queue tables'
+  'no request, API, ingest or monitoring role holds a privilege on the inbox queue tables'
 );
 
 -- Behaviour. The look-alike block above stored evt_lookalike once and refused its replay.
