@@ -63,3 +63,50 @@ describe('ci.yml deploy jobs', () => {
     assert.match(block, /all\(\.value\.result == "success" or \.value\.result == "skipped"\)/);
   });
 });
+
+describe('deploy.yml', () => {
+  const deploy = read('deploy.yml');
+
+  it('workflow_dispatch takes an optional ref, empty by default (rollback.md, lever 4)', () => {
+    const dispatch = deploy.slice(deploy.indexOf('\n  workflow_dispatch:\n'), deploy.indexOf('\npermissions:'));
+    const ref = dispatch.slice(dispatch.indexOf('\n      ref:\n'));
+    assert.notEqual(dispatch.indexOf('\n      ref:\n'), -1, 'workflow_dispatch has a ref input');
+    for (const line of ['type: string', 'required: false', "default: ''"]) {
+      assert.match(ref, new RegExp(`\\n {8}${line}\\n`), line);
+    }
+  });
+
+  it('every checkout uses the ref input, which never reaches a shell', () => {
+    const checkouts = [...deploy.matchAll(/uses: actions\/checkout@[0-9a-f]{40} # v[\d.]+\n((?: {8,}.+\n)*)/g)];
+    assert.ok(checkouts.length >= 2, 'database and vercel check out the repository');
+    for (const [, withBlock] of checkouts) {
+      assert.match(withBlock, /\n? {10}ref: \$\{\{ inputs\.ref \}\}\n/);
+      assert.match(withBlock, / {10}persist-credentials: false\n/);
+    }
+    for (const run of deploy.matchAll(/\n( +)run: \|\n((?:\1 {2}.*\n|\n)*)/g)) {
+      assert.doesNotMatch(run[2], /inputs\.ref/, 'ref is passed to a script through env only');
+    }
+  });
+
+  it('a run with a ref skips the migrations, which an older tag cannot push, and still deploys functions', () => {
+    const database = job(deploy, 'database');
+    const apply = database.match(/- name: Apply migrations\n {8}if: (.+)\n/);
+    assert.ok(apply, 'the Apply migrations step exists');
+    assert.equal(apply[1], "steps.check.outputs.ready == 'true' && inputs.ref == ''");
+    assert.match(
+      database,
+      /- name: Deploy edge functions\n {8}if: steps\.check\.outputs\.ready == 'true' && hashFiles/,
+    );
+    assert.match(database, /if: steps\.check\.outputs\.ready == 'true' && inputs\.ref != ''\n/);
+  });
+
+  it('the Vercel apps and the smoke test deploy production only; staging is the database (D-230)', () => {
+    assert.equal(
+      condition(job(deploy, 'vercel')),
+      "needs.database.outputs.ready == 'true' && inputs.environment == 'production'",
+    );
+    assert.match(job(deploy, 'smoke'), /\n {4}needs: vercel\n/);
+    assert.doesNotMatch(deploy, /--target=staging|--environment=staging/);
+    assert.match(job(deploy, 'database'), /D-230/, 'a staging run says why the apps were not deployed');
+  });
+});

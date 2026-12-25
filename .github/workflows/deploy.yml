@@ -1,5 +1,6 @@
 # Ordered deploy: migrations → edge functions → API → web apps → smoke test (docs/delivery/runbooks/deployments.md).
 # Called by ci.yml after `ci-ok` on pushes to develop (staging) and main (production, with environment approval).
+# Staging is the database and edge functions only; the Vercel apps deploy to production only (D-230, Vercel Hobby).
 # Every job skips with a notice while its environment secrets are not set yet.
 name: deploy
 
@@ -51,6 +52,13 @@ on:
         type: choice
         options: [staging, production]
         required: true
+      # A rollback redeploys a previous release tag (docs/delivery/runbooks/rollback.md). Only checkouts read it; with
+      # a ref the migrations are skipped, as `supabase db push` refuses a tree without the newer migrations.
+      ref:
+        description: Ref to deploy, such as a previous release tag; empty deploys the branch the run starts from
+        type: string
+        required: false
+        default: ''
 
 permissions: {}
 
@@ -87,16 +95,22 @@ jobs:
       - if: steps.check.outputs.ready == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       - if: steps.check.outputs.ready == 'true'
         uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
         with:
           version: ${{ env.SUPABASE_CLI_VERSION }}
       - name: Apply migrations
-        if: steps.check.outputs.ready == 'true'
+        if: steps.check.outputs.ready == 'true' && inputs.ref == ''
         run: |
           supabase link --project-ref "$PROJECT_REF" --password "$DB_PASSWORD"
           supabase db push --password "$DB_PASSWORD"
+      - name: Migrations are not rolled back
+        if: steps.check.outputs.ready == 'true' && inputs.ref != ''
+        env:
+          REF: ${{ inputs.ref }}
+        run: echo "::notice::Deploying $REF without migrations; the database is only fixed forward (rollback.md)."
       - name: Deploy edge functions
         if: steps.check.outputs.ready == 'true' && hashFiles('supabase/functions/*/index.ts') != ''
         run: |
@@ -122,10 +136,13 @@ jobs:
           if [ "${#args[@]}" -gt 0 ]; then
             supabase secrets set --project-ref "$PROJECT_REF" "${args[@]}"
           fi
+      - name: Staging has no Vercel apps
+        if: inputs.environment == 'staging'
+        run: echo "::notice::The API and web apps are not deployed to staging (D-230); PR previews stand in for them."
 
   vercel:
     needs: database
-    if: needs.database.outputs.ready == 'true'
+    if: needs.database.outputs.ready == 'true' && inputs.environment == 'production'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: ${{ inputs.environment }}
@@ -139,12 +156,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       - id: project
         name: Resolve the Vercel project for this app
         env:
           APP: ${{ matrix.app }}
-          TARGET: ${{ inputs.environment }}
           ID_API: ${{ secrets.VERCEL_PROJECT_ID_API }}
           ID_CUSTOMER: ${{ secrets.VERCEL_PROJECT_ID_CUSTOMER }}
           ID_WORKSPACE: ${{ secrets.VERCEL_PROJECT_ID_WORKSPACE }}
@@ -154,33 +171,23 @@ jobs:
             api) id="$ID_API" ;; customer) id="$ID_CUSTOMER" ;; workspace) id="$ID_WORKSPACE" ;; console) id="$ID_CONSOLE" ;;
           esac
           if [ -z "$id" ] || [ ! -d "apps/$APP" ]; then
-            if [ "$TARGET" = "production" ]; then
-              echo "::error::Production app or project ID missing: $APP"
-              exit 1
-            fi
-            echo "::notice::apps/$APP or its Vercel project id is missing; skipping."
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "skip=false" >> "$GITHUB_OUTPUT"
-            echo "id=$id" >> "$GITHUB_OUTPUT"
+            echo "::error::Production app or project ID missing: $APP"
+            exit 1
           fi
+          echo "id=$id" >> "$GITHUB_OUTPUT"
       # The Vercel CLI comes from the CI-only tools workspace .github/deploy-tools/ (M0.1): its own lockfile and
       # supply-chain settings, never an ad-hoc global install (D-124), and never in the root workspace, so a local
       # `pnpm install` puts no deploy CLI on a developer's or agent's PATH (D-169).
-      - if: steps.project.outputs.skip == 'false'
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: .github/deploy-tools/package.json
-      - if: steps.project.outputs.skip == 'false'
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
-      - if: steps.project.outputs.skip == 'false'
-        run: pnpm install --frozen-lockfile --dir .github/deploy-tools
+      - run: pnpm install --frozen-lockfile --dir .github/deploy-tools
       # Without its locked native binary the CLI downloads one at run time, outside the lockfile and the trust policy,
       # in the job that holds VERCEL_TOKEN; stop instead (M0.1).
       - name: The Vercel CLI's native binary comes from the lockfile
-        if: steps.project.outputs.skip == 'false'
         working-directory: .github/deploy-tools
         run: |
           if [ -z "$(find node_modules/.pnpm -path '*/node_modules/@vercel/vc-native-linux-x64/package.json' -print -quit)" ]; then
@@ -188,24 +195,16 @@ jobs:
             exit 1
           fi
       - name: Build and deploy with the Vercel CLI
-        if: steps.project.outputs.skip == 'false'
         working-directory: apps/${{ matrix.app }}
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ steps.project.outputs.id }}
-          TARGET: ${{ inputs.environment }}
         run: |
           export PATH="$GITHUB_WORKSPACE/.github/deploy-tools/node_modules/.bin:$PATH" # the CLI from its lockfile
-          if [ "$TARGET" = "production" ]; then
-            vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
-            vercel build --prod --token="$VERCEL_TOKEN"
-            vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"
-          else
-            vercel pull --yes --environment=staging --token="$VERCEL_TOKEN"
-            vercel build --target=staging --token="$VERCEL_TOKEN"
-            vercel deploy --prebuilt --target=staging --token="$VERCEL_TOKEN"
-          fi
+          vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+          vercel build --prod --token="$VERCEL_TOKEN"
+          vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"
 
   smoke:
     needs: vercel
