@@ -7,7 +7,7 @@ System tables no client and no customer-facing code ever reads. Created in M0–
 | `private.idempotency_keys` | `actor_id uuid` (from `private.uid()`), `route text` (method and the path as requested, path parameters included, 1–200 characters), `key uuid`, `request_hash text` (SHA-256 hex of the request), `status_code smallint` (2xx only), `response jsonb`, `created_at`; PK `(actor_id, route, key)`; index `created_at` | API idempotency (D-115, D-199) | 24 hours |
 | `private.rate_limit_buckets` | `key text` (`<scope>:<subject>`, below), `hit_limit int` (1–1000), `window_seconds int` (1–604800); PK `(key, hit_limit, window_seconds)`; `hits timestamptz[]` (times of the allowed requests still inside the window, oldest first; at most `hit_limit`), `expires_at` (when the newest counted request leaves the window); index `expires_at` | `private.rate_limit_hit` (D-131, D-199) | Swept hourly once expired |
 | `private.request_nonces` | `nonce text` PK (16–256 characters), `seen_at`; index `seen_at` | `/internal/*` replay check (`private.nonce_seen`, D-199) | 15 minutes |
-| `private.provider_inbox` | `provider`, `provider_event_id`, `org_id?`, `payload jsonb`, `received_at`, `processed_at?`, `attempts`, `error?`; unique `(provider, provider_event_id)` | `webhook-ingest`, `jobs.inbox` | 30 days after processing (payload nulled after 7 days) |
+| `private.provider_inbox` | `id uuid` PK (`gen_random_uuid()`), `provider text` (the route: `stripe`, `meta`, `email`, `voice`, `sms`), `provider_event_id text` (1–255 printable ASCII characters, no spaces; the provider's own event id; for Brevo, message id and event), `org_id uuid?` (set by `jobs.inbox` once it knows the organisation; no foreign key until `app.organizations` exists), `payload jsonb?` (the verified body, a JSON object; null once retention clears it), `received_at timestamptz` (`now()`), `processed_at timestamptz?`, `attempts int` (≥ 0, default 0), `error text?` (at most 500 characters, no personal data); unique `(provider, provider_event_id)` (M0.8) | `webhook-ingest` through `private.ingest_provider_event`, `jobs.inbox` | 30 days after processing (payload nulled after 7 days); the sweep comes with `jobs.inbox` |
 | `private.event_routes` | `event_type`, `queue`, `is_active` | Outbox trigger → pgmq | Config |
 | `private.dead_letters` | `queue`, `message_id`, `event_id?`, `attempts`, `last_error` (no personal data), `dead_at`, `retried_at?` | Consumers, console S07 | 90 days |
 | `private.provider_health` | `provider`, `state route_state`, `failures`, `opened_at` | Outbound circuit breakers | Live |
@@ -16,8 +16,8 @@ System tables no client and no customer-facing code ever reads. Created in M0–
 | `private.cron_runs` | `id uuid` PK, `job text`, `started_at`, `finished_at?`, `result jsonb?`; index `(job, started_at)` | Job observability (in addition to `cron.job_run_details`) | 30 days |
 
 All are RLS-enabled and forced with no policies (deny all), and no role holds a privilege on them. They are reached
-only through `security definer` functions: system functions executed by `service_worker` or `pg_cron`, and the API's
-request pipeline functions (`private.rate_limit_hit`, `private.idempotency_*`; `docs/contracts/data/functions.md` ›
+only through `security definer` functions: system functions executed by `service_worker` or `pg_cron`,
+`private.ingest_provider_event` executed by `veryheard_ingest` (D-231), and the API's request pipeline functions (`private.rate_limit_hit`, `private.idempotency_*`; `docs/contracts/data/functions.md` ›
 Request pipeline functions).
 
 ## Request pipeline (M0.3, D-199)
@@ -41,3 +41,14 @@ Request pipeline functions).
   stay valid up to 10 minutes after its first use.
 - **Retention** is enforced by `private.cleanup_ephemeral(p_now)`, which `pg_cron` runs hourly (job
   `cleanup_ephemeral`, `17 * * * *`) and which records each run in `private.cron_runs`.
+
+## Provider ingest (M0.8, D-231)
+
+- `webhook-ingest` connects as the login role `veryheard_ingest`, which belongs to no role and holds only `usage` on
+  `private` and `execute` on `private.ingest_provider_event` (`functions.md` › Provider ingest); its statements time
+  out after 2 seconds.
+- **Queue `inbox`** (pgmq) is created with the table. Each message is `{"inbox_id": "<uuid>", "provider": "<route>"}`:
+  ids only, never the payload, which `jobs.inbox` reads from the row. No role but the function's owner reaches the
+  queue's tables until `jobs.inbox` is built and `service_worker` is granted what it needs.
+- **Replays**: a provider's retry carries the same event id, so the unique `(provider, provider_event_id)` drops it
+  and nothing is queued again.
