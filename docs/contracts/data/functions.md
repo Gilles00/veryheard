@@ -184,7 +184,7 @@ broken id or null; `jobs.audit_anchor` (`@system_task`, nightly) copies the newe
 
 | Function | Executed by | Errors | Behaviour |
 |---|---|---|---|
-| `private.ingest_provider_event(p_provider text, p_event_id text, p_payload jsonb) returns boolean` | `veryheard_ingest` only | `VALIDATION_FAILED` (provider not `stripe`, `meta`, `email`, `voice` or `sms`; event id null or not 1–255 characters; payload null, not a JSON object, or over 2 MiB as text) | Stores the event in `private.provider_inbox` and sends `{"inbox_id", "provider"}` to queue `inbox` in the same transaction, then returns `true`. A replay (same provider and event id) changes nothing, sends nothing and returns `false`. The caller has already verified the provider's signature; the function trusts nothing else in the payload |
+| `private.ingest_provider_event(p_provider text, p_event_id text, p_payload jsonb) returns boolean` | `veryheard_ingest` only | `VALIDATION_FAILED` (provider not `stripe`, `meta`, `email`, `voice` or `sms`; event id null, not 1–255 characters or not printable ASCII without spaces; payload null, not a JSON object, or over 2 MiB as text) | Stores the event in `private.provider_inbox` and sends `{"inbox_id", "provider"}` to queue `inbox` in the same transaction, then returns `true`. A replay (same provider and event id) changes nothing, sends nothing and returns `false`. The caller has already verified the provider's signature; the function trusts nothing else in the payload |
 
 ## System functions (`private`, executed by `service_worker` or `pg_cron`)
 
