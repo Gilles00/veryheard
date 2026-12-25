@@ -34,6 +34,9 @@ describe('ci.yml deploy jobs', () => {
     it(`${key} runs after a successful ci-ok on a push to ${branch}, even when ci-ok's needs were skipped`, () => {
       const block = job(ci, key);
       assert.match(block, /\n {4}needs: ci-ok\n/);
+      // `$/` is GitHub's recommended same-repository form: deploy.yml from the caller's own commit.
+      assert.match(block, /\n {4}uses: \$\/\.github\/workflows\/deploy\.yml\n/);
+      assert.doesNotMatch(block, /\n {4}secrets: inherit\n/);
       const terms = condition(block).split(' && ');
       assert.deepEqual(terms, [
         '!cancelled()',
