@@ -65,7 +65,7 @@ select is(
   'no role inherits or sets veryheard_ingest'
 );
 select is(
-  (select pg_catalog.array_agg(pg_catalog.pg_describe_object(classid, objid, objsubid) || ':' || deptype
+  (select pg_catalog.array_agg(pg_catalog.pg_describe_object(classid, objid, objsubid) || ':' || deptype::text
                                order by pg_catalog.pg_describe_object(classid, objid, objsubid))
    from pg_catalog.pg_shdepend
    where refclassid = 'pg_catalog.pg_authid'::regclass and refobjid = 'veryheard_ingest'::regrole),
