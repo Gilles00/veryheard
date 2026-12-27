@@ -103,8 +103,21 @@ jobs:
           version: ${{ env.SUPABASE_CLI_VERSION }}
       - name: Apply migrations
         if: steps.check.outputs.ready == 'true' && inputs.ref == ''
-        # CLI 3.x: db push targets the local database unless given --remote, and a hosted change needs --yes.
-        run: supabase db push --remote="$PROJECT_REF" --password "$DB_PASSWORD" --yes
+        # CLI 3.x pushes to the local database unless given --remote and needs --yes for a hosted change. Given a bare
+        # project ref it dials the direct host, which is IPv6-only, and GitHub's runners have no IPv6. So the step builds
+        # the shared pooler's session-mode URL (IPv4, port 5432, TLS required) from the Management API, as `supabase
+        # link` does, and refuses any host that is not Supabase's pooler, so the password goes nowhere else.
+        run: |
+          host="$(curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            "https://api.supabase.com/v1/projects/$PROJECT_REF/config/database/pooler" \
+            | jq -r '[.[] | select(.database_type == "PRIMARY")][0].db_host // empty')"
+          if [[ ! "$host" =~ ^[a-z0-9-]+\.pooler\.supabase\.com$ ]]; then
+            echo "::error::The Management API gave no shared pooler host for this project."
+            exit 1
+          fi
+          password="$(jq -rn --arg p "$DB_PASSWORD" '$p | @uri')"
+          echo "::add-mask::$password"
+          supabase db push --remote="postgresql://postgres.$PROJECT_REF:$password@$host:5432/postgres?sslmode=require" --yes
       - name: Migrations are not rolled back
         if: steps.check.outputs.ready == 'true' && inputs.ref != ''
         env:
