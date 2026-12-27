@@ -32,6 +32,12 @@ organisations: D-145.
 
    Never type a plain password into an `alter role` statement: logs and the editor's history would keep it. Use the
    **Supavisor transaction pooler** URL with user `veryheard_api.<ref>`.
+
+   After the M0.8 migration, do the same for `veryheard_ingest`, `webhook-ingest`'s login (D-231):
+   `pnpm db:role-password veryheard_ingest`, run the statement, keep the password in your password manager, and
+   store the transaction pooler URL with user `veryheard_ingest.<ref>` as the secret `INGEST_DATABASE_URL`: in the
+   `staging` and `production` GitHub Environments (`deploy.yml` passes it to the functions from M0.8's PR 2), and on dev as a function
+   secret on `veryheard-dev`. It goes nowhere else; the role can only call `private.ingest_provider_event`.
 4. **Storage**: buckets come from migrations; check that no bucket is public except `public-assets`.
 5. **Network**: SSL enforcement on; consider network restrictions when static egress exists. The API checks the
    server's certificate (`sslmode=verify-full`, D-206) against `apps/api/veryheard/certs/supabase-ca.crt`; if

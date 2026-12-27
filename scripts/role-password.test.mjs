@@ -6,7 +6,7 @@ import { createHash, createHmac } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { alterRoleStatement, generatePassword, scramVerifier } from './role-password.mjs';
+import { alterRoleStatement, generatePassword, scramVerifier, withSaveLines } from './role-password.mjs';
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), 'role-password.mjs');
 
@@ -52,9 +52,32 @@ test('the statement carries only the verifier, never the password', () => {
   assert.ok(!sql.includes(password));
 });
 
-test('only the allowed login role is accepted', () => {
+test('veryheard_ingest is an allowed login role too (D-231)', () => {
+  const verifier = scramVerifier(generatePassword(), Buffer.alloc(16, 7), 4096);
+  assert.equal(
+    alterRoleStatement('veryheard_ingest', verifier),
+    `alter role veryheard_ingest with password '${verifier}';`,
+  );
+});
+
+test('the ingest role is told to save its password as INGEST_DATABASE_URL, the API keeps its own lines', () => {
+  const lines = ['', 'api line 1', 'api line 2', '', 'password'];
+  assert.deepEqual(withSaveLines('veryheard_api', lines), lines);
+  const ingest = withSaveLines('veryheard_ingest', lines);
+  assert.equal(ingest[0], '');
+  assert.match(ingest[1], /^1\. Password for veryheard_ingest\. .*INGEST_DATABASE_URL/);
+  assert.ok(ingest.some((l) => l.includes('veryheard_ingest.<ref>')));
+  assert.ok(!ingest.includes('api line 1') && !ingest.includes('api line 2'));
+  assert.deepEqual(ingest.slice(-2), ['', 'password']);
+});
+
+test('only the allowed login roles are accepted', () => {
   assert.throws(() => alterRoleStatement('postgres', 'SCRAM-SHA-256$4096:a$b:c'), /only veryheard_api/);
   assert.throws(() => alterRoleStatement("veryheard_api'; drop", 'SCRAM-SHA-256$4096:a$b:c'), /only veryheard_api/);
+  assert.throws(
+    () => alterRoleStatement('service_worker', 'SCRAM-SHA-256$4096:a$b:c'),
+    /only veryheard_api, veryheard_ingest/,
+  );
 });
 
 test('the script refuses to run without a terminal (an agent or a pipe never sees a password)', () => {

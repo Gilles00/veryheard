@@ -11,7 +11,7 @@ creates, alters or drops anything.
 | RLS policies (tables, `realtime.messages`, `storage.objects`) | SQL migrations | same |
 | Command functions (`app.*`), helpers and system functions (`private.*`), triggers | SQL migrations | same |
 | `pg_cron` jobs, pgmq queues, buckets, Vault entries' *references*, extensions (`vector`, `pg_trgm`, `pgmq`, `pg_cron`, `pg_net` from M1.2b (D-197), `pgtap` in tests) | SQL migrations | same (extension versions are not pinned: Supabase installs the default) |
-| Roles `veryheard_api`, `service_worker` and their grants | SQL migration (no passwords) | Passwords set once per environment by the user (`docs/delivery/runbooks/supabase.md`) |
+| Roles `veryheard_api`, `veryheard_ingest` (D-231), `service_worker` and their grants | SQL migration (no passwords) | Passwords set once per environment by the user (`docs/delivery/runbooks/supabase.md`) |
 | Seed data needed in every environment (permission catalogue, role templates, industries, public milestones, workflow templates, plans) | SQL migrations (idempotent `insert … on conflict do nothing`) | same |
 | Local/dev-only sample data | `supabase/seed.sql` (CI) and `pnpm db:seed-users` (dev project) | never staging or production |
 | Django read models | Django, `managed = False`, `db_table = '"app"."<table>"'` | `apps/api/veryheard/domains/<domain>/models.py` |
@@ -27,7 +27,7 @@ Django settings: `MIGRATION_MODULES = {app: None for every veryheard app}`; `INS
 | Schema | Holds | Exposed through Data API? | Who may use it |
 |---|---|---|---|
 | `app` | Business tables, views (`security_invoker = true`), command functions | No | `authenticated`, `anon` (public views and public commands only) via Django; RLS on every table |
-| `private` | Helpers called by policies, system functions, inboxes, job state, rate limits, idempotency keys, nonces, AI route health | No | `service_worker` (execute); `authenticated` and `anon` get `usage` only for the request pipeline functions (M0.3, D-199) and helpers that policies call |
+| `private` | Helpers called by policies, system functions, inboxes, job state, rate limits, idempotency keys, nonces, AI route health | No | `service_worker` (execute); `authenticated` and `anon` get `usage` only for the request pipeline functions (M0.3, D-199) and helpers that policies call; `veryheard_ingest` gets `usage` only for `ingest_provider_event` (D-231) |
 | `public` | Nothing (kept empty) | — | — |
 | `audit` | Append-only audit tables (`org_audit_log`, `platform_audit_log`) | No | Insert via functions only; select via views with RLS |
 | `auth`, `storage`, `realtime`, `extensions`, `pgmq`, `cron`, `net`, `vault` | Supabase-managed | — | Never altered except policies on `storage.objects` and `realtime.messages` |
@@ -36,6 +36,8 @@ Django settings: `MIGRATION_MODULES = {app: None for every veryheard app}`; `INS
 
 ```
 veryheard_api   LOGIN NOINHERIT   member of: authenticated, anon, service_worker   (owns nothing)
+veryheard_ingest LOGIN NOINHERIT  member of: nothing; usage on private, execute on private.ingest_provider_event only
+                                  (webhook-ingest's login, D-231; statement_timeout 2s; owns nothing)
 service_worker  NOLOGIN           execute on private.* system functions; no table privileges
 authenticated / anon              Supabase roles; table privileges: SELECT where a policy allows, nothing else
 ```

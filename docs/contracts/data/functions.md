@@ -46,7 +46,7 @@ builds each one.
   caller with it, never with `auth.uid()`, whose unqualified casts would look types up in the session's temporary
   schema. Plain SQL, `set search_path = ''`, executable by no role (definer functions run it as its owner).
 - `entitlements(p_org_id) → jsonb` (M12).
-- `ingest_provider_event(p_provider, p_event_id, p_payload)` (edge function only).
+- `ingest_provider_event(p_provider, p_event_id, p_payload) → boolean` (edge function only): below, *Provider ingest*.
 - `ping_consumer(p_queue)` (pg_cron → pg_net → `/internal/jobs/<queue>`).
 
 ## Request pipeline functions (M0.3, D-199)
@@ -176,6 +176,15 @@ broken id or null; `jobs.audit_anchor` (`@system_task`, nightly) copies the newe
 | M12 | `private.sync_subscription_from_stripe`, `private.record_usage`, `org_assign_seat` (now updates the Stripe quantity through `jobs.billing`) |
 | M13 | `platform_set_market_settings`, `platform_set_ai_route` |
 | M14 | `private.run_deletion(p_request_id)` (system, writes `audit.deletion_receipts`) |
+
+## Provider ingest (M0.8, D-231)
+
+`security definer`, `set search_path = ''`, owned by `postgres`, every type written `pg_catalog.<type>`; errors are
+`P0001` with the code as message. Table and queue: `platform-internals.md` › Provider ingest.
+
+| Function | Executed by | Errors | Behaviour |
+|---|---|---|---|
+| `private.ingest_provider_event(p_provider text, p_event_id text, p_payload jsonb) returns boolean` | `veryheard_ingest` only | `VALIDATION_FAILED` (provider not `stripe`, `meta`, `email`, `voice` or `sms`; event id null, not 1–255 characters or not printable ASCII without spaces; payload null, not a JSON object, or over 2 MiB as text) | Stores the event in `private.provider_inbox` and sends `{"inbox_id", "provider"}` to queue `inbox` in the same transaction, then returns `true`. A replay (same provider and event id) changes nothing, sends nothing and returns `false`. The caller has already verified the provider's signature; the function trusts nothing else in the payload |
 
 ## System functions (`private`, executed by `service_worker` or `pg_cron`)
 
