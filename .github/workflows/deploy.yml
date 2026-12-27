@@ -103,9 +103,8 @@ jobs:
           version: ${{ env.SUPABASE_CLI_VERSION }}
       - name: Apply migrations
         if: steps.check.outputs.ready == 'true' && inputs.ref == ''
-        run: |
-          supabase link --project-ref "$PROJECT_REF" --password "$DB_PASSWORD"
-          supabase db push --password "$DB_PASSWORD"
+        # CLI 3.x: db push targets the local database unless given --remote, and a hosted change needs --yes.
+        run: supabase db push --remote="$PROJECT_REF" --password "$DB_PASSWORD" --yes
       - name: Migrations are not rolled back
         if: steps.check.outputs.ready == 'true' && inputs.ref != ''
         env:
@@ -117,7 +116,7 @@ jobs:
           for fn in supabase/functions/*/; do
             name="$(basename "$fn")"
             [ "$name" = "_shared" ] && continue
-            supabase functions deploy "$name" --project-ref "$PROJECT_REF"
+            supabase functions deploy "$name" --remote="$PROJECT_REF"
           done
       - name: Set edge function secrets
         if: steps.check.outputs.ready == 'true'
@@ -134,7 +133,7 @@ jobs:
             [ -n "$value" ] && args+=("$name=$value")
           done
           if [ "${#args[@]}" -gt 0 ]; then
-            supabase secrets set --project-ref "$PROJECT_REF" "${args[@]}"
+            supabase secrets set --remote="$PROJECT_REF" "${args[@]}"
           fi
       - name: Staging has no Vercel apps
         if: inputs.environment == 'staging'

@@ -103,6 +103,17 @@ describe('deploy.yml', () => {
     assert.match(database, /if: steps\.check\.outputs\.ready == 'true' && inputs\.ref != ''\n/);
   });
 
+  // Supabase CLI 3.x: `db push` targets the local database unless given --remote (the first staging deploy failed with
+  // "--password only applies to a linked project"), a hosted change needs --yes, `link` ignores --password, and
+  // --project-ref is deprecated. Each command names the environment's project itself, so nothing depends on a link.
+  it('every Supabase command names the project with --remote, and the push answers yes', () => {
+    const database = job(deploy, 'database');
+    assert.match(database, /run: supabase db push --remote="\$PROJECT_REF" --password "\$DB_PASSWORD" --yes\n/);
+    assert.match(database, /supabase functions deploy "\$name" --remote="\$PROJECT_REF"\n/);
+    assert.match(database, /supabase secrets set --remote="\$PROJECT_REF" "\$\{args\[@\]\}"\n/);
+    assert.doesNotMatch(deploy, /--project-ref|supabase link/);
+  });
+
   it('the Vercel apps and the smoke test deploy production only; staging is the database (D-230)', () => {
     assert.equal(
       condition(job(deploy, 'vercel')),
