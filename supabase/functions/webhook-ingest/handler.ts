@@ -26,7 +26,7 @@ const EVENT_ID = /^[!-~]{1,255}$/;
 const LOG_WINDOW_SECONDS = 60;
 
 // One line per route and outcome per minute at most, carrying how many were held back since the last one.
-export function rateLimitedLog(log: (line: LogLine) => void, now: () => number) {
+function rateLimitedLog(log: (line: LogLine) => void, now: () => number) {
   const windows = new Map<string, { start: number; held: number }>();
   return (route: string, outcome: string, extra: LogLine = {}) => {
     const key = `${route}:${outcome}`;

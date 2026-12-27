@@ -3,7 +3,7 @@
   "workspaces": {
     ".": {
       "entry": ["scripts/*.mjs"],
-      "ignore": ["scripts/codegen/templates/**"]
+      "ignore": ["scripts/codegen/templates/**", "supabase/functions/**"]
     },
     "packages/api-client": {
       "entry": ["src/index.ts"],

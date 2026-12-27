@@ -457,6 +457,7 @@ jobs:
       BREVO_WEBHOOK_TOKEN: ${{ secrets.BREVO_WEBHOOK_TOKEN }}
       SEND_EMAIL_HOOK_SECRET: ${{ secrets.SEND_EMAIL_HOOK_SECRET }}
       BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+      INGEST_DATABASE_URL: ${{ secrets.INGEST_DATABASE_URL }}
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID_API: ${{ secrets.VERCEL_PROJECT_ID_API }}
@@ -482,6 +483,7 @@ jobs:
       BREVO_WEBHOOK_TOKEN: ${{ secrets.BREVO_WEBHOOK_TOKEN }}
       SEND_EMAIL_HOOK_SECRET: ${{ secrets.SEND_EMAIL_HOOK_SECRET }}
       BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+      INGEST_DATABASE_URL: ${{ secrets.INGEST_DATABASE_URL }}
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID_API: ${{ secrets.VERCEL_PROJECT_ID_API }}

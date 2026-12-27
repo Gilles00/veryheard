@@ -3,11 +3,11 @@
 
 import { concatBytes, hexToBytes, hmacSha256, timingSafeEqual, utf8 } from '../_shared/crypto.ts';
 
-export type FailReason = 'secret_unset' | 'missing_header' | 'malformed_header' | 'stale_timestamp' | 'bad_signature';
-export type Verdict = { ok: true } | { ok: false; reason: FailReason };
+type FailReason = 'secret_unset' | 'missing_header' | 'malformed_header' | 'stale_timestamp' | 'bad_signature';
+type Verdict = { ok: true } | { ok: false; reason: FailReason };
 export type Verifier = (headers: Headers, body: Uint8Array, nowSeconds: number) => Promise<Verdict>;
 
-export const STRIPE_TOLERANCE_SECONDS = 300;
+const STRIPE_TOLERANCE_SECONDS = 300;
 const MAX_HEADER_LENGTH = 2048;
 const MAX_STRIPE_SIGNATURES = 8;
 const SHA256_HEX = /^[0-9a-fA-F]{64}$/;

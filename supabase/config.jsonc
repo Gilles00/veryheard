@@ -471,6 +471,14 @@
     // },
   },
 
+  // Per-function settings, read by `supabase functions deploy` and `serve`.
+  "functions": {
+    // Providers send no Supabase JWT; each route checks its provider's signature or token instead (M0.8).
+    "webhook-ingest": {
+      "verify_jwt": false,
+    },
+  },
+
   "analytics": {
     "enabled": true,
     "port": 54327,
