@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { bytesToHex, concatBytes, hmacSha256, utf8 } from '../_shared/crypto.ts';
-import { metaVerifier, stripeVerifier } from './verify.ts';
+import { brevoVerifier, callerAddress, inBrevoRanges, metaVerifier, stripeVerifier } from './verify.ts';
 
 const SECRET = 'whsec_test_secret';
 const NOW = 1_767_000_000;
@@ -102,4 +102,61 @@ Deno.test('Meta: a valid signature passes; a wrong one, a changed body or a bad 
     ok: false,
     reason: 'secret_unset',
   });
+});
+
+Deno.test('Brevo: callerAddress prefers cf-connecting-ip, else the last x-forwarded-for entry', () => {
+  assert.equal(callerAddress(new Headers({ 'cf-connecting-ip': '1.2.3.4', 'x-forwarded-for': '5.6.7.8' })), '1.2.3.4');
+  assert.equal(callerAddress(new Headers({ 'x-forwarded-for': '6.6.6.6, 172.246.240.5' })), '172.246.240.5');
+  assert.equal(callerAddress(new Headers({ 'x-forwarded-for': ' ' })), null);
+  assert.equal(callerAddress(new Headers()), null);
+});
+
+Deno.test('Brevo: inBrevoRanges covers both /20 ranges and nothing next to them', () => {
+  for (const ip of ['172.246.240.0', '172.246.255.255', '1.179.112.0', '1.179.127.255', '::ffff:172.246.250.1']) {
+    assert.equal(inBrevoRanges(ip), true, ip);
+  }
+  for (
+    const ip of [
+      '172.246.239.255',
+      '172.247.0.0',
+      '1.179.111.255',
+      '1.179.128.0',
+      '172.246.240',
+      '172.246.240.01',
+      '::1',
+      '',
+    ]
+  ) {
+    assert.equal(inBrevoRanges(ip), false, ip);
+  }
+});
+
+Deno.test('Brevo: token and address are both required', async () => {
+  const verify = brevoVerifier('token-abc');
+  const check = (h: Record<string, string>) => verify(new Headers(h), new Uint8Array(0), NOW);
+  const inRange = { 'cf-connecting-ip': '172.246.241.2' };
+  assert.deepEqual(await check({ authorization: 'Bearer token-abc', ...inRange }), { ok: true });
+  assert.deepEqual(await check({ authorization: 'bearer token-abc', ...inRange }), { ok: true });
+  assert.deepEqual(await check({ authorization: 'Bearer token-abd', ...inRange }), { ok: false, reason: 'bad_token' });
+  assert.deepEqual(await check({ authorization: 'Bearer token-ab', ...inRange }), { ok: false, reason: 'bad_token' });
+  assert.deepEqual(await check(inRange), { ok: false, reason: 'missing_header' });
+  assert.deepEqual(await check({ authorization: 'Basic dG9rZW4=', ...inRange }), {
+    ok: false,
+    reason: 'malformed_header',
+  });
+  assert.deepEqual(await check({ authorization: 'Bearer token-abc' }), { ok: false, reason: 'no_address' });
+  assert.deepEqual(await check({ authorization: 'Bearer token-abc', 'x-forwarded-for': '172.246.240.5, 9.9.9.9' }), {
+    ok: false,
+    reason: 'address_outside',
+  });
+  assert.deepEqual(await check({ authorization: 'Bearer token-abc', 'x-forwarded-for': '9.9.9.9, 172.246.240.5' }), {
+    ok: true,
+  });
+  assert.deepEqual(
+    await brevoVerifier(undefined)(new Headers({ authorization: 'Bearer x', ...inRange }), new Uint8Array(0), NOW),
+    {
+      ok: false,
+      reason: 'secret_unset',
+    },
+  );
 });

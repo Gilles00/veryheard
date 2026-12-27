@@ -21,7 +21,11 @@ function database(): IngestDb | null {
 Deno.serve(
   createHandler({
     db: database(),
-    secrets: { stripe: Deno.env.get('STRIPE_WEBHOOK_SECRET'), meta: Deno.env.get('META_APP_SECRET') },
+    secrets: {
+      stripe: Deno.env.get('STRIPE_WEBHOOK_SECRET'),
+      meta: Deno.env.get('META_APP_SECRET'),
+      brevoToken: Deno.env.get('BREVO_WEBHOOK_TOKEN'),
+    },
     now: () => Math.floor(Date.now() / 1000),
     log,
   }),

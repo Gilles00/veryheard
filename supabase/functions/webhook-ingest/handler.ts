@@ -4,7 +4,7 @@
 
 import { ONE_MEGABYTE, readBodyLimited } from '../_shared/body.ts';
 import { bytesToHex, sha256 } from '../_shared/crypto.ts';
-import { metaVerifier, stripeVerifier, type Verifier } from './verify.ts';
+import { brevoVerifier, metaVerifier, stripeVerifier, type Verifier } from './verify.ts';
 
 export interface IngestDb {
   // Calls private.ingest_provider_event; true when stored, false on a replay. `body` is the raw body text, cast to
@@ -16,7 +16,7 @@ export type LogLine = Record<string, string | number>;
 
 export interface Deps {
   db: IngestDb | null; // null when INGEST_DATABASE_URL is unset or unusable
-  secrets: { stripe?: string; meta?: string };
+  secrets: { stripe?: string; meta?: string; brevoToken?: string };
   now: () => number; // unix seconds
   log: (line: LogLine) => void;
 }
@@ -87,6 +87,17 @@ export function createHandler(deps: Deps): (req: Request) => Promise<Response> {
     stripe: stripeVerifier(deps.secrets.stripe),
     meta: metaVerifier(deps.secrets.meta),
   };
+  const brevo = brevoVerifier(deps.secrets.brevoToken);
+
+  // Checked now so the route is safe from the day Brevo's webhook points at it; it ingests from M6.3.
+  async function email(req: Request): Promise<Response> {
+    const verdict = await brevo(req.headers, new Uint8Array(0), deps.now());
+    if (!verdict.ok) {
+      note('email', verdict.reason);
+      return empty(401);
+    }
+    return empty(501);
+  }
 
   async function ingest(route: 'stripe' | 'meta', req: Request): Promise<Response> {
     const body = await readBodyLimited(req, ONE_MEGABYTE);
@@ -131,7 +142,8 @@ export function createHandler(deps: Deps): (req: Request) => Promise<Response> {
       }
       if (req.method !== 'POST') return empty(405, { allow: 'POST' });
       if (route === 'stripe' || route === 'meta') return await ingest(route, req);
-      return empty(501); // /voice, /sms: no provider yet; /email: checks come with step 8b, ingest with M6.3
+      if (route === 'email') return await email(req);
+      return empty(501); // /voice, /sms: no provider yet
     } catch {
       note('any', 'internal');
       return empty(500);

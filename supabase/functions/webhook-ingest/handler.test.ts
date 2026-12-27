@@ -150,11 +150,38 @@ Deno.test('no database configured is 503', async () => {
   assert.equal((await handler(await stripeRequest(EVENT))).status, 503);
 });
 
-Deno.test('/voice, /sms and /email answer 501 to POST', async () => {
+Deno.test('/voice and /sms answer 501 to POST', async () => {
   const { handler } = setup();
-  for (const route of ['voice', 'sms', 'email']) {
+  for (const route of ['voice', 'sms']) {
     assert.equal((await handler(new Request(`${BASE}/${route}`, { method: 'POST', body: '{}' }))).status, 501);
   }
+});
+
+Deno.test('/email: Brevo token and address pass to 501 until M6.3; anything else is 401 and logged without values', async () => {
+  const db = fakeDb();
+  const logs: LogLine[] = [];
+  const handler = createHandler({
+    db,
+    secrets: { brevoToken: 'brevo-token-1' },
+    now: () => 0,
+    log: (l) => logs.push(l),
+  });
+  const post = (headers: Record<string, string>) =>
+    handler(new Request(`${BASE}/email`, { method: 'POST', body: '{"event":"hard_bounce"}', headers }));
+  assert.equal(
+    (await post({ authorization: 'Bearer brevo-token-1', 'cf-connecting-ip': '172.246.240.9' })).status,
+    501,
+  );
+  assert.equal(
+    (await post({ authorization: 'Bearer brevo-token-2', 'cf-connecting-ip': '172.246.240.9' })).status,
+    401,
+  );
+  assert.equal((await post({ authorization: 'Bearer brevo-token-1', 'cf-connecting-ip': '203.0.113.7' })).status, 401);
+  assert.equal((await post({ 'cf-connecting-ip': '172.246.240.9' })).status, 401);
+  assert.deepEqual(db.calls, []);
+  assert.deepEqual(logs.map((l) => l.outcome), ['bad_token', 'address_outside', 'missing_header']);
+  const text = JSON.stringify(logs);
+  assert.ok(!text.includes('brevo-token') && !text.includes('203.0.113.7'), text);
 });
 
 Deno.test('classifyDbError ignores codes that are not plain identifiers', () => {
