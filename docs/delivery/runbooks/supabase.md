@@ -42,7 +42,8 @@ organisations: D-145.
 5. **Network**: SSL enforcement on; consider network restrictions when static egress exists. The API checks the
    server's certificate (`sslmode=verify-full`, D-206) against `apps/api/veryheard/certs/supabase-ca.crt`; if
    Supabase announces a new root CA, download it from Project Settings → Database → SSL Configuration and replace the
-   file in a PR before the old one expires (a test fails once it has).
+   file in a PR before the old one expires (a test fails once it has). `webhook-ingest` pins the same CA from
+   `supabase/functions/_shared/supabase-ca.ts`; replace both in the same PR (a Deno test fails if they differ).
 6. **Backups**: PITR on production; nightly R2 backups via `backup.yml`.
 7. **Secrets for edge functions**: set by `deploy.yml` from GitHub Environment secrets.
 
