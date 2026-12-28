@@ -14,9 +14,10 @@ import {
 
 // Fixtures are built from parts, as in packages/core's tests, so secret scanners do not flag them.
 const KEY = '0'.repeat(32);
-const DSN = `https://${KEY}@o123.ingest.us.sentry.io/456`;
+const DSN = `https://${KEY}@o${'4'.repeat(6)}.ingest.us.sentry.io/${'5'.repeat(6)}`;
 const EMAIL = 'maya.chen@veryheard.test';
 const JWT = ['eyJ' + 'hbGciOiJIUzI1NiJ9', 'eyJzdWIiOiIxMjMifQ', 'c2lnbmF0dXJl'].join('.');
+const CONNECTION = 'postgres://' + ['veryheard_ingest', 'not-a-password'].join(':') + '@db.x.supabase.co:6543/postgres';
 
 interface SentEvent {
   release?: string;
@@ -56,16 +57,19 @@ function setup(overrides: Partial<SentryOptions> = {}) {
 }
 
 Deno.test('only a DSN on the US ingest host turns Sentry on', () => {
-  assert.deepEqual(parseDsn(DSN), { url: 'https://o123.ingest.us.sentry.io/api/456/envelope/', key: KEY });
+  assert.deepEqual(parseDsn(DSN), {
+    url: `https://o${'4'.repeat(6)}.ingest.us.sentry.io/api/${'5'.repeat(6)}/envelope/`,
+    key: KEY,
+  });
   for (
     const dsn of [
       undefined,
       '',
-      `https://${KEY}@o123.ingest.sentry.io/456`,
-      `https://${KEY}@o123.ingest.de.sentry.io/456`,
-      `https://${KEY}@o123.ingest.us.sentry.io.evil.test/456`,
-      `http://${KEY}@o123.ingest.us.sentry.io/456`,
-      `https://${KEY}:secret@o123.ingest.us.sentry.io/456`,
+      `https://${KEY}@o${'4'.repeat(6)}.ingest.sentry.io/${'5'.repeat(6)}`,
+      `https://${KEY}@o${'4'.repeat(6)}.ingest.de.sentry.io/${'5'.repeat(6)}`,
+      `https://${KEY}@o${'4'.repeat(6)}.ingest.us.sentry.io.evil.test/456`,
+      `http://${KEY}@o${'4'.repeat(6)}.ingest.us.sentry.io/${'5'.repeat(6)}`,
+      `https://${KEY}:secret@o${'4'.repeat(6)}.ingest.us.sentry.io/${'5'.repeat(6)}`,
     ]
   ) {
     assert.equal(parseDsn(dsn), null, String(dsn));
@@ -79,7 +83,7 @@ Deno.test('text is redacted as in packages/core, and connection-string passwords
     'user [email] sent Bearer [token] [jwt] [number] to https://x.test/a',
   );
   assert.equal(
-    redact('connect postgres://veryheard_ingest:s3cr%40t@db.x.supabase.co:6543/postgres failed'),
+    redact(`connect ${CONNECTION} failed`),
     'connect postgres://[credentials]@db.x.supabase.co:6543/postgres failed',
   );
   assert.equal(redact('order 12345 v2.1.0'), 'order 12345 v2.1.0');
@@ -99,7 +103,7 @@ Deno.test('a crash is one envelope with the type, redacted message, frames and r
   await report({ name: 'internal', error, context: { route: 'any', event: 'internal', level: 'error' } });
 
   assert.equal(sent.length, 1);
-  assert.equal(sent[0]!.url, 'https://o123.ingest.us.sentry.io/api/456/envelope/');
+  assert.equal(sent[0]!.url, `https://o${'4'.repeat(6)}.ingest.us.sentry.io/api/${'5'.repeat(6)}/envelope/`);
   const headers = sent[0]!.init.headers as Record<string, string>;
   assert.match(headers['x-sentry-auth']!, new RegExp(`sentry_key=${KEY}`));
   assert.equal(headers['content-type'], 'application/x-sentry-envelope');
