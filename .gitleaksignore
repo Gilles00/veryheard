@@ -4,3 +4,7 @@
 # #45 (M0.6g): a test UUID sent as `idempotency-key` in forward.test.ts, read as a generic API key. Approved by
 # Gordon, 2026-12-24; the test now uses a low-entropy UUID.
 5e80da5bf1945ca3ac93bc728383281e9e9fef86:packages/core/src/api/forward.test.ts:generic-api-key:198
+
+# #58 (M0.8): the Standard Webhooks specification's published example key, used as the test vector that proves the
+# Auth hook check matches the standard; public, not ours. Approved by Gordon, 2026-12-28.
+f98bb43afe6cb910f3eed1a27bc3fb31a4b5423f:supabase/functions/_shared/standard-webhooks.test.ts:generic-api-key:6
