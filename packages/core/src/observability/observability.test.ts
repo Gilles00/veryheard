@@ -35,6 +35,9 @@ describe('redact (as the API, D-207)', () => {
 
   it('keeps short numbers, ids and plain words', () => {
     expect(redact('HTTP 503 after 12 ms in route cases.detail')).toBe('HTTP 503 after 12 ms in route cases.detail');
+    expect(
+      redact(`connect postgres://${['app', 'not-a-password'].join(':')}@db.x.supabase.co:6543/postgres failed`),
+    ).toBe('connect postgres://[credentials]@db.x.supabase.co:6543/postgres failed');
   });
 });
 

@@ -1,10 +1,10 @@
 // webhook-ingest router (docs/contracts/http/internal.md › webhook-ingest responses). Everything it needs is injected,
 // so the tests run it with a fake database and a fixed clock. It never logs a header value, body, event id, address
-// or database message: only the route, an outcome and, for a database error, a code.
+// or database message: only the route, an outcome (`event`) and, for a database error, a code.
 
 import { ONE_MEGABYTE, readBodyLimited } from '../_shared/body.ts';
 import { bytesToHex, sha256 } from '../_shared/crypto.ts';
-import { type LogLine, rateLimitedLog } from '../_shared/log.ts';
+import { type Log, type LogLine, rateLimitedLog } from '../_shared/log.ts';
 import { brevoVerifier, metaVerifier, stripeVerifier, type Verifier } from './verify.ts';
 
 export interface IngestDb {
@@ -13,13 +13,13 @@ export interface IngestDb {
   ingest(provider: 'stripe' | 'meta', eventId: string, body: string): Promise<boolean>;
 }
 
-export type { LogLine };
+export type { Log, LogLine };
 
 export interface Deps {
   db: IngestDb | null; // null when INGEST_DATABASE_URL is unset or unusable
   secrets: { stripe?: string; meta?: string; brevoToken?: string };
   now: () => number; // unix seconds
-  log: (line: LogLine) => void;
+  log: Log;
 }
 
 const ROUTE = /^(?:\/functions\/v1)?\/webhook-ingest\/([a-z]+)\/?$/;
@@ -67,7 +67,7 @@ function parseObject(bytes: Uint8Array): { text: string; value: Record<string, u
 export function createHandler(deps: Deps): (req: Request) => Promise<Response> {
   const limited = rateLimitedLog('webhook-ingest', deps.log, deps.now);
   const note = (route: string, outcome: string, extra: LogLine = {}) =>
-    limited(`${route}:${outcome}`, { route, outcome, ...extra });
+    limited(`${route}:${outcome}`, { route, event: outcome, ...extra });
   const verifiers: Record<'stripe' | 'meta', Verifier> = {
     stripe: stripeVerifier(deps.secrets.stripe),
     meta: metaVerifier(deps.secrets.meta),
@@ -113,7 +113,14 @@ export function createHandler(deps: Deps): (req: Request) => Promise<Response> {
       await deps.db.ingest(route, eventId, parsed.text);
     } catch (error) {
       const failure = classifyDbError(error);
-      note(route, 'db_error', { code: failure.code });
+      // Only the code: the database's message can quote the row (D-207). 400 is the sender's data, not our fault.
+      // Keyed by code too, so a second, different database failure in the minute is not held back (D-209).
+      limited(`${route}:db_error:${failure.code}`, {
+        route,
+        event: 'db_error',
+        code: failure.code,
+        ...(failure.status === 400 ? {} : { level: 'error' }),
+      });
       return empty(failure.status);
     }
     return Response.json({ received: true });
@@ -129,8 +136,10 @@ export function createHandler(deps: Deps): (req: Request) => Promise<Response> {
       if (route === 'stripe' || route === 'meta') return await ingest(route, req);
       if (route === 'email') return await email(req);
       return empty(501); // /voice, /sms: no provider yet
-    } catch {
-      note('any', 'internal');
+    } catch (error) {
+      // Not rate-limited here: Sentry gets one event a minute per kind of crash, so two different ones both reach it
+      // (D-209); its message is redacted there and here it is not logged at all.
+      deps.log({ logger: 'webhook-ingest', level: 'error', route: 'any', event: 'internal' }, error);
       return empty(500);
     }
   };

@@ -108,6 +108,8 @@ jobs:
               - 'supabase/functions/**'
               # A Deno test keeps webhook-ingest's copy of the CA equal to the API's (D-206).
               - 'apps/api/veryheard/certs/**'
+              # A Deno test keeps the Sentry sender's redaction and dropped keys equal to core's (D-233).
+              - 'packages/core/src/observability/index.ts'
             api:
               - 'apps/api/**'
               - 'supabase/migrations/**'
@@ -468,6 +470,7 @@ jobs:
       VERCEL_PROJECT_ID_WORKSPACE: ${{ secrets.VERCEL_PROJECT_ID_WORKSPACE }}
       VERCEL_PROJECT_ID_CONSOLE: ${{ secrets.VERCEL_PROJECT_ID_CONSOLE }}
       SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+      SENTRY_DSN_FUNCTIONS: ${{ secrets.SENTRY_DSN_FUNCTIONS }}
 
   deploy-production:
     needs: ci-ok
@@ -495,6 +498,7 @@ jobs:
       VERCEL_PROJECT_ID_WORKSPACE: ${{ secrets.VERCEL_PROJECT_ID_WORKSPACE }}
       VERCEL_PROJECT_ID_CONSOLE: ${{ secrets.VERCEL_PROJECT_ID_CONSOLE }}
       SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+      SENTRY_DSN_FUNCTIONS: ${{ secrets.SENTRY_DSN_FUNCTIONS }}
 
   release-tag:
     needs: deploy-production

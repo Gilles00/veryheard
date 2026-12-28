@@ -8,14 +8,18 @@ const BASE = 'https://ref.supabase.co/webhook-ingest';
 
 function setup(db: IngestDb | null = fakeDb()) {
   const logs: LogLine[] = [];
+  const errors: unknown[] = [];
   const clock = { now: 1_767_000_000 };
   const handler = createHandler({
     db,
     secrets: { stripe: STRIPE_SECRET, meta: META_SECRET },
     now: () => clock.now,
-    log: (line) => logs.push(line),
+    log: (line, error) => {
+      logs.push(line);
+      if (error !== undefined) errors.push(error);
+    },
   });
-  return { handler, logs, clock };
+  return { handler, logs, errors, clock };
 }
 
 function fakeDb(answers: Array<boolean | Error | { code: string; message?: string }> = []) {
@@ -93,8 +97,8 @@ Deno.test('a bad signature is 401, stores nothing, and logs once a minute per ro
   assert.equal((await handler(forged())).status, 401);
   assert.deepEqual(db.calls, []);
   assert.deepEqual(logs, [
-    { fn: 'webhook-ingest', route: 'stripe', outcome: 'bad_signature', held_back: 0 },
-    { fn: 'webhook-ingest', route: 'stripe', outcome: 'bad_signature', held_back: 2 },
+    { logger: 'webhook-ingest', level: 'warn', route: 'stripe', event: 'bad_signature', held_back: 0 },
+    { logger: 'webhook-ingest', level: 'warn', route: 'stripe', event: 'bad_signature', held_back: 2 },
   ]);
 });
 
@@ -137,12 +141,32 @@ Deno.test('database failures map to 400, 503 or 500 and log only a code', async 
     [new Error('boom evt_123'), 500],
   ];
   for (const [error, status] of cases) {
-    const { handler, logs } = setup(fakeDb([error]));
+    const { handler, logs, errors } = setup(fakeDb([error]));
     assert.equal((await handler(await stripeRequest(EVENT))).status, status);
     const text = JSON.stringify(logs);
     assert.equal(logs.length, 1);
+    assert.equal(logs[0]!.level, status === 400 ? 'warn' : 'error'); // error lines become Sentry events (D-208)
+    assert.deepEqual(errors, []); // the database's message never reaches Sentry
     assert.ok(!text.includes('evt_123') && !text.includes('timeout') && !text.includes('6543'), text);
   }
+});
+
+Deno.test('two different database failures in one minute are both logged', async () => {
+  const { handler, logs } = setup(fakeDb([{ code: '08006' }, { code: '57014' }, { code: '57014' }]));
+  for (let i = 0; i < 3; i++) await handler(await stripeRequest(EVENT));
+  assert.deepEqual(logs.map((l) => l.code), ['08006', '57014']);
+});
+
+Deno.test('a crash is 500 and one error line carrying the exception, for Sentry', async () => {
+  const { handler, logs, errors } = setup();
+  const broken = {
+    get url(): string {
+      throw new TypeError('no url');
+    },
+  } as unknown as Request;
+  assert.equal((await handler(broken)).status, 500);
+  assert.deepEqual(logs, [{ logger: 'webhook-ingest', level: 'error', route: 'any', event: 'internal' }]);
+  assert.ok(errors[0] instanceof TypeError);
 });
 
 Deno.test('no database configured is 503', async () => {
@@ -179,7 +203,7 @@ Deno.test('/email: Brevo token and address pass to 501 until M6.3; anything else
   assert.equal((await post({ authorization: 'Bearer brevo-token-1', 'cf-connecting-ip': '203.0.113.7' })).status, 401);
   assert.equal((await post({ 'cf-connecting-ip': '172.246.240.9' })).status, 401);
   assert.deepEqual(db.calls, []);
-  assert.deepEqual(logs.map((l) => l.outcome), ['bad_token', 'address_outside', 'missing_header']);
+  assert.deepEqual(logs.map((l) => l.event), ['bad_token', 'address_outside', 'missing_header']);
   const text = JSON.stringify(logs);
   assert.ok(!text.includes('brevo-token') && !text.includes('203.0.113.7'), text);
 });

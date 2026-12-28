@@ -14,6 +14,7 @@
     "./messages/*": "./messages/*",
     "./observability": "./src/observability/index.ts",
     "./observability/build": "./src/observability/build.ts",
+    "./observability/log": "./src/observability/log.ts",
     "./security": "./src/security/index.ts",
     "./supabase": "./src/supabase/index.ts"
   },

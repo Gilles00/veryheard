@@ -57,7 +57,7 @@ Deno.test('a signed code request sends one email and answers 200 {}; the log hol
   assert.deepEqual(await res.json(), {});
   assert.deepEqual(sender.sent.map((e) => [e.to, e.subject]), [['stanley@example.com', 'Your Veryheard code']]);
   assert.match(sender.sent[0].text, /^Your code is 482910\./);
-  assert.deepEqual(logs, [{ fn: 'auth-send-email', action: 'magiclink', outcome: 'sent' }]);
+  assert.deepEqual(logs, [{ logger: 'auth-send-email', level: 'info', action: 'magiclink', event: 'sent' }]);
 });
 
 Deno.test('a bad, stale or missing signature is 401 and sends nothing', async () => {
@@ -104,12 +104,25 @@ Deno.test('no Brevo key or a Brevo failure is 503 with a fixed message; the log 
     status: 503,
     body: { error: { http_code: 503, message: 'Email unavailable' } },
   });
-  assert.deepEqual(unset.logs, [{ fn: 'auth-send-email', action: 'magiclink', outcome: 'brevo_unset', held_back: 0 }]);
+  assert.deepEqual(unset.logs, [{
+    logger: 'auth-send-email',
+    level: 'warn',
+    action: 'magiclink',
+    event: 'brevo_unset',
+    held_back: 0,
+  }]);
 
   const failing = setup(fakeSender([{ ok: false, status: 401 }]));
   assert.equal((await failing.handler(await signed(PAYLOAD))).status, 503);
   assert.deepEqual(failing.logs, [
-    { fn: 'auth-send-email', action: 'magiclink', outcome: 'brevo_failed', status: 401, held_back: 0 },
+    {
+      logger: 'auth-send-email',
+      level: 'error',
+      action: 'magiclink',
+      event: 'brevo_failed',
+      status: 401,
+      held_back: 0,
+    },
   ]);
   const text = JSON.stringify([...unset.logs, ...failing.logs]);
   assert.ok(!/stanley|482910|user-uuid-1|hash-1/.test(text), text);
@@ -137,4 +150,14 @@ Deno.test('other methods are 405 with Allow; a body over 1 MB is 413', async () 
     status: 413,
     body: { error: { http_code: 413, message: 'Payload too large' } },
   });
+});
+
+Deno.test('a crash is 503 and one error line carrying the exception, for Sentry', async () => {
+  const calls: [LogLine, unknown][] = [];
+  const sender: EmailSender = { send: () => Promise.reject(new TypeError('socket closed')) };
+  const handler = createHandler({ hookSecret: SECRET, sender, now: () => NOW, log: (l, e) => calls.push([l, e]) });
+  assert.equal((await handler(await signed(PAYLOAD))).status, 503);
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0]![0], { logger: 'auth-send-email', level: 'error', action: 'unknown', event: 'internal' });
+  assert.ok(calls[0]![1] instanceof TypeError);
 });

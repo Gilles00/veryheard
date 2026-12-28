@@ -46,6 +46,8 @@ on:
         required: false
       SENTRY_AUTH_TOKEN:
         required: false
+      SENTRY_DSN_FUNCTIONS:
+        required: false
     outputs:
       smoke_passed:
         description: True only when the deployed endpoint passed the smoke test.
@@ -146,10 +148,15 @@ jobs:
           SEND_EMAIL_HOOK_SECRET: ${{ secrets.SEND_EMAIL_HOOK_SECRET }}
           BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
           INGEST_DATABASE_URL: ${{ secrets.INGEST_DATABASE_URL }}
+          SENTRY_DSN_FUNCTIONS: ${{ secrets.SENTRY_DSN_FUNCTIONS }}
+          SENTRY_ENVIRONMENT: ${{ inputs.environment }}
+        # SENTRY_RELEASE (the deployed commit) and SENTRY_ENVIRONMENT tag the functions' Sentry events (D-233); they are
+        # not secret, but function secrets are the only environment a deployed function reads.
         run: |
+          SENTRY_RELEASE="$(git rev-parse HEAD)"
           args=()
           for name in STRIPE_WEBHOOK_SECRET META_APP_SECRET BREVO_WEBHOOK_TOKEN SEND_EMAIL_HOOK_SECRET BREVO_API_KEY \
-            INGEST_DATABASE_URL; do
+            INGEST_DATABASE_URL SENTRY_DSN_FUNCTIONS SENTRY_RELEASE SENTRY_ENVIRONMENT; do
             value="${!name}"
             [ -n "$value" ] && args+=("$name=$value")
           done
