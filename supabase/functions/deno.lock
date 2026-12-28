@@ -1,0 +1,20 @@
+{
+  "version": "5",
+  "specifiers": {
+    "npm:postgres@4.3.0": "4.3.0"
+  },
+  "npm": {
+    "postgres@4.3.0": {
+      "integrity": "sha512-szNqTXEd4J7oYteLv420B2uDz1dVciUuS15aLjiJUdLma3vRpgxXJgX6cbYiAK8BfLmSwhhdnqe8xgC5Dsuy2w=="
+    }
+  },
+  "workspace": {
+    "members": {
+      "webhook-ingest": {
+        "dependencies": [
+          "npm:postgres@4.3.0"
+        ]
+      }
+    }
+  }
+}

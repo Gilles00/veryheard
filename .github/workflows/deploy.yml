@@ -30,6 +30,8 @@ on:
         required: false
       BREVO_API_KEY:
         required: false
+      INGEST_DATABASE_URL:
+        required: false
       VERCEL_TOKEN:
         required: false
       VERCEL_ORG_ID:
@@ -139,9 +141,11 @@ jobs:
           BREVO_WEBHOOK_TOKEN: ${{ secrets.BREVO_WEBHOOK_TOKEN }}
           SEND_EMAIL_HOOK_SECRET: ${{ secrets.SEND_EMAIL_HOOK_SECRET }}
           BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+          INGEST_DATABASE_URL: ${{ secrets.INGEST_DATABASE_URL }}
         run: |
           args=()
-          for name in STRIPE_WEBHOOK_SECRET META_APP_SECRET BREVO_WEBHOOK_TOKEN SEND_EMAIL_HOOK_SECRET BREVO_API_KEY; do
+          for name in STRIPE_WEBHOOK_SECRET META_APP_SECRET BREVO_WEBHOOK_TOKEN SEND_EMAIL_HOOK_SECRET BREVO_API_KEY \
+            INGEST_DATABASE_URL; do
             value="${!name}"
             [ -n "$value" ] && args+=("$name=$value")
           done

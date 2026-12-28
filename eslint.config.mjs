@@ -62,6 +62,8 @@ export default tseslint.config(
       'scripts/codegen/templates/**',
       'apps/mobile/**',
       'apps/api/**',
+      // Deno code: `deno lint` and `deno check` in CI's functions job.
+      'supabase/functions/**',
       'docs/**',
       '.claude/**',
       '.github/**',

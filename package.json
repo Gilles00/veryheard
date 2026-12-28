@@ -32,7 +32,7 @@
     "db:role-password": "node scripts/role-password.mjs",
     "db:test": "bash scripts/supabase-dev.sh test",
     "db:types": "bash scripts/supabase-dev.sh types",
-    "fn:test": "node scripts/not-yet.mjs fn:test M0.8",
+    "fn:test": "cd supabase/functions && deno test --allow-env --allow-read",
     "mobile:test": "node scripts/not-yet.mjs mobile:test M0.7"
   },
   "devDependencies": {

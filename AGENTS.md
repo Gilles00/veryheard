@@ -185,7 +185,9 @@ Root scripts (`package.json`; Node 26 from `.nvmrc`, pnpm from `packageManager`)
   Chrome; each app's `webServer` starts it on its port. No browser is ever downloaded on the Mac (D-142); WebKit runs
   in CI.
 - Placeholders that fail with the work item that brings them: `pnpm api:dev`, `pnpm api:test` (M0.4);
-  `pnpm mobile:test` (M0.7); `pnpm fn:test` (M0.8).
+  `pnpm mobile:test` (M0.7).
+- Edge functions (M0.8): `pnpm fn:test` runs the Deno tests in `supabase/functions` (Deno 2 on the Mac; no network,
+  fakes for the database and providers). CI also runs `deno fmt --check`, `deno lint` and `deno check` there.
 
 ## 7. Tools and limits (every agent)
 

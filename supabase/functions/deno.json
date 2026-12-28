@@ -1,0 +1,5 @@
+{
+  "workspace": ["./webhook-ingest"],
+  "lock": { "path": "./deno.lock", "frozen": true },
+  "fmt": { "lineWidth": 120, "singleQuote": true }
+}

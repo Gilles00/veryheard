@@ -106,6 +106,8 @@ jobs:
               - 'supabase/config.jsonc'
             functions:
               - 'supabase/functions/**'
+              # A Deno test keeps webhook-ingest's copy of the CA equal to the API's (D-206).
+              - 'apps/api/veryheard/certs/**'
             api:
               - 'apps/api/**'
               - 'supabase/migrations/**'
@@ -237,6 +239,10 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+    # Deno finds its config (workspace, frozen lockfile) from the working directory, not from the files it is given.
+    defaults:
+      run:
+        working-directory: supabase/functions
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -244,10 +250,11 @@ jobs:
       - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
         with:
           deno-version: v2.x
-      - run: deno fmt --check supabase/functions
-      - run: deno lint supabase/functions
-      - run: deno check supabase/functions/*/index.ts
-      - run: deno test --allow-env --allow-read supabase/functions
+      - run: deno fmt --check
+      - run: deno lint
+      - run: deno check
+      # No --allow-net: the tests inject fakes and never reach a database or a provider.
+      - run: deno test --allow-env --allow-read
 
   api:
     needs: changes
@@ -452,6 +459,7 @@ jobs:
       BREVO_WEBHOOK_TOKEN: ${{ secrets.BREVO_WEBHOOK_TOKEN }}
       SEND_EMAIL_HOOK_SECRET: ${{ secrets.SEND_EMAIL_HOOK_SECRET }}
       BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+      INGEST_DATABASE_URL: ${{ secrets.INGEST_DATABASE_URL }}
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID_API: ${{ secrets.VERCEL_PROJECT_ID_API }}
@@ -477,6 +485,7 @@ jobs:
       BREVO_WEBHOOK_TOKEN: ${{ secrets.BREVO_WEBHOOK_TOKEN }}
       SEND_EMAIL_HOOK_SECRET: ${{ secrets.SEND_EMAIL_HOOK_SECRET }}
       BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+      INGEST_DATABASE_URL: ${{ secrets.INGEST_DATABASE_URL }}
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID_API: ${{ secrets.VERCEL_PROJECT_ID_API }}
