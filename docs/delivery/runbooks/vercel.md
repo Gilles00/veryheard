@@ -62,7 +62,7 @@ throttles, Turnstile and Supabase Auth's rate limits. No external reverse proxy 
 
 **What Hobby allows** (Vercel docs, checked 2026-12-29): 3 custom rules per project, of which at most **1** is a rate
 limit; rate limits count per IP or JA4 digest in a fixed window of 10 s to 10 min, with 1,000,000 allowed requests
-included; 10 IP blocks; **no** IP bypass rules, persistent actions, OWASP core ruleset or bot conditions (those need
+included; 10 IP blocks; the Log, Deny, Challenge, Bypass and Redirect actions of custom rules; **no** IP bypass rules, persistent actions, OWASP core ruleset or bot conditions (those need
 Pro or Priority projects). Bot Protection (Log or Challenge) and AI Bots (Log or Deny) managed rulesets are on every
 plan; Bot Protection lets verified bots through (Googlebot, `sentry-uptime-monitoring-bot` …). Rate-limit counters
 are per Vercel region. Supabase's outgoing addresses are not fixed, so no rule can allow "only Supabase".
@@ -94,7 +94,7 @@ header. Rule 2 answers scanners (`/wp-admin`, `/.env` …) before a function sta
 
 | # | Rule | Conditions | Action |
 |---|---|---|---|
-| 1 | `security-txt` | Request Path equals `/.well-known/security.txt` | Bypass (first, so Bot Protection does not challenge tools that read it) |
+| 1 | `well-known` | Request Path starts with `/.well-known/` | Bypass (first, so Bot Protection does not challenge the programs that read these files: `security.txt` tools, and Apple's and Google's fetchers of `apple-app-site-association` and `assetlinks.json`, `docs/contracts/http/README.md`) |
 | 2 | `scanner-probes` | Request Path matches `(?i)(\.(env\|git\|php\|bak\|sql\|ini)$\|/wp-(admin\|login\|content)\|/\.git/)` | Deny |
 | 3 | `rate-auth-public` | Any auth-adjacent path above; key IP; window 60 s; limit 60 | Rate limit (429) |
 

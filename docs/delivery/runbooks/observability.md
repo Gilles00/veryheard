@@ -51,4 +51,4 @@ The console (`console.veryheard.com`) gets no monitor: Cloudflare Access (D-120)
 
 | What | Where | When | How |
 |---|---|---|---|
-| `/.well-known/security.txt` (RFC 9116) | `packages/core/src/security/security-txt.ts` (customer and workspace apps) and `apps/api/veryheard/core/security_txt.py` (API) | Before 30 days are left on `Expires`; `scripts/security-txt.test.mjs` fails from then on, so `pnpm test` and CI turn red | Set `Expires` to a date at most a year ahead in both files (the test checks they agree), in a `chore:` PR |
+| `/.well-known/security.txt` (RFC 9116) | `packages/core/src/security/security-txt.ts` (customer and workspace apps) and `apps/api/veryheard/core/security_txt.py` (API) | By **2027-11-01** (30 days before `Expires`): a calendar reminder for Gordon on that date; `scripts/security-txt.test.mjs` warns from then on and fails only once the file has expired | Set `Expires` to a date at most a year ahead in both files (the test checks they agree), in a `chore:` PR |

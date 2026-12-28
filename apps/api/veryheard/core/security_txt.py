@@ -1,8 +1,9 @@
 """GET /.well-known/security.txt (RFC 9116; work item M0.9c).
 
 The same text as `packages/core/src/security/security-txt.ts`, which the web apps serve; `scripts/security-txt.test.mjs`
-keeps the two equal and fails 30 days before `Expires` (docs/delivery/runbooks/observability.md › Renewals). Outside
-/v1 and the contract: public, no token, no database but the per-IP limiter, and plain text instead of JSON.
+keeps the two equal, warns 30 days before `Expires` and fails once it has passed (docs/delivery/runbooks/
+observability.md › Renewals). Outside /v1 and the contract: public, no token, no database but the per-IP limiter, and
+plain text instead of JSON.
 """
 
 from __future__ import annotations
