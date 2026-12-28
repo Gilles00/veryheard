@@ -91,6 +91,16 @@ describe('deploy.yml', () => {
     }
   });
 
+  it('only the web builds get the Sentry upload token, and the release is the commit checked out (M0.9a)', () => {
+    const vercel = job(deploy, 'vercel');
+    assert.match(
+      vercel,
+      /\n {10}SENTRY_AUTH_TOKEN: \$\{\{ matrix\.app != 'api' && secrets\.SENTRY_AUTH_TOKEN \|\| '' \}\}\n/,
+    );
+    assert.match(vercel, /SENTRY_RELEASE="\$\(git rev-parse HEAD\)"/);
+    assert.equal(deploy.match(/secrets\.SENTRY_AUTH_TOKEN/g)?.length, 1, 'no other job or step gets the token');
+  });
+
   it('a run with a ref skips the migrations, which an older tag cannot push, and still deploys functions', () => {
     const database = job(deploy, 'database');
     const apply = database.match(/- name: Apply migrations\n {8}if: (.+)\n/);

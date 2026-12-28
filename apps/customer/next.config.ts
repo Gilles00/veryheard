@@ -1,6 +1,8 @@
+import { withSentryConfig } from '@sentry/nextjs/config';
 import type { NextConfig } from 'next';
 import createNextIntlPlugin from 'next-intl/plugin';
 
+import { sentryBuildOptions } from '@veryheard/core/observability/build';
 import { staticSecurityHeaders } from '@veryheard/core/security';
 
 const nextConfig: NextConfig = {
@@ -17,4 +19,5 @@ const nextConfig: NextConfig = {
 };
 
 // next-intl finds each request's locale and catalogue in `i18n/request.ts` (D-031).
-export default createNextIntlPlugin()(nextConfig);
+// Sentry wraps the build last: source maps go up from CI only, then leave the output (D-182).
+export default withSentryConfig(createNextIntlPlugin()(nextConfig), sentryBuildOptions());
