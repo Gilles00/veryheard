@@ -10,7 +10,7 @@ What we log, measure and alert on, without collecting personal data we do not ne
 | Logs | Structured JSON (structlog / Next.js logger / Deno `console` JSON) → Vercel log drain and Supabase logs | Fields: `ts`, `level`, `request_id`, `route`, `status`, `latency_ms`, `user_id`, `org_id`, `queue`, `job`, `event` — never bodies, emails, phones, tokens, codes or AI text |
 | Traces | OpenTelemetry in Django (HTTP, DB, outbound providers, AI routes) | Sample 10 % **DEFAULT**, 100 % on errors |
 | Metrics | SQL rollups for product metrics (`docs/features/reporting/README.md`); platform metrics from logs | Aggregates only |
-| Uptime | Synthetic checks on every host and `GET /v1/health` (DB reachable, queues readable, JWKS fresh) | Every minute from 3 regions |
+| Uptime | Sentry Uptime monitors (D-233) on every host and `GET /v1/health` (DB reachable, queues readable, JWKS fresh); production hosts only while D-230 keeps the apps off staging | Every minute from 3 regions where the plan allows; alerts by email to Gordon until Q-041 |
 | Audit | `audit.*` tables and `case_events` | Not logs: business records with their own retention |
 | Security events | `private.security_events`, Supabase Auth logs, Vercel Firewall logs, rate-limit hits | Per person and per IP prefix; feed §3a |
 
