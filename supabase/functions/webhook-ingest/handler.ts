@@ -4,6 +4,7 @@
 
 import { ONE_MEGABYTE, readBodyLimited } from '../_shared/body.ts';
 import { bytesToHex, sha256 } from '../_shared/crypto.ts';
+import { type LogLine, rateLimitedLog } from '../_shared/log.ts';
 import { brevoVerifier, metaVerifier, stripeVerifier, type Verifier } from './verify.ts';
 
 export interface IngestDb {
@@ -12,7 +13,7 @@ export interface IngestDb {
   ingest(provider: 'stripe' | 'meta', eventId: string, body: string): Promise<boolean>;
 }
 
-export type LogLine = Record<string, string | number>;
+export type { LogLine };
 
 export interface Deps {
   db: IngestDb | null; // null when INGEST_DATABASE_URL is unset or unusable
@@ -23,24 +24,6 @@ export interface Deps {
 
 const ROUTE = /^(?:\/functions\/v1)?\/webhook-ingest\/([a-z]+)\/?$/;
 const EVENT_ID = /^[!-~]{1,255}$/;
-const LOG_WINDOW_SECONDS = 60;
-
-// One line per route and outcome per minute at most, carrying how many were held back since the last one.
-function rateLimitedLog(log: (line: LogLine) => void, now: () => number) {
-  const windows = new Map<string, { start: number; held: number }>();
-  return (route: string, outcome: string, extra: LogLine = {}) => {
-    const key = `${route}:${outcome}`;
-    const window = windows.get(key);
-    const t = now();
-    if (window && t - window.start < LOG_WINDOW_SECONDS) {
-      window.held++;
-      return;
-    }
-    log({ fn: 'webhook-ingest', route, outcome, ...extra, held_back: window?.held ?? 0 });
-    windows.set(key, { start: t, held: 0 });
-  };
-}
-
 type DbFailure = { status: 400 | 503 | 500; code: string };
 
 const UNAVAILABLE_CLIENT_CODES = new Set([
@@ -82,7 +65,9 @@ function parseObject(bytes: Uint8Array): { text: string; value: Record<string, u
 }
 
 export function createHandler(deps: Deps): (req: Request) => Promise<Response> {
-  const note = rateLimitedLog(deps.log, deps.now);
+  const limited = rateLimitedLog('webhook-ingest', deps.log, deps.now);
+  const note = (route: string, outcome: string, extra: LogLine = {}) =>
+    limited(`${route}:${outcome}`, { route, outcome, ...extra });
   const verifiers: Record<'stripe' | 'meta', Verifier> = {
     stripe: stripeVerifier(deps.secrets.stripe),
     meta: metaVerifier(deps.secrets.meta),
