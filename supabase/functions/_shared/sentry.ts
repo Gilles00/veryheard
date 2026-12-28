@@ -133,6 +133,18 @@ function eventKey(capture: Capture): string {
 const WINDOW_SECONDS = 60;
 const TIMEOUT_MS = 2000;
 
+/** The options every function's entry point uses: its secrets, the real `fetch` and clock. */
+export function sentryFromEnv(fn: string): SentryOptions {
+  return {
+    dsn: Deno.env.get('SENTRY_DSN_FUNCTIONS'),
+    fn,
+    release: Deno.env.get('SENTRY_RELEASE'),
+    environment: Deno.env.get('SENTRY_ENVIRONMENT'),
+    fetch: (url, init) => fetch(url, init),
+    now: () => Date.now() / 1000,
+  };
+}
+
 /** A reporter, or `null` when the DSN is unset or not on the US ingest host (Sentry off). */
 export function sentryReporter(o: SentryOptions): Reporter | null {
   const target = parseDsn(o.dsn);

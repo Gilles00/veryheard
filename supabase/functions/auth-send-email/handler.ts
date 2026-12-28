@@ -3,18 +3,18 @@
 // outcome: never an address, code, token, user id or Brevo's answer.
 
 import { ONE_MEGABYTE, readBodyLimited } from '../_shared/body.ts';
-import { type LogLine, rateLimitedLog } from '../_shared/log.ts';
+import { type Log, type LogLine, rateLimitedLog } from '../_shared/log.ts';
 import { verifyStandardWebhook } from '../_shared/standard-webhooks.ts';
 import type { EmailSender } from './brevo.ts';
 import { codeEmails } from './email.ts';
 
-export type { LogLine };
+export type { Log, LogLine };
 
 export interface Deps {
   hookSecret: string | undefined; // SEND_EMAIL_HOOK_SECRET
   sender: EmailSender | null; // null while BREVO_API_KEY is unset: nothing is sent
   now: () => number; // unix seconds
-  log: (line: LogLine) => void;
+  log: Log;
 }
 
 function hookError(status: 400 | 401 | 413 | 503, message: string): Response {
@@ -58,18 +58,19 @@ export function createHandler(deps: Deps): (req: Request) => Promise<Response> {
     const results = await Promise.all(message.emails.map((email) => deps.sender!.send(email)));
     const failed = results.find((result) => !result.ok);
     if (failed !== undefined && !failed.ok) {
-      note(message.action, 'brevo_failed', { status: failed.status });
+      note(message.action, 'brevo_failed', { level: 'error', status: failed.status });
       return hookError(503, 'Email unavailable');
     }
-    deps.log({ fn: 'auth-send-email', action: message.action, outcome: 'sent' });
+    deps.log({ fn: 'auth-send-email', level: 'info', action: message.action, outcome: 'sent' });
     return Response.json({});
   }
 
   return async (req) => {
     try {
       return await handle(req);
-    } catch {
-      note('unknown', 'internal');
+    } catch (error) {
+      // As in webhook-ingest: one Sentry event a minute per kind of crash (D-209), its message redacted there.
+      deps.log({ fn: 'auth-send-email', level: 'error', action: 'unknown', outcome: 'internal' }, error);
       return hookError(503, 'Email unavailable');
     }
   };
