@@ -161,26 +161,36 @@ export function scrubLog<T extends { level: string; message: unknown; attributes
   return { ...log, message: typeof log.message === 'string' ? redact(log.message) : clean(log.message), attributes };
 }
 
-// Element attributes the recorder keeps even with all text masked (D-236): text-bearing ones are masked, URL-bearing
-// ones lose their query string and fragment, the rest are redacted.
-const TEXT_ATTRIBUTES = new Set([
+// Element attributes replay masks (its `maskAttributes`; D-236). The recorder serialises attributes as they are, and
+// masks only the ones listed here: every attribute that can carry text a person typed or a customer's details.
+const MASKED_ATTRIBUTES = [
   'title',
   'alt',
   'placeholder',
   'value',
+  'label',
   'aria-label',
   'aria-description',
   'aria-valuetext',
-]);
-const URL_ATTRIBUTES = new Set(['href', 'src', 'action', 'formaction', 'srcset', 'poster', 'data-href']);
+  'aria-placeholder',
+  'action',
+  'formaction',
+  'data-value',
+  'data-label',
+  'data-title',
+];
 
-/** Replay's `maskAttributeFn`. */
-export function maskAttribute(key: string, value: string): string {
-  const name = key.toLowerCase();
-  if (TEXT_ATTRIBUTES.has(name)) return value === '' ? '' : '***';
-  if (URL_ATTRIBUTES.has(name)) return stripUrl(value);
-  return redact(value);
-}
+// Elements replay leaves out entirely (its `block`; D-236). The recorder keeps `href` and `src` as absolute URLs before
+// any masking runs, so links that can carry personal data are not recorded: mail and phone links, and any link with a
+// query string or fragment. Other links carry ids only (D-236).
+const BLOCKED_SELECTORS = [
+  'a[href^="mailto:"]',
+  'a[href^="tel:"]',
+  'a[href*="?"]',
+  'a[href*="#"]',
+  'area[href*="?"]',
+  'iframe',
+];
 
 /** Replay's `beforeAddRecordingEvent`: the SDK's own events (navigation, network, breadcrumbs) redacted (D-236). */
 export function scrubRecordingEvent<T extends object>(event: T): T {
@@ -189,19 +199,35 @@ export function scrubRecordingEvent<T extends object>(event: T): T {
 
 /**
  * Options of `replayIntegration` (D-236): recorded only to explain an error, with every piece of text, input and media
- * hidden and no network detail.
+ * hidden and no network detail. Only options its constructor reads (`@sentry/replay` 11.28.0); the test lists them.
  */
 export function sentryReplayOptions() {
   return {
     maskAllText: true,
     maskAllInputs: true,
     blockAllMedia: true,
+    maskAttributes: [...MASKED_ATTRIBUTES],
+    block: [...BLOCKED_SELECTORS],
     networkDetailAllowUrls: [] as string[],
     networkCaptureBodies: false,
     networkRequestHeaders: [] as string[],
     networkResponseHeaders: [] as string[],
-    maskAttributeFn: maskAttribute,
     beforeAddRecordingEvent: scrubRecordingEvent,
+  };
+}
+
+/**
+ * An integration that strips the query string and fragment from the page URLs of each replay event (D-236). `beforeSend`
+ * does not run for replay events, but every integration's `preprocessEvent` does.
+ */
+export function replayUrlScrubber() {
+  return {
+    name: 'VeryheardReplayUrls',
+    preprocessEvent(event: { type?: string | undefined; urls?: unknown }) {
+      if (event.type === 'replay_event' && Array.isArray(event.urls)) {
+        event.urls = event.urls.map((url: unknown) => (typeof url === 'string' ? stripUrl(url) : url));
+      }
+    },
   };
 }
 

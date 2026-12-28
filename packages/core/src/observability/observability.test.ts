@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
-  maskAttribute,
   redact,
+  replayUrlScrubber,
   scrubBreadcrumb,
   scrubEvent,
   scrubLog,
@@ -244,6 +244,25 @@ describe('scrubLog (D-236)', () => {
 });
 
 describe('replay (D-236)', () => {
+  it('passes only options the Replay constructor of @sentry/replay 11.28.0 reads', () => {
+    // From the constructor's parameter list (build/npm/esm/index.js, `class Replay`). An option outside it is silently
+    // ignored, as `maskAttributeFn` was: the review of M0.9d found the attribute masking never ran.
+    const accepted = [
+      'maskAllText',
+      'maskAllInputs',
+      'blockAllMedia',
+      'maskAttributes',
+      'mask',
+      'block',
+      'networkDetailAllowUrls',
+      'networkCaptureBodies',
+      'networkRequestHeaders',
+      'networkResponseHeaders',
+      'beforeAddRecordingEvent',
+    ];
+    for (const key of Object.keys(sentryReplayOptions())) expect(accepted).toContain(key);
+  });
+
   it('masks all text, inputs and media and records no network detail', () => {
     expect(sentryReplayOptions()).toMatchObject({
       maskAllText: true,
@@ -256,13 +275,31 @@ describe('replay (D-236)', () => {
     });
   });
 
-  it('masks text attributes, strips URL attributes and redacts the rest', () => {
-    expect(maskAttribute('title', 'Order for Ada')).toBe('***');
-    expect(maskAttribute('aria-label', 'Reply to ada@example.com')).toBe('***');
-    expect(maskAttribute('placeholder', '')).toBe('');
-    expect(maskAttribute('href', '/auth/callback?code=abc#access_token=x')).toBe('/auth/callback');
-    expect(maskAttribute('data-id', 'ada@example.com')).toBe('[email]');
-    expect(maskAttribute('class', 'btn primary')).toBe('btn primary');
+  it('masks every text-bearing attribute, beyond the SDK default of title, placeholder and aria-label', () => {
+    const { maskAttributes } = sentryReplayOptions();
+    for (const name of ['title', 'placeholder', 'aria-label', 'aria-description', 'alt', 'value', 'action']) {
+      expect(maskAttributes).toContain(name);
+    }
+  });
+
+  it('leaves out links whose URL can carry personal data, since href is never masked', () => {
+    const { block } = sentryReplayOptions();
+    for (const selector of ['a[href^="mailto:"]', 'a[href^="tel:"]', 'a[href*="?"]', 'a[href*="#"]']) {
+      expect(block).toContain(selector);
+    }
+  });
+
+  it('strips query strings and fragments from the page URLs of a replay event only', () => {
+    const scrubber = replayUrlScrubber();
+    const replay = {
+      type: 'replay_event',
+      urls: ['https://work.veryheard.com/cases?q=Ada#x', 'https://veryheard.com/'],
+    };
+    scrubber.preprocessEvent(replay);
+    expect(replay.urls).toEqual(['https://work.veryheard.com/cases', 'https://veryheard.com/']);
+    const error = { urls: ['https://veryheard.com/?q=1'] };
+    scrubber.preprocessEvent(error);
+    expect(error.urls).toEqual(['https://veryheard.com/?q=1']);
   });
 
   it("redacts the SDK's own recording events", () => {
