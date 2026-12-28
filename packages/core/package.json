@@ -12,6 +12,7 @@
     "./format": "./src/format/index.ts",
     "./i18n": "./src/i18n/index.ts",
     "./messages/*": "./messages/*",
+    "./observability": "./src/observability/index.ts",
     "./security": "./src/security/index.ts",
     "./supabase": "./src/supabase/index.ts"
   },
