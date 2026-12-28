@@ -124,3 +124,11 @@ export function staticSecurityHeaders(): { key: string; value: string }[] {
     { key: 'X-Frame-Options', value: 'DENY' },
   ];
 }
+
+export {
+  SECURITY_TXT,
+  SECURITY_TXT_EXPIRES,
+  SECURITY_TXT_RENEW_DAYS,
+  securityTxtDueForRenewal,
+  securityTxtResponse,
+} from './security-txt.ts';

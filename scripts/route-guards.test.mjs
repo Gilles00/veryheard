@@ -32,7 +32,8 @@ const APPS = [
     app: 'workspace',
     guard: 'requireOrgAccess',
     guarded: 'app/o/[slug]/',
-    public: ['app/layout.tsx', 'app/page.tsx', 'app/v1/[...path]/route.ts'],
+    // `/.well-known/security.txt` is the RFC 9116 contact file (M0.9c): a constant text, no data.
+    public: ['app/layout.tsx', 'app/page.tsx', 'app/v1/[...path]/route.ts', 'app/.well-known/security.txt/route.ts'],
   },
   // Every console route but `/sign-in` and `/v1` needs a platform role (D-221, D-224).
   {
