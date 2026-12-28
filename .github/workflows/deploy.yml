@@ -127,11 +127,13 @@ jobs:
         run: echo "::notice::Deploying $REF without migrations; the database is only fixed forward (rollback.md)."
       - name: Deploy edge functions
         if: steps.check.outputs.ready == 'true' && hashFiles('supabase/functions/*/index.ts') != ''
+        # Deploying and setting secrets are hosted changes, which CLI 3.x refuses without --yes. --use-api bundles on
+        # Supabase's side, the path first run on dev (M0.8).
         run: |
           for fn in supabase/functions/*/; do
             name="$(basename "$fn")"
             [ "$name" = "_shared" ] && continue
-            supabase functions deploy "$name" --remote="$PROJECT_REF"
+            supabase functions deploy "$name" --remote="$PROJECT_REF" --use-api --yes
           done
       - name: Set edge function secrets
         if: steps.check.outputs.ready == 'true'
@@ -150,7 +152,7 @@ jobs:
             [ -n "$value" ] && args+=("$name=$value")
           done
           if [ "${#args[@]}" -gt 0 ]; then
-            supabase secrets set --remote="$PROJECT_REF" "${args[@]}"
+            supabase secrets set --remote="$PROJECT_REF" --yes "${args[@]}"
           fi
       - name: Staging has no Vercel apps
         if: inputs.environment == 'staging'

@@ -108,14 +108,16 @@ describe('deploy.yml', () => {
   // --project-ref is deprecated. Each command names the environment's project itself, so nothing depends on a link.
   // Given a bare ref, db push dials the IPv6-only direct host, which runners cannot reach (the second staging deploy:
   // "IPv6 is not supported on your current network"), so it gets the shared pooler's IPv4 session URL instead.
-  it('every Supabase command names the project with --remote, and the push answers yes', () => {
+  // Deploying functions and setting secrets are hosted changes too: without --yes the CLI stops with "Confirmation
+  // required" (the deploy after #57). Functions bundle on Supabase's side (--use-api), the path first run on dev.
+  it('every Supabase command names the project with --remote, and each hosted change answers yes', () => {
     const database = job(deploy, 'database');
     assert.match(
       database,
       /supabase db push --remote="postgresql:\/\/postgres\.\$PROJECT_REF:\$password@\$host:5432\/postgres\?sslmode=require" --yes\n/,
     );
-    assert.match(database, /supabase functions deploy "\$name" --remote="\$PROJECT_REF"\n/);
-    assert.match(database, /supabase secrets set --remote="\$PROJECT_REF" "\$\{args\[@\]\}"\n/);
+    assert.match(database, /supabase functions deploy "\$name" --remote="\$PROJECT_REF" --use-api --yes\n/);
+    assert.match(database, /supabase secrets set --remote="\$PROJECT_REF" --yes "\$\{args\[@\]\}"\n/);
     assert.doesNotMatch(deploy, /--project-ref|supabase link/);
   });
 
