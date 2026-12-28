@@ -45,6 +45,10 @@
   build reads belongs on neither list (it then builds by default) unless the script and its test change with it.
 - Web Preview variables until M0.10: `veryheard-dev`'s URL and publishable key, and `API_BASE_URL` set to the staging
   API origin (D-222).
+- Sentry (D-182, D-233): each web project's `NEXT_PUBLIC_SENTRY_DSN` (its own Sentry project's US DSN) is set in
+  **Production** only, so previews report nothing; it is a build-time value, so changing it needs a new deployment.
+  Source maps are uploaded by `deploy.yml`'s build, never by Vercel: the token lives only in the GitHub Environment
+  `production` (`environments-and-config.md` §4).
 - Cron (API project): `GET /internal/jobs/<queue>` every 5 minutes as the consumer safety net (`CRON_SECRET`).
 
 ## Firewall (each project)

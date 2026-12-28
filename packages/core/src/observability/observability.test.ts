@@ -147,7 +147,8 @@ describe('sentryIngestOrigin', () => {
 describe('sentryOptions', () => {
   it('sends errors only, collects nothing personal and scrubs every event', () => {
     const options = sentryOptions(DSN);
-    expect(options.tracesSampleRate).toBe(0);
+    expect(options).not.toHaveProperty('tracesSampleRate');
+    expect(options.tracePropagationTargets).toEqual([]);
     expect(options.beforeSend).toBe(scrubEvent);
     expect(options.beforeBreadcrumb).toBe(scrubBreadcrumb);
     expect(options.dataCollection).toMatchObject({

@@ -142,7 +142,8 @@ export function sentryOptions(dsn: string) {
   return {
     dsn,
     environment: process.env.NODE_ENV === 'production' ? 'production' : 'development',
-    tracesSampleRate: 0,
+    // No `tracesSampleRate`: tracing stays off, and no request carries Sentry's trace headers.
+    tracePropagationTargets: [],
     dataCollection: {
       userInfo: false,
       cookies: false,

@@ -63,7 +63,8 @@ Region: Supabase `eu-west-1` (Ireland); Vercel Functions `dub1` (Dublin) (D-125,
 | `SEND_EMAIL_HOOK_SECRET` | edge `auth-send-email` | Yes | Supabase hook signature |
 | `META_APP_ID`, `META_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` | API, edge `webhook-ingest` | Yes (except id) | M11 |
 | `FCM_SERVICE_ACCOUNT_JSON`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | API (public key also web) | Private yes | — |
-| `SENTRY_DSN_*`, `SENTRY_AUTH_TOKEN` | all / CI | Token yes | Source maps from CI only; US data storage location (D-182) |
+| `SENTRY_DSN_API` / `NEXT_PUBLIC_SENTRY_DSN` / `SENTRY_DSN_FUNCTIONS` | API / each web app / edge functions | No | US ingest host only (`o<id>.ingest.us.sentry.io`, D-182); optional: unset turns Sentry off (D-233); on the web set only in Vercel's Production environment, one DSN per app's project |
+| `SENTRY_AUTH_TOKEN` (secret), `SENTRY_ORG` (variable) | GitHub Environment `production` (CI) | Token yes | `deploy.yml` gives the token to the web builds only, which upload source maps to `veryheard-<app>` and delete them from the output; the release is the deployed commit (`SENTRY_RELEASE`). An org token scoped to releases and source maps only |
 | `CLAIM_TOKEN_PEPPER`, `OTP_PEPPER` | API | Yes | Hashing tokens and codes |
 | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | GitHub `backup` environment | Yes | Nightly backup workflow |
 | Per-company channel tokens | Supabase Vault only | Yes | D-023 |

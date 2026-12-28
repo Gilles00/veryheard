@@ -218,8 +218,16 @@ jobs:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ steps.project.outputs.id }}
+          # Source maps from CI only (D-182, M0.9a): the web builds upload them to the app's Sentry project and delete
+          # them from the output. The API build never gets the token. Unset token = no upload.
+          SENTRY_AUTH_TOKEN: ${{ matrix.app != 'api' && secrets.SENTRY_AUTH_TOKEN || '' }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_PROJECT: veryheard-${{ matrix.app }}
         run: |
           export PATH="$GITHUB_WORKSPACE/.github/deploy-tools/node_modules/.bin:$PATH" # the CLI from its lockfile
+          # The release is the commit checked out, which is an older tag on a rollback (rollback.md).
+          SENTRY_RELEASE="$(git rev-parse HEAD)"
+          export SENTRY_RELEASE
           vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
           vercel build --prod --token="$VERCEL_TOKEN"
           vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"

@@ -20,6 +20,7 @@
 | Brevo API key and webhook token (D-183), SMS, voice, FCM, VAPID private key | Vercel / function secrets | Gordon | 12 months | Provider-specific; VAPID rotation invalidates web push subscriptions (re-subscribe flow) |
 | Per-company channel tokens | Supabase Vault | Company (via connect flow) | Provider rules | Reconnect in A11 |
 | Per-company AI provider keys (D-179) | Supabase Vault | Company (A59) | The company's choice; Veryheard re-checks daily | *Replace key* in A59. If Veryheard may have exposed them: switch off `org_ai_keys_enabled` (S12), tell every affected company to revoke its key at the provider, then record an incident |
+| `SENTRY_AUTH_TOKEN` (source map upload, D-182) | GitHub Environment `production` | Gordon | 12 months, on suspicion | Create a Sentry organisation token (releases and source maps only) → update the GitHub secret → the next deploy uploads with it → revoke the old token in Sentry. A leaked token can upload or delete source maps, not read events |
 | GitHub Environment deploy tokens (Supabase, Vercel) | GitHub | Gordon | 6 months | Regenerate, update environment secrets |
 | R2 access keys | GitHub `backup` env | Gordon | 6 months | New scoped key → update → revoke |
 | Mobile signing keys | GitHub `mobile-release` env + offline backup | Gordon | Never (Play upload key can be reset via Google) | Keep two offline encrypted copies |
