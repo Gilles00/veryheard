@@ -466,6 +466,7 @@ jobs:
       VERCEL_PROJECT_ID_CUSTOMER: ${{ secrets.VERCEL_PROJECT_ID_CUSTOMER }}
       VERCEL_PROJECT_ID_WORKSPACE: ${{ secrets.VERCEL_PROJECT_ID_WORKSPACE }}
       VERCEL_PROJECT_ID_CONSOLE: ${{ secrets.VERCEL_PROJECT_ID_CONSOLE }}
+      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
 
   deploy-production:
     needs: ci-ok
@@ -492,6 +493,7 @@ jobs:
       VERCEL_PROJECT_ID_CUSTOMER: ${{ secrets.VERCEL_PROJECT_ID_CUSTOMER }}
       VERCEL_PROJECT_ID_WORKSPACE: ${{ secrets.VERCEL_PROJECT_ID_WORKSPACE }}
       VERCEL_PROJECT_ID_CONSOLE: ${{ secrets.VERCEL_PROJECT_ID_CONSOLE }}
+      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
 
   release-tag:
     needs: deploy-production

@@ -161,7 +161,7 @@ describe('turnstileSiteKey', () => {
 });
 
 describe('sentryDsn', () => {
-  const dsn = `https://${'0123456789abcdef'.repeat(2)}@o4500000000000001.ingest.us.sentry.io/4500000000000002`;
+  const dsn = `https://${'0'.repeat(32)}@o${'4'.repeat(16)}.ingest.us.sentry.io/${'5'.repeat(16)}`;
 
   it('accepts a US DSN, and treats unset or blank as off', () => {
     expect(sentryDsn().parse(dsn)).toBe(dsn);

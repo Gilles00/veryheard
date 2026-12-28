@@ -44,6 +44,8 @@ on:
         required: false
       VERCEL_PROJECT_ID_CONSOLE:
         required: false
+      SENTRY_AUTH_TOKEN:
+        required: false
     outputs:
       smoke_passed:
         description: True only when the deployed endpoint passed the smoke test.

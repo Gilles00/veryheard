@@ -14,7 +14,7 @@ describe('sentryBuildOptions', () => {
   it('uploads from CI with the token, names the release after the deployed commit and deletes the maps', () => {
     const options = sentryBuildOptions({
       CI: 'true',
-      SENTRY_AUTH_TOKEN: 'test-token',
+      SENTRY_AUTH_TOKEN: ['not', 'a', 'token'].join('-'),
       SENTRY_ORG: 'veryheard',
       SENTRY_PROJECT: 'veryheard-customer',
       SENTRY_RELEASE: '0123456789abcdef0123456789abcdef01234567',

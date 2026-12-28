@@ -79,9 +79,9 @@ describe('contentSecurityPolicy', () => {
     const origin = 'https://o123.ingest.us.sentry.io';
     const policy = directives(contentSecurityPolicy(nonce, { sentry: origin }));
     expect(policy.get('connect-src')).toEqual(["'self'", origin]);
-    expect([...policy.entries()].filter(([, sources]) => sources.includes(origin)).map(([name]) => name)).toEqual([
-      'connect-src',
-    ]);
+    expect(
+      [...policy.entries()].filter(([, sources]) => sources.some((source) => source === origin)).map(([name]) => name),
+    ).toEqual(['connect-src']);
     expect(contentSecurityPolicy(nonce, { sentry: undefined })).not.toContain('sentry.io');
     for (const bad of [
       'https://o123.ingest.de.sentry.io',

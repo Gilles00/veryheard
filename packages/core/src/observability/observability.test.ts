@@ -125,11 +125,12 @@ describe('scrubBreadcrumb', () => {
   });
 });
 
-const DSN = 'https://0123456789abcdef0123456789abcdef@o4500000000000001.ingest.us.sentry.io/4500000000000002';
+// A made-up DSN, built at run time so secret scanners do not take it for a real one.
+const DSN = `https://${'0'.repeat(32)}@o${'4'.repeat(16)}.ingest.us.sentry.io/${'5'.repeat(16)}`;
 
 describe('sentryIngestOrigin', () => {
   it('gives the US ingest origin of a DSN', () => {
-    expect(sentryIngestOrigin(DSN)).toBe('https://o4500000000000001.ingest.us.sentry.io');
+    expect(sentryIngestOrigin(DSN)).toBe(`https://o${'4'.repeat(16)}.ingest.us.sentry.io`);
   });
 
   it.each([

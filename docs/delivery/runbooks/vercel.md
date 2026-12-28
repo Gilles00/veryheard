@@ -48,7 +48,8 @@
 - Sentry (D-182, D-233): each web project's `NEXT_PUBLIC_SENTRY_DSN` (its own Sentry project's US DSN) is set in
   **Production** only, so previews report nothing; it is a build-time value, so changing it needs a new deployment.
   Source maps are uploaded by `deploy.yml`'s build, never by Vercel: the token lives only in the GitHub Environment
-  `production` (`environments-and-config.md` §4).
+  `production` (`environments-and-config.md` §4). In each Sentry project turn on *Prevent storing of IP addresses*
+  and server-side data scrubbing, as a second line behind the apps' own scrubber.
 - Cron (API project): `GET /internal/jobs/<queue>` every 5 minutes as the consumer safety net (`CRON_SECRET`).
 
 ## Firewall (each project)
