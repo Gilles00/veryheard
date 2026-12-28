@@ -6,14 +6,39 @@ What we log, measure and alert on, without collecting personal data we do not ne
 
 | Signal | Tool | Rules |
 |---|---|---|
-| Errors | Sentry, US data storage location (D-182), in Django, Next.js, edge functions and, from M25.1, Flutter | `send_default_pii` off; a `before_send` scrubber drops request bodies, cookies, `Authorization` headers and query strings with `token`, `code` or `email`; session replay on errors only in the web apps, fully masked (D-236); releases tagged with the Git SHA; source maps and Dart symbols uploaded from CI only |
-| Logs | Structured JSON (structlog / Next.js logger / Deno `console` JSON) → Vercel log drain and Supabase logs | Fields: `ts`, `level`, `request_id`, `route`, `status`, `latency_ms`, `user_id`, `org_id`, `queue`, `job`, `event` — never bodies, emails, phones, tokens, codes or AI text |
+| Errors | Sentry, US data storage location (D-182), in Django, Next.js, edge functions (their own sender, D-233) and, from M25.1, Flutter | `send_default_pii` off; a `before_send` scrubber drops request bodies, cookies, `Authorization` headers and query strings with `token`, `code` or `email`; session replay on errors only in the web apps, fully masked (D-236); releases tagged with the Git SHA; source maps and Dart symbols uploaded from CI only |
+| Logs | One JSON object per line (structlog / `@veryheard/core/observability/log` / Deno `console` JSON) → Vercel's and Supabase's own logs; no Vercel log drain until a log processor is approved | The shared fields of §1a — never bodies, emails, phones, tokens, codes or AI text |
 | Traces | OpenTelemetry in Django (HTTP, DB, outbound providers, AI routes) | Sample 10 % **DEFAULT**, 100 % on errors |
 | Web traces and logs | Sentry in the three web apps (D-236) | Traces 10 % in production, 100 % in development, spans scrubbed; Sentry Logs gets warning and error console lines only, redacted |
 | Metrics | SQL rollups for product metrics (`docs/features/reporting/README.md`); platform metrics from logs | Aggregates only |
 | Uptime | Sentry Uptime monitors (D-233) on every host and `GET /v1/health` (DB reachable, queues readable, JWKS fresh); production hosts only while D-230 keeps the apps off staging | Every minute from 3 regions where the plan allows; alerts by email to Gordon until Q-041 |
 | Audit | `audit.*` tables and `case_events` | Not logs: business records with their own retention |
 | Security events | `private.security_events`, Supabase Auth logs, Vercel Firewall logs, rate-limit hits | Per person and per IP prefix; feed §3a |
+
+### 1a. Log fields (every runtime)
+
+Each line is one JSON object, so one query reads the API's, the web apps' and the edge functions' logs alike. The
+names follow what the API's structlog pipeline writes.
+
+| Field | Meaning | Django (structlog) | Next.js server (`createLogger`) | Edge functions (`_shared/log.ts`) |
+|---|---|---|---|---|
+| `timestamp` | ISO 8601, UTC | yes | yes | yes |
+| `level` | `debug`, `info`, `warning`/`warn`, `error`, `critical` | yes | `info`, `warn`, `error` | `info`, `warn`, `error` |
+| `logger` | Where the line comes from | module name | name given to `createLogger` | the function's name |
+| `event` | A fixed snake-case name (`database_unavailable`), never a sentence with values | yes | yes | yes (`internal`, `db_error`, `bad_signature` …) |
+| `request_id`, `route`, `method`, `status`, `duration_ms` | The request, when there is one | per request | when the caller passes them | `route` (webhook-ingest) or `action` (auth-send-email) |
+| `user_id`, `org_id` | Ids only | per request | when the caller passes them | never |
+| `queue`, `job` | Background work | jobs | — | — |
+| `code`, `held_back`, `status` | SQLSTATE or provider status; lines held back by the one-a-minute limit | — | — | yes |
+| `exception` | Type, first message line and stack, redacted (D-207) | yes | yes | not logged; sent to Sentry only |
+
+**Never written**, in any runtime: request or response bodies, headers, cookies, query strings, emails, phone numbers,
+names, message or note text, AI prompts or output, tokens, codes, passwords, keys, IP addresses, connection strings.
+Every logger drops fields with these names (`authorization`, `cookie`, `token`, `password`, `secret`, `email`, `phone`,
+`body`, `text`, `content`, `prompt`, `code`, `otp`, `query`, `ip` …) and redacts emails, JWTs, bearer tokens, URL
+query strings and digit runs of six or more in what is left (the edge functions use fixed values only and keep
+`code` for an SQLSTATE). Error lines become Sentry events, one per error per minute (D-208, D-209). Vercel log drains
+are **not used** until a log processor is approved and listed as a sub-processor.
 
 Log retention and access: application logs 30 days, Auth logs 90 days (privacy inventory); readable by Gordon and,
 later, platform staff with `security_privacy`; log drains go only to the approved processors.

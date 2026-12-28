@@ -42,6 +42,11 @@ const SENSITIVE_KEYS = new Set([
   'vars',
 ]);
 
+/** Whether a field with this name may hold personal data or a secret, so a log line or event drops it. */
+export function isSensitiveKey(key: string): boolean {
+  return SENSITIVE_KEYS.has(key.toLowerCase());
+}
+
 const HEADER_ALLOW = new Set(['content-type', 'content-length', 'user-agent', 'x-request-id']);
 
 const PATTERNS: [RegExp, string][] = [

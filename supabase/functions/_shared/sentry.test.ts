@@ -88,7 +88,7 @@ Deno.test('an exception keeps its first line, redacted and cut at a word boundar
 Deno.test('a crash is one envelope with the type, redacted message, frames and release, and nothing personal', async () => {
   const { report, sent, events } = setup();
   const error = new TypeError(`cannot read ${EMAIL} ${JWT}`);
-  await report({ name: 'internal', error, context: { route: 'any', outcome: 'internal', level: 'error' } });
+  await report({ name: 'internal', error, context: { route: 'any', event: 'internal', level: 'error' } });
 
   assert.equal(sent.length, 1);
   assert.equal(sent[0]!.url, 'https://o123.ingest.us.sentry.io/api/456/envelope/');
@@ -101,7 +101,7 @@ Deno.test('a crash is one envelope with the type, redacted message, frames and r
   assert.equal(event!.release, 'abc123');
   assert.equal(event!.environment, 'staging');
   assert.deepEqual(event!.tags, { function: 'webhook-ingest', event: 'internal' });
-  assert.deepEqual(event!.extra, { route: 'any', outcome: 'internal', level: 'error', repeats_held_back: 0 });
+  assert.deepEqual(event!.extra, { route: 'any', event: 'internal', level: 'error', repeats_held_back: 0 });
   const [value] = event!.exception.values;
   assert.equal(value!.type, 'TypeError');
   assert.equal(value!.value, 'cannot read [email] [jwt]');

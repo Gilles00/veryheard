@@ -1,5 +1,5 @@
-// Log lines for the edge functions: fixed vocabulary only (route, outcome, codes), never a value from a request.
-// Each line has a `level`; error lines also become Sentry events (D-208), named after their outcome.
+// Log lines for the edge functions: fixed vocabulary only (route, event, codes), never a value from a request.
+// Each line has a `level`; error lines also become Sentry events (D-208), named after their `event`.
 
 import type { Reporter } from './sentry.ts';
 
@@ -20,7 +20,7 @@ export function rateLimitedLog(fn: string, log: Log, now: () => number) {
       window.held++;
       return;
     }
-    log({ fn, level: 'warn', ...line, held_back: window?.held ?? 0 });
+    log({ logger: fn, level: 'warn', ...line, held_back: window?.held ?? 0 });
     windows.set(key, { start: t, held: 0 });
   };
 }
@@ -31,12 +31,12 @@ type Background = (work: Promise<void>) => void;
 const edgeRuntime = (globalThis as { EdgeRuntime?: { waitUntil(work: Promise<unknown>): void } }).EdgeRuntime;
 export const inBackground: Background = (work) => edgeRuntime ? edgeRuntime.waitUntil(work) : void work;
 
-/** The functions' logger: one JSON line on stdout; error lines also go to Sentry, sent after the answer. */
+/** The functions' logger: one JSON line on stdout with the fields every runtime shares (observability.md §1a); error lines also go to Sentry, sent after the answer. */
 export function jsonLog(report: Reporter | null, background: Background = inBackground, write = console.log): Log {
   return (line, error) => {
-    write(JSON.stringify(line));
+    write(JSON.stringify({ timestamp: new Date().toISOString(), ...line }));
     if (report !== null && line.level === 'error') {
-      background(report({ name: String(line.outcome ?? 'error'), error, context: line }));
+      background(report({ name: String(line.event ?? 'error'), error, context: line }));
     }
   };
 }

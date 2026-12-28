@@ -14,23 +14,24 @@ function setup(withSentry = true) {
   return { log, lines, captures, background };
 }
 
-Deno.test('every line is one JSON line; only error lines go to Sentry, in the background, named by outcome', () => {
+Deno.test('every line is one JSON line; only error lines go to Sentry, in the background, named by event', () => {
   const { log, lines, captures, background } = setup();
   const crash = new Error('boom');
-  log({ fn: 'f', level: 'info', outcome: 'sent' });
-  log({ fn: 'f', level: 'warn', outcome: 'bad_signature' });
-  log({ fn: 'f', level: 'error', route: 'any', outcome: 'internal' }, crash);
-  assert.deepEqual(lines.map((l) => JSON.parse(l).outcome), ['sent', 'bad_signature', 'internal']);
+  log({ logger: 'f', level: 'info', event: 'sent' });
+  log({ logger: 'f', level: 'warn', event: 'bad_signature' });
+  log({ logger: 'f', level: 'error', route: 'any', event: 'internal' }, crash);
+  assert.deepEqual(lines.map((l) => JSON.parse(l).event), ['sent', 'bad_signature', 'internal']);
+  assert.match(JSON.parse(lines[0]!).timestamp, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
   assert.equal(captures.length, 1);
   assert.equal(background.length, 1);
   assert.equal(captures[0]!.name, 'internal');
   assert.equal(captures[0]!.error, crash);
-  assert.deepEqual(captures[0]!.context, { fn: 'f', level: 'error', route: 'any', outcome: 'internal' });
+  assert.deepEqual(captures[0]!.context, { logger: 'f', level: 'error', route: 'any', event: 'internal' });
 });
 
 Deno.test('without a DSN nothing goes to Sentry', () => {
   const { log, lines, background } = setup(false);
-  log({ fn: 'f', level: 'error', outcome: 'internal' }, new Error('boom'));
+  log({ logger: 'f', level: 'error', event: 'internal' }, new Error('boom'));
   assert.equal(lines.length, 1);
   assert.equal(background.length, 0);
 });
@@ -38,7 +39,7 @@ Deno.test('without a DSN nothing goes to Sentry', () => {
 Deno.test('rate-limited lines are warnings unless they say otherwise', () => {
   const out: Record<string, string | number>[] = [];
   const note = rateLimitedLog('f', (line) => out.push(line), () => 0);
-  note('a', { outcome: 'bad_signature' });
-  note('b', { outcome: 'db_error', level: 'error' });
+  note('a', { event: 'bad_signature' });
+  note('b', { event: 'db_error', level: 'error' });
   assert.deepEqual(out.map((l) => l.level), ['warn', 'error']);
 });

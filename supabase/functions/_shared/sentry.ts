@@ -17,7 +17,7 @@ export interface SentryOptions {
 }
 
 export interface Capture {
-  name: string; // the event name (a log line's outcome): fixed vocabulary
+  name: string; // the event name (a log line's `event`): fixed vocabulary
   error?: unknown; // a caught exception, for its type, redacted message and stack
   context?: Context; // the log line's other fields
 }

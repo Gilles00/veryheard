@@ -16,7 +16,7 @@ function database(): IngestDb | null {
     return createIngestDb(url);
   } catch {
     // The error could quote the connection string, password included; only the fact is logged.
-    log({ fn: 'webhook-ingest', level: 'error', route: 'any', outcome: 'db_config_invalid' });
+    log({ logger: 'webhook-ingest', level: 'error', route: 'any', event: 'db_config_invalid' });
     return null;
   }
 }

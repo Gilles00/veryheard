@@ -97,8 +97,8 @@ Deno.test('a bad signature is 401, stores nothing, and logs once a minute per ro
   assert.equal((await handler(forged())).status, 401);
   assert.deepEqual(db.calls, []);
   assert.deepEqual(logs, [
-    { fn: 'webhook-ingest', level: 'warn', route: 'stripe', outcome: 'bad_signature', held_back: 0 },
-    { fn: 'webhook-ingest', level: 'warn', route: 'stripe', outcome: 'bad_signature', held_back: 2 },
+    { logger: 'webhook-ingest', level: 'warn', route: 'stripe', event: 'bad_signature', held_back: 0 },
+    { logger: 'webhook-ingest', level: 'warn', route: 'stripe', event: 'bad_signature', held_back: 2 },
   ]);
 });
 
@@ -159,7 +159,7 @@ Deno.test('a crash is 500 and one error line carrying the exception, for Sentry'
     },
   } as unknown as Request;
   assert.equal((await handler(broken)).status, 500);
-  assert.deepEqual(logs, [{ fn: 'webhook-ingest', level: 'error', route: 'any', outcome: 'internal' }]);
+  assert.deepEqual(logs, [{ logger: 'webhook-ingest', level: 'error', route: 'any', event: 'internal' }]);
   assert.ok(errors[0] instanceof TypeError);
 });
 
@@ -197,7 +197,7 @@ Deno.test('/email: Brevo token and address pass to 501 until M6.3; anything else
   assert.equal((await post({ authorization: 'Bearer brevo-token-1', 'cf-connecting-ip': '203.0.113.7' })).status, 401);
   assert.equal((await post({ 'cf-connecting-ip': '172.246.240.9' })).status, 401);
   assert.deepEqual(db.calls, []);
-  assert.deepEqual(logs.map((l) => l.outcome), ['bad_token', 'address_outside', 'missing_header']);
+  assert.deepEqual(logs.map((l) => l.event), ['bad_token', 'address_outside', 'missing_header']);
   const text = JSON.stringify(logs);
   assert.ok(!text.includes('brevo-token') && !text.includes('203.0.113.7'), text);
 });

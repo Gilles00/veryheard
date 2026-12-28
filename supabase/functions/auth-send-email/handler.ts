@@ -1,6 +1,6 @@
 // auth-send-email (docs/contracts/http/internal.md › auth-send-email answers, D-232). Supabase Auth's Send Email Hook
 // calls it; everything it needs is injected. Answers carry fixed messages only, and logs hold the action type and an
-// outcome: never an address, code, token, user id or Brevo's answer.
+// outcome (`event`): never an address, code, token, user id or Brevo's answer.
 
 import { ONE_MEGABYTE, readBodyLimited } from '../_shared/body.ts';
 import { type Log, type LogLine, rateLimitedLog } from '../_shared/log.ts';
@@ -24,7 +24,7 @@ function hookError(status: 400 | 401 | 413 | 503, message: string): Response {
 export function createHandler(deps: Deps): (req: Request) => Promise<Response> {
   const limited = rateLimitedLog('auth-send-email', deps.log, deps.now);
   const note = (action: string, outcome: string, extra: LogLine = {}) =>
-    limited(`${action}:${outcome}`, { action, outcome, ...extra });
+    limited(`${action}:${outcome}`, { action, event: outcome, ...extra });
 
   async function handle(req: Request): Promise<Response> {
     if (req.method !== 'POST') return new Response(null, { status: 405, headers: { allow: 'POST' } });
@@ -61,7 +61,7 @@ export function createHandler(deps: Deps): (req: Request) => Promise<Response> {
       note(message.action, 'brevo_failed', { level: 'error', status: failed.status });
       return hookError(503, 'Email unavailable');
     }
-    deps.log({ fn: 'auth-send-email', level: 'info', action: message.action, outcome: 'sent' });
+    deps.log({ logger: 'auth-send-email', level: 'info', action: message.action, event: 'sent' });
     return Response.json({});
   }
 
@@ -70,7 +70,7 @@ export function createHandler(deps: Deps): (req: Request) => Promise<Response> {
       return await handle(req);
     } catch (error) {
       // As in webhook-ingest: one Sentry event a minute per kind of crash (D-209), its message redacted there.
-      deps.log({ fn: 'auth-send-email', level: 'error', action: 'unknown', outcome: 'internal' }, error);
+      deps.log({ logger: 'auth-send-email', level: 'error', action: 'unknown', event: 'internal' }, error);
       return hookError(503, 'Email unavailable');
     }
   };
