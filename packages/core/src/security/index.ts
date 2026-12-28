@@ -14,7 +14,14 @@ export interface CspOptions {
   readonly stripe?: boolean;
   /** Google Maps JavaScript API. */
   readonly maps?: boolean;
+  /**
+   * The Sentry ingest origin the browser SDK posts errors to (`sentryIngestOrigin` of the DSN, D-182), or `undefined`
+   * when Sentry is off. Only a US ingest origin is accepted.
+   */
+  readonly sentry?: string | undefined;
 }
+
+const SENTRY_ORIGIN = /^https:\/\/o\d+\.ingest\.us\.sentry\.io$/;
 
 type Directive =
   | 'default-src'
@@ -81,6 +88,10 @@ export function contentSecurityPolicy(nonce: string, options: CspOptions = {}): 
       const current = policy[directive].filter((source) => source !== "'none'");
       policy[directive] = [...new Set([...current, ...sources])];
     }
+  }
+  if (options.sentry !== undefined) {
+    if (!SENTRY_ORIGIN.test(options.sentry)) throw new Error('CSP Sentry origin must be a US ingest origin');
+    policy['connect-src'].push(options.sentry);
   }
   return Object.entries(policy)
     .map(([directive, sources]) => `${directive} ${sources.join(' ')}`)

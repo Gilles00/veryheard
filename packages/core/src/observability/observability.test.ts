@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { redact, scrubBreadcrumb, scrubEvent, stripUrl } from './index.ts';
+import { redact, scrubBreadcrumb, scrubEvent, sentryIngestOrigin, sentryOptions, stripUrl } from './index.ts';
 
 const JWT = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjMifQ.c2lnbmF0dXJl';
 
@@ -122,5 +122,44 @@ describe('scrubBreadcrumb', () => {
       category: 'console',
       message: 'hi [email]',
     });
+  });
+});
+
+const DSN = 'https://0123456789abcdef0123456789abcdef@o4500000000000001.ingest.us.sentry.io/4500000000000002';
+
+describe('sentryIngestOrigin', () => {
+  it('gives the US ingest origin of a DSN', () => {
+    expect(sentryIngestOrigin(DSN)).toBe('https://o4500000000000001.ingest.us.sentry.io');
+  });
+
+  it.each([
+    undefined,
+    '',
+    DSN.replace('.us.', '.de.'),
+    DSN.replace('https:', 'http:'),
+    DSN.replace('sentry.io', 'sentry.io.evil.example'),
+    `${DSN}?x=1`,
+  ])('gives nothing for %s', (dsn) => {
+    expect(sentryIngestOrigin(dsn)).toBeUndefined();
+  });
+});
+
+describe('sentryOptions', () => {
+  it('sends errors only, collects nothing personal and scrubs every event', () => {
+    const options = sentryOptions(DSN);
+    expect(options.tracesSampleRate).toBe(0);
+    expect(options.beforeSend).toBe(scrubEvent);
+    expect(options.beforeBreadcrumb).toBe(scrubBreadcrumb);
+    expect(options.dataCollection).toMatchObject({
+      userInfo: false,
+      cookies: false,
+      httpBodies: [],
+      urlQueryParams: false,
+      stackFrameVariables: false,
+      httpHeaders: { response: false },
+    });
+    expect(options.dataCollection.httpHeaders.request.allow).not.toContain('authorization');
+    expect(options).not.toHaveProperty('replaysSessionSampleRate');
+    expect(options).not.toHaveProperty('enableLogs');
   });
 });

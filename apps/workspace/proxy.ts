@@ -4,6 +4,7 @@
 // `next.config.ts`.
 import { type NextRequest, NextResponse } from 'next/server';
 
+import { sentryIngestOrigin } from '@veryheard/core/observability';
 import { contentSecurityPolicy, newNonce, onPaths } from '@veryheard/core/security';
 import { refreshSession } from '@veryheard/core/supabase';
 
@@ -27,6 +28,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   const policy = contentSecurityPolicy(newNonce(), {
     dev: process.env.NODE_ENV === 'development',
     turnstile: onPaths(request.nextUrl.pathname, TURNSTILE_PATHS),
+    sentry: sentryIngestOrigin(config.NEXT_PUBLIC_SENTRY_DSN),
   });
   const headers = new Headers(request.headers);
   headers.set('Content-Security-Policy', policy);

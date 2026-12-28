@@ -3,6 +3,8 @@
 // fails fast. Errors name variables and say why, but never show a value: values may be secrets.
 import { z } from 'zod';
 
+import { SENTRY_DSN } from '../observability/index.ts';
+
 /** The only `NEXT_PUBLIC_*` names (D-216). Next inlines these into browser code, so nothing secret may use one. */
 export const PUBLIC_NAMES = [
   'NEXT_PUBLIC_SUPABASE_URL',
@@ -54,6 +56,16 @@ export const publishableKey = () => required(z.string().startsWith('sb_publishab
  * variable. An app's schema reads it from the release in which one of its pages renders a widget.
  */
 export const turnstileSiteKey = () => required(z.string().regex(/^[0-9]x[A-Za-z0-9_-]{22}$/));
+
+/**
+ * An optional Sentry DSN on the US ingest host (D-182, D-233). Unset or blank turns Sentry off; a DSN for another region
+ * or host is refused.
+ */
+export const sentryDsn = () =>
+  z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z.string().regex(SENTRY_DSN).optional(),
+  );
 
 type Shape = Record<string, z.ZodType>;
 type Parsed<S extends Shape> = Readonly<{ [K in keyof S]: z.output<S[K]> }>;

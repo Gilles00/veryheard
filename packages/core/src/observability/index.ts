@@ -123,3 +123,40 @@ export function scrubBreadcrumb<T extends object>(crumb: T): T {
   delete c['data'];
   return clean(c) as T;
 }
+
+// A DSN on Sentry's US ingest host (D-182): `https://<public key>@o<org id>.ingest.us.sentry.io/<project id>`.
+export const SENTRY_DSN = /^https:\/\/[0-9a-f]{32}@(o\d+\.ingest\.us\.sentry\.io)\/\d+$/;
+
+/** The origin events go to (for the CSP's `connect-src`), or `undefined` when the DSN is unset or not a US DSN. */
+export function sentryIngestOrigin(dsn: string | undefined): string | undefined {
+  const host = dsn ? SENTRY_DSN.exec(dsn)?.[1] : undefined;
+  return host ? `https://${host}` : undefined;
+}
+
+/**
+ * `Sentry.init` options shared by the browser, server and edge runtimes of every web app (observability.md §1): errors
+ * only (no tracing, replay or logs), nothing collected that could hold personal data, and the scrubbers above on every
+ * event and breadcrumb. Each Vercel environment that should report sets the DSN; only Production does for now.
+ */
+export function sentryOptions(dsn: string) {
+  return {
+    dsn,
+    environment: process.env.NODE_ENV === 'production' ? 'production' : 'development',
+    tracesSampleRate: 0,
+    dataCollection: {
+      userInfo: false,
+      cookies: false,
+      httpHeaders: { request: { allow: [...HEADER_ALLOW] }, response: false },
+      httpBodies: [],
+      urlQueryParams: false,
+      graphQL: { document: false, variables: false },
+      genAI: { inputs: false, outputs: false },
+      mcp: { inputs: false, outputs: false },
+      databaseQueryData: false,
+      queues: false,
+      stackFrameVariables: false,
+    },
+    beforeSend: scrubEvent,
+    beforeBreadcrumb: scrubBreadcrumb,
+  };
+}

@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
-import { defineEnv, EnvError, origin, PUBLIC_NAMES, publishableKey, text, turnstileSiteKey, url } from './index.ts';
+import {
+  defineEnv,
+  EnvError,
+  origin,
+  PUBLIC_NAMES,
+  publishableKey,
+  sentryDsn,
+  text,
+  turnstileSiteKey,
+  url,
+} from './index.ts';
 
 const env = defineEnv({
   server: { API_BASE_URL: origin(), SECRET: text() },
@@ -146,6 +156,27 @@ describe('turnstileSiteKey', () => {
       'xx00000000000000000000AA',
     ]) {
       expect(turnstileSiteKey().safeParse(value).success).toBe(false);
+    }
+  });
+});
+
+describe('sentryDsn', () => {
+  const dsn = `https://${'0123456789abcdef'.repeat(2)}@o4500000000000001.ingest.us.sentry.io/4500000000000002`;
+
+  it('accepts a US DSN, and treats unset or blank as off', () => {
+    expect(sentryDsn().parse(dsn)).toBe(dsn);
+    expect(sentryDsn().parse(undefined)).toBeUndefined();
+    expect(sentryDsn().parse(' ')).toBeUndefined();
+  });
+
+  it('refuses another region, another host and anything else', () => {
+    for (const value of [
+      dsn.replace('.us.', '.de.'),
+      dsn.replace('ingest.us.sentry.io', 'evil.example'),
+      'sentry',
+      `${dsn}/`,
+    ]) {
+      expect(sentryDsn().safeParse(value).success).toBe(false);
     }
   });
 });
