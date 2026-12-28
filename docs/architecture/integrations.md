@@ -33,8 +33,7 @@ Details: `docs/features/maps-and-location/README.md`, `docs/delivery/runbooks/go
 
 ## Cloudflare (D-120)
 
-DNS + DNSSEC + CAA for `veryheard.com` (Vercel hosts DNS-only); Turnstile (site keys per app and
-environment; secret in Django and in Supabase Auth's CAPTCHA settings); Access for the console; R2 bucket
+DNS + DNSSEC + CAA for `veryheard.com` (Vercel hosts DNS-only); Turnstile (one widget per environment, D-238; secret in Django and in Supabase Auth's CAPTCHA settings); Access for the console; R2 bucket
 `veryheard-backups-<env>` (encrypted, object lock, lifecycle 35 days daily / 12 months monthly); Email Routing
 for role addresses; SPF/DKIM/DMARC/MTA-STS records. Runbook: `docs/delivery/runbooks/cloudflare.md`.
 

@@ -53,7 +53,7 @@ Region: Supabase `eu-west-1` (Ireland); Vercel Functions `dub1` (Dublin) (D-125,
 | `INTERNAL_JOBS_HMAC_SECRET`, `INTERNAL_JOBS_HMAC_SECRET_PREVIOUS` | API + Vault (for `pg_net`) | Yes | 32+ characters; the previous one is set only during a rotation (dual-key) |
 | `RATE_LIMIT_SUBJECT_PEPPER` | API | Yes | 32+ characters; HMAC key for personal-data throttle subjects (IP, IP prefix; D-199, D-202); rotating it starts every count again |
 | `CRON_SECRET` | API (Vercel Cron) | Yes | Vercel-managed |
-| `TURNSTILE_SITE_KEY_*` / `TURNSTILE_SECRET_KEY` | web apps, Flutter / API, Supabase Auth settings | Secret yes | Per app and environment |
+| `TURNSTILE_SITE_KEY_*` / `TURNSTILE_SECRET_KEY` | web apps, Flutter / API, Supabase Auth settings | Secret yes | One widget per environment, the same key in every app of it (D-238); Cloudflare's test keys in development and CI |
 | `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_API_VERSION` | API / workspace / edge `webhook-ingest` | Secret, webhook yes | Test keys until the company's Stripe account is live (D-140) |
 | `GOOGLE_MAPS_SERVER_KEY` / `GOOGLE_MAPS_BROWSER_KEY` / Android, iOS keys | API / web / Flutter | Server yes; others restricted | D-119 |
 | `AI_<PROVIDER>_API_KEY` (one per approved provider) | API | Yes | D-121 |

@@ -14,6 +14,7 @@
 | `google-maps.md` | Keys, restrictions, quotas, budgets |
 | `mobile-releases.md` | Flavours, signing, TestFlight and Play, store listings, version gate |
 | `secrets-and-rotation.md` | Secret inventory, owners, rotation steps |
+| `observability.md` | The uptime monitor and the ones waiting (D-237), renewals (security.txt) |
 | `incident-response.md` | Severity, first steps per alert, personal-data breach |
 | `backups-and-restore.md` | PITR, R2 backups, restore drill |
 | `code-review.md` | The review loop with the `reviewer` and `security-reviewer` subagents (D-168, D-191) |
