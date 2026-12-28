@@ -1,6 +1,6 @@
 # Vercel
 
-## Projects (one Vercel team, Pro plan)
+## Projects (one Vercel team, Hobby plan, D-230)
 
 | Project | Root directory | Framework | Domains |
 |---|---|---|---|
@@ -52,9 +52,75 @@
   and server-side data scrubbing, as a second line behind the apps' own scrubber.
 - Cron (API project): `GET /internal/jobs/<queue>` every 5 minutes as the consumer safety net (`CRON_SECRET`).
 
-## Firewall (each project)
+## Firewall (each project, M0.9c)
 
-- Bot protection on the web apps; custom rules: rate-limit `/v1/public/*`, auth-adjacent routes and AI turns per IP;
-  block `/internal/*` except from Supabase and Vercel Cron where possible (the HMAC signature is the real control).
-- Attack Challenge Mode is the emergency switch during an attack (`incident-response.md`).
-- No external reverse proxy in front of Vercel hosts (Cloudflare records are DNS-only), except the console (D-120).
+Gordon applies these in each project's **Firewall → Rules** (or `vercel firewall …`, then `vercel firewall publish`)
+and writes the date under *Applied*. Each rule starts as **Log** for a week of real traffic, then gets the action in
+the table. The application's own checks stay the real controls: the HMAC signature on `/internal/*`, Django's
+throttles, Turnstile and Supabase Auth's rate limits. No external reverse proxy sits in front of Vercel hosts
+(Cloudflare records are DNS-only), except the console (D-120).
+
+**What Hobby allows** (Vercel docs, checked 2026-12-29): 3 custom rules per project, of which at most **1** is a rate
+limit; rate limits count per IP or JA4 digest in a fixed window of 10 s to 10 min, with 1,000,000 allowed requests
+included; 10 IP blocks; **no** IP bypass rules, persistent actions, OWASP core ruleset or bot conditions (those need
+Pro or Priority projects). Bot Protection (Log or Challenge) and AI Bots (Log or Deny) managed rulesets are on every
+plan; Bot Protection lets verified bots through (Googlebot, `sentry-uptime-monitoring-bot` …). Rate-limit counters
+are per Vercel region. Supabase's outgoing addresses are not fixed, so no rule can allow "only Supabase".
+
+**A limit the API edge cannot see past**: the web apps forward browser calls to the API from their own functions
+(`packages/core/src/api/forward.ts`), so on `veryheard-api` every web user shares the web functions' addresses.
+Per-IP limits for browsers therefore sit on the web projects, where the address is the person's; the API project's
+limit is for direct callers (the mobile apps, scripts) and is set high enough for the forwarded traffic.
+
+Auth-adjacent paths (the rate-limit rules' **paths**): `/v1/public/` (starts with), `/v1/me/security`,
+`/v1/me/recovery`, `/v1/me/password`, `/v1/sign-up/`, `/v1/invitations/accept`, `/v1/claims`, `/v1/widget/sessions`
+(each starts with), and `/v1/ai/sessions/` with `/turns` at the end (expression `^/v1/ai/sessions/[^/]+/turns$`).
+Sign-in itself goes to Supabase Auth, not to Vercel; its limits live in `supabase.md`.
+
+### `veryheard-api`
+
+| # | Rule | Conditions | Action |
+|---|---|---|---|
+| 1 | `internal-unsigned` | Request Path starts with `/internal/` AND Request Header `x-vh-signature` does not exist AND Request Header `authorization` does not exist | Deny |
+| 2 | `unknown-paths` | Request Path does not start with `/v1/` AND does not start with `/internal/` AND does not equal `/.well-known/security.txt` | Deny |
+| 3 | `rate-auth-public` | Any auth-adjacent path above; key IP; window 60 s; limit 300 | Rate limit (429) |
+
+Bot Protection **Off** and AI Bots **Off**: every caller is a program (the apps, `pg_net`, Vercel Cron, Sentry
+Uptime), and a JavaScript challenge would break them. Rule 1 keeps unsigned noise off the function (both real callers
+always send one of the two headers, `docs/contracts/http/internal.md`); it is not a control, since anyone can send a
+header. Rule 2 answers scanners (`/wp-admin`, `/.env` …) before a function starts.
+
+### `veryheard-customer` and `veryheard-workspace`
+
+| # | Rule | Conditions | Action |
+|---|---|---|---|
+| 1 | `security-txt` | Request Path equals `/.well-known/security.txt` | Bypass (first, so Bot Protection does not challenge tools that read it) |
+| 2 | `scanner-probes` | Request Path matches `(?i)(\.(env\|git\|php\|bak\|sql\|ini)$\|/wp-(admin\|login\|content)\|/\.git/)` | Deny |
+| 3 | `rate-auth-public` | Any auth-adjacent path above; key IP; window 60 s; limit 60 | Rate limit (429) |
+
+Bot Protection **Challenge** (Log for the first week); AI Bots: AI Crawlers **Deny**, AI Assistants **Off** (people
+asking an assistant about a public company page still get an answer). The same-origin `/v1` route is called by the
+page's own scripts, which already passed any challenge.
+
+### `veryheard-console`
+
+| # | Rule | Conditions | Action |
+|---|---|---|---|
+| 1 | `access-only` | Environment equals Production AND Request Header `cf-access-jwt-assertion` does not exist | Deny |
+
+Cloudflare Access (D-120) adds `Cf-Access-Jwt-Assertion` to every request it lets through, so this turns away
+requests that reach the production `*.vercel.app` URL around Access. A header can be forged, so the console's own
+sign-in and two-step check stay the control. Bot Protection **Off**: Cloudflare proxies the console, and Vercel's
+ruleset does not work behind a reverse proxy.
+
+### Emergencies
+
+**Attack Challenge Mode** (every plan) is the switch during an attack (`incident-response.md`); turning it on
+challenges every visitor but verified bots, so on `veryheard-api` it also stops the mobile apps and the job calls.
+On Hobby a bad address is blocked by hand in **IP Blocking** (10 entries per project).
+
+### Applied
+
+| Date | Project | Rules | By |
+|---|---|---|---|
+| — | all four | Waiting: no production domain resolves yet (2026-12-29); apply once `cloudflare.md`'s records are in | Gordon |
