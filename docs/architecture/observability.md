@@ -11,7 +11,7 @@ What we log, measure and alert on, without collecting personal data we do not ne
 | Traces | OpenTelemetry in Django (HTTP, DB, outbound providers, AI routes) | Sample 10 % **DEFAULT**, 100 % on errors |
 | Web traces and logs | Sentry in the three web apps (D-236) | Traces 10 % in production, 100 % in development, spans scrubbed; Sentry Logs gets warning and error console lines only, redacted |
 | Metrics | SQL rollups for product metrics (`docs/features/reporting/README.md`); platform metrics from logs | Aggregates only |
-| Uptime | Sentry Uptime monitors (D-233) on every host and `GET /v1/health` (DB reachable, queues readable, JWKS fresh); production hosts only while D-230 keeps the apps off staging | Every minute from 3 regions where the plan allows; alerts by email to Gordon until Q-041 |
+| Uptime | One Sentry Uptime monitor (D-233, D-237) on production `GET /v1/health` (DB reachable, queues readable, JWKS fresh); the web hosts and staging wait (`docs/delivery/runbooks/observability.md`) | Every minute, from Sentry's regions in turn; alerts by email to Gordon until Q-041 |
 | Audit | `audit.*` tables and `case_events` | Not logs: business records with their own retention |
 | Security events | `private.security_events`, Supabase Auth logs, Vercel Firewall logs, rate-limit hits | Per person and per IP prefix; feed §3a |
 

@@ -13,6 +13,7 @@
 
 | Alert | First steps |
 |---|---|
+| Uptime: API health failing | The issue names the failing component (`db`, `queues`, `jwks`): Supabase status and `/v1/health` by hand; recent deploy? → instant rollback. Monitor settings: `observability.md` › Uptime monitors |
 | API 5xx spike | Vercel logs by route; recent deploy? → instant rollback; DB health in Supabase |
 | Queue age / dead letters | Console S07; consumer logs; provider status; retry after fix |
 | Escalation job failed | `cron.job_run_details`; run `private.run_escalations(now())` manually through the guard on dev to reproduce |
