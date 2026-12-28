@@ -1,6 +1,19 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { redact, scrubBreadcrumb, scrubEvent, sentryIngestOrigin, sentryOptions, stripUrl } from './index.ts';
+import {
+  maskAttribute,
+  redact,
+  scrubBreadcrumb,
+  scrubEvent,
+  scrubLog,
+  scrubRecordingEvent,
+  sentryBrowserOptions,
+  sentryIngestOrigin,
+  sentryOptions,
+  sentryReplayOptions,
+  sentryServerOptions,
+  stripUrl,
+} from './index.ts';
 
 // A made-up JWT, built at run time so secret scanners do not take it for a real one.
 const JWT = ['eyJ' + 'hbGciOiJIUzI1NiJ9', 'eyJzdWIiOiIxMjMifQ', 'c2lnbmF0dXJl'].join('.');
@@ -147,12 +160,16 @@ describe('sentryIngestOrigin', () => {
 });
 
 describe('sentryOptions', () => {
-  it('sends errors only, collects nothing personal and scrubs every event', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('collects nothing personal and scrubs every event, transaction, breadcrumb and log', () => {
     const options = sentryOptions(DSN);
-    expect(options).not.toHaveProperty('tracesSampleRate');
-    expect(options.tracePropagationTargets).toEqual([]);
     expect(options.beforeSend).toBe(scrubEvent);
+    expect(options.beforeSendTransaction).toBe(scrubEvent);
     expect(options.beforeBreadcrumb).toBe(scrubBreadcrumb);
+    expect(options.beforeSendLog).toBe(scrubLog);
     expect(options.dataCollection).toMatchObject({
       userInfo: false,
       cookies: false,
@@ -162,7 +179,112 @@ describe('sentryOptions', () => {
       httpHeaders: { response: false },
     });
     expect(options.dataCollection.httpHeaders.request.allow).not.toContain('authorization');
-    expect(options).not.toHaveProperty('replaysSessionSampleRate');
-    expect(options).not.toHaveProperty('enableLogs');
+  });
+
+  it('samples 10 % of traces in production and every trace in development (D-236)', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    expect(sentryOptions(DSN)).toMatchObject({ environment: 'production', tracesSampleRate: 0.1 });
+    vi.stubEnv('NODE_ENV', 'development');
+    expect(sentryOptions(DSN)).toMatchObject({ environment: 'development', tracesSampleRate: 1 });
+  });
+
+  it('propagates no trace headers from the server, and keeps a replay only on an error in the browser', () => {
+    expect(sentryServerOptions(DSN).tracePropagationTargets).toEqual([]);
+    const browser = sentryBrowserOptions(DSN);
+    expect(browser).not.toHaveProperty('tracePropagationTargets');
+    expect(browser).toMatchObject({ replaysSessionSampleRate: 0, replaysOnErrorSampleRate: 1 });
+    expect(sentryServerOptions(DSN)).not.toHaveProperty('replaysOnErrorSampleRate');
+  });
+});
+
+describe('scrubEvent on transactions', () => {
+  it('redacts span descriptions and drops sensitive span data', () => {
+    const out = scrubEvent({
+      transaction: '/cases',
+      spans: [
+        {
+          op: 'http.client',
+          description: 'GET https://api.veryheard.com/v1/me?email=ada@example.com',
+          data: { query: 'x', 'http.method': 'GET' },
+        },
+      ],
+    });
+    expect(out.spans[0]).toEqual({
+      op: 'http.client',
+      description: 'GET https://api.veryheard.com/v1/me',
+      data: { 'http.method': 'GET' },
+    });
+  });
+});
+
+describe('scrubLog (D-236)', () => {
+  it('drops info and debug lines', () => {
+    for (const level of ['trace', 'debug', 'info']) expect(scrubLog({ level, message: 'hello' })).toBeNull();
+  });
+
+  it('keeps warnings and errors, redacted, with only the user id and no sensitive attribute', () => {
+    const out = scrubLog({
+      level: 'error',
+      message: 'failed for ada@example.com',
+      attributes: {
+        'user.id': 'u-1',
+        'user.email': 'ada@example.com',
+        'user.name': 'Ada',
+        'http.query': 'code=1',
+        'sentry.release': 'abc',
+        note: 'call 0700123456',
+      },
+    });
+    expect(out).toEqual({
+      level: 'error',
+      message: 'failed for [email]',
+      attributes: { 'user.id': 'u-1', 'sentry.release': 'abc', note: 'call [number]' },
+    });
+  });
+});
+
+describe('replay (D-236)', () => {
+  it('masks all text, inputs and media and records no network detail', () => {
+    expect(sentryReplayOptions()).toMatchObject({
+      maskAllText: true,
+      maskAllInputs: true,
+      blockAllMedia: true,
+      networkDetailAllowUrls: [],
+      networkCaptureBodies: false,
+      networkRequestHeaders: [],
+      networkResponseHeaders: [],
+    });
+  });
+
+  it('masks text attributes, strips URL attributes and redacts the rest', () => {
+    expect(maskAttribute('title', 'Order for Ada')).toBe('***');
+    expect(maskAttribute('aria-label', 'Reply to ada@example.com')).toBe('***');
+    expect(maskAttribute('placeholder', '')).toBe('');
+    expect(maskAttribute('href', '/auth/callback?code=abc#access_token=x')).toBe('/auth/callback');
+    expect(maskAttribute('data-id', 'ada@example.com')).toBe('[email]');
+    expect(maskAttribute('class', 'btn primary')).toBe('btn primary');
+  });
+
+  it("redacts the SDK's own recording events", () => {
+    const event = {
+      type: 5,
+      timestamp: 1,
+      data: {
+        tag: 'performanceSpan',
+        payload: {
+          op: 'navigation.push',
+          description: 'https://work.veryheard.com/cases?q=ada@example.com',
+          data: { body: 'x' },
+        },
+      },
+    };
+    expect(scrubRecordingEvent(event)).toEqual({
+      type: 5,
+      timestamp: 1,
+      data: {
+        tag: 'performanceSpan',
+        payload: { op: 'navigation.push', description: 'https://work.veryheard.com/cases', data: {} },
+      },
+    });
   });
 });

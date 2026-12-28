@@ -102,7 +102,7 @@ function cleanFrames(exception: unknown): void {
   }
 }
 
-/** `beforeSend`: the event with personal data removed (D-207). */
+/** `beforeSend` and `beforeSendTransaction`: the event with personal data removed (D-207); spans too (D-236). */
 export function scrubEvent<T extends object>(event: T): T {
   const e = event as Json;
   if (isObject(e['request'])) e['request'] = cleanRequest(e['request']);
@@ -111,7 +111,17 @@ export function scrubEvent<T extends object>(event: T): T {
   cleanFrames(e['exception']);
   const crumbs: unknown = e['breadcrumbs'];
   if (Array.isArray(crumbs)) e['breadcrumbs'] = crumbs.map((c: unknown) => (isObject(c) ? scrubBreadcrumb(c) : c));
-  for (const key of ['exception', 'breadcrumbs', 'logentry', 'message', 'extra', 'contexts', 'tags', 'transaction']) {
+  for (const key of [
+    'exception',
+    'breadcrumbs',
+    'logentry',
+    'message',
+    'extra',
+    'contexts',
+    'tags',
+    'transaction',
+    'spans',
+  ]) {
     if (key in e) e[key] = clean(e[key]);
   }
   return event;
@@ -133,17 +143,80 @@ export function sentryIngestOrigin(dsn: string | undefined): string | undefined 
   return host ? `https://${host}` : undefined;
 }
 
+// Log attributes Sentry may add from its scope; only `user.id` is kept (D-236).
+const USER_ATTRIBUTE = /^user\.(?!id$)/;
+const LOG_LEVELS = new Set(['warn', 'error', 'fatal', 'critical']);
+
+/** `beforeSendLog`: warnings and errors only, the message redacted, personal attributes dropped (D-236). */
+export function scrubLog<T extends { level: string; message: unknown; attributes?: Record<string, unknown> }>(
+  log: T,
+): T | null {
+  if (!LOG_LEVELS.has(log.level)) return null;
+  const attributes: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(log.attributes ?? {})) {
+    const last = key.toLowerCase().split('.').pop() ?? '';
+    if (USER_ATTRIBUTE.test(key) || SENSITIVE_KEYS.has(last)) continue;
+    attributes[key] = clean(value);
+  }
+  return { ...log, message: typeof log.message === 'string' ? redact(log.message) : clean(log.message), attributes };
+}
+
+// Element attributes the recorder keeps even with all text masked (D-236): text-bearing ones are masked, URL-bearing
+// ones lose their query string and fragment, the rest are redacted.
+const TEXT_ATTRIBUTES = new Set([
+  'title',
+  'alt',
+  'placeholder',
+  'value',
+  'aria-label',
+  'aria-description',
+  'aria-valuetext',
+]);
+const URL_ATTRIBUTES = new Set(['href', 'src', 'action', 'formaction', 'srcset', 'poster', 'data-href']);
+
+/** Replay's `maskAttributeFn`. */
+export function maskAttribute(key: string, value: string): string {
+  const name = key.toLowerCase();
+  if (TEXT_ATTRIBUTES.has(name)) return value === '' ? '' : '***';
+  if (URL_ATTRIBUTES.has(name)) return stripUrl(value);
+  return redact(value);
+}
+
+/** Replay's `beforeAddRecordingEvent`: the SDK's own events (navigation, network, breadcrumbs) redacted (D-236). */
+export function scrubRecordingEvent<T extends object>(event: T): T {
+  return clean(event) as T;
+}
+
 /**
- * `Sentry.init` options shared by the browser, server and edge runtimes of every web app (observability.md §1): errors
- * only (no tracing, replay or logs), nothing collected that could hold personal data, and the scrubbers above on every
- * event and breadcrumb. Each Vercel environment that should report sets the DSN; only Production does for now.
+ * Options of `replayIntegration` (D-236): recorded only to explain an error, with every piece of text, input and media
+ * hidden and no network detail.
+ */
+export function sentryReplayOptions() {
+  return {
+    maskAllText: true,
+    maskAllInputs: true,
+    blockAllMedia: true,
+    networkDetailAllowUrls: [] as string[],
+    networkCaptureBodies: false,
+    networkRequestHeaders: [] as string[],
+    networkResponseHeaders: [] as string[],
+    maskAttributeFn: maskAttribute,
+    beforeAddRecordingEvent: scrubRecordingEvent,
+  };
+}
+
+/**
+ * `Sentry.init` options shared by the browser, server and edge runtimes of every web app (observability.md §1, D-236):
+ * errors, traces (10 % in production) and warning and error logs, nothing collected that could hold personal data, and
+ * the scrubbers above on every event, transaction, breadcrumb and log. Each Vercel environment that should report sets
+ * the DSN; only Production does for now.
  */
 export function sentryOptions(dsn: string) {
+  const production = process.env.NODE_ENV === 'production';
   return {
     dsn,
-    environment: process.env.NODE_ENV === 'production' ? 'production' : 'development',
-    // No `tracesSampleRate`: tracing stays off, and no request carries Sentry's trace headers.
-    tracePropagationTargets: [],
+    environment: production ? 'production' : 'development',
+    tracesSampleRate: production ? 0.1 : 1,
     dataCollection: {
       userInfo: false,
       cookies: false,
@@ -158,6 +231,21 @@ export function sentryOptions(dsn: string) {
       stackFrameVariables: false,
     },
     beforeSend: scrubEvent,
+    beforeSendTransaction: scrubEvent,
     beforeBreadcrumb: scrubBreadcrumb,
+    beforeSendLog: scrubLog,
   };
+}
+
+/** Server and edge: no outgoing request carries Sentry's trace headers. */
+export function sentryServerOptions(dsn: string) {
+  return { ...sentryOptions(dsn), tracePropagationTargets: [] as string[] };
+}
+
+/**
+ * Browser: trace headers go to the page's own origin only (the SDK's default; the API route forwards an allow-list of
+ * headers), and a replay is kept only when an error is captured (D-236).
+ */
+export function sentryBrowserOptions(dsn: string) {
+  return { ...sentryOptions(dsn), replaysSessionSampleRate: 0, replaysOnErrorSampleRate: 1 };
 }
