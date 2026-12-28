@@ -20,11 +20,11 @@ export function sentryBuildOptions(source: Readonly<Record<string, string | unde
     silent: !source['CI'],
     release: { ...(set('name', 'SENTRY_RELEASE') as { name?: string }), create: upload, finalize: upload },
     sourcemaps: { disable: !upload, delete: true },
-    // Errors only: tracing, replay and server dependency instrumentation are left out of the build.
+    // Tracing and replay stay in the build (D-236); server dependency instrumentation, the replay of iframes and shadow
+    // DOM, and the replay compression worker (it would need a `blob:` worker in the CSP) are left out.
     buildTimeInstrumentation: false,
     bundleSizeOptimizations: {
       excludeDebugStatements: true,
-      excludeTracing: true,
       excludeReplayIframe: true,
       excludeReplayShadowDom: true,
       excludeReplayWorker: true,

@@ -24,10 +24,15 @@ describe('sentryBuildOptions', () => {
     expect(options).toMatchObject({ org: 'veryheard', project: 'veryheard-customer', silent: false });
   });
 
-  it('never sends plugin telemetry and leaves tracing and replay out of the build', () => {
+  it('never sends plugin telemetry and keeps tracing and replay, without iframes, shadow DOM or the worker', () => {
     const options = sentryBuildOptions({});
     expect(options.telemetry).toBe(false);
     expect(options.buildTimeInstrumentation).toBe(false);
-    expect(options.bundleSizeOptimizations).toMatchObject({ excludeTracing: true, excludeReplayWorker: true });
+    expect(options.bundleSizeOptimizations).toMatchObject({
+      excludeReplayIframe: true,
+      excludeReplayShadowDom: true,
+      excludeReplayWorker: true,
+    });
+    expect(options.bundleSizeOptimizations).not.toHaveProperty('excludeTracing');
   });
 });
