@@ -181,11 +181,13 @@ const MASKED_ATTRIBUTES = [
 ];
 
 // Elements replay leaves out entirely (its `block`; D-236). The recorder keeps `href` and `src` as absolute URLs before
-// any masking runs, so links that can carry personal data are not recorded: mail and phone links, and any link with a
-// query string or fragment. Other links carry ids only (D-236).
+// any masking runs, so links that can carry personal data are not recorded: mail, phone, SMS and WhatsApp links
+// (matched case-insensitively), and any link with a query string or fragment. Other links carry ids only (D-236).
 const BLOCKED_SELECTORS = [
-  'a[href^="mailto:"]',
-  'a[href^="tel:"]',
+  'a[href^="mailto:" i]',
+  'a[href^="tel:" i]',
+  'a[href^="sms:" i]',
+  'a[href*="wa.me/" i]',
   'a[href*="?"]',
   'a[href*="#"]',
   'area[href*="?"]',

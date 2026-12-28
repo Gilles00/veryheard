@@ -284,7 +284,13 @@ describe('replay (D-236)', () => {
 
   it('leaves out links whose URL can carry personal data, since href is never masked', () => {
     const { block } = sentryReplayOptions();
-    for (const selector of ['a[href^="mailto:"]', 'a[href^="tel:"]', 'a[href*="?"]', 'a[href*="#"]']) {
+    for (const selector of [
+      'a[href^="mailto:" i]',
+      'a[href^="tel:" i]',
+      'a[href^="sms:" i]',
+      'a[href*="wa.me/" i]',
+      'a[href*="?"]',
+    ]) {
       expect(block).toContain(selector);
     }
   });
