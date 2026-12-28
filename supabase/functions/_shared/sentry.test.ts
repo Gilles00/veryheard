@@ -2,7 +2,15 @@
 // password or later message line leaves, only US DSNs are used, and sending is limited, bounded and never throws.
 
 import assert from 'node:assert/strict';
-import { exceptionMessage, type FetchLike, parseDsn, redact, type SentryOptions, sentryReporter } from './sentry.ts';
+import {
+  exceptionMessage,
+  type FetchLike,
+  parseDsn,
+  redact,
+  SENSITIVE_KEYS,
+  type SentryOptions,
+  sentryReporter,
+} from './sentry.ts';
 
 // Fixtures are built from parts, as in packages/core's tests, so secret scanners do not flag them.
 const KEY = '0'.repeat(32);
@@ -167,4 +175,37 @@ Deno.test('a failing, rejecting or slow send is swallowed', async () => {
   const started = Date.now();
   await aborted({ name: 'internal' });
   assert.ok(Date.now() - started < 3000);
+});
+
+Deno.test('different routes, codes or statuses in one minute are different errors, all sent', async () => {
+  const { report, sent } = setup();
+  await report({ name: 'db_error', context: { route: 'stripe', code: '08006' } });
+  await report({ name: 'db_error', context: { route: 'stripe', code: '57014' } });
+  await report({ name: 'db_error', context: { route: 'meta', code: '08006' } });
+  await report({ name: 'brevo_failed', context: { action: 'signup', status: 401 } });
+  await report({ name: 'brevo_failed', context: { action: 'signup', status: 502 } });
+  assert.equal(sent.length, 5);
+});
+
+Deno.test('line fields that can hold personal data are dropped; an SQLSTATE code stays', async () => {
+  const { report, events } = setup();
+  await report({ name: 'db_error', context: { code: '08006', email: EMAIL, Token: 'x', body: 'hello' } });
+  assert.deepEqual(events()[0]!.extra, { code: '08006', repeats_held_back: 0 });
+});
+
+Deno.test("the dropped keys are packages/core's SENSITIVE_KEYS without code", async () => {
+  const source = await Deno.readTextFile(new URL('../../../packages/core/src/observability/index.ts', import.meta.url));
+  const block = /const SENSITIVE_KEYS = new Set\(\[([\s\S]*?)\]\)/.exec(source)?.[1] ?? '';
+  const core = [...block.matchAll(/'([^']+)'/g)].map((m) => m[1]!).filter((key) => key !== 'code');
+  assert.ok(core.length > 20);
+  assert.deepEqual([...SENSITIVE_KEYS].sort(), core.sort());
+});
+
+Deno.test("the redaction patterns are packages/core's", async () => {
+  const source = await Deno.readTextFile(new URL('../../../packages/core/src/observability/index.ts', import.meta.url));
+  const own = await Deno.readTextFile(new URL('./sentry.ts', import.meta.url));
+  const patterns = (text: string) =>
+    /const PATTERNS: \[RegExp, string\]\[\] = \[([\s\S]*?)\n\];/.exec(text)?.[1]?.trim();
+  assert.ok(patterns(own));
+  assert.equal(patterns(own), patterns(source));
 });

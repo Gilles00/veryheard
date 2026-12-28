@@ -151,6 +151,12 @@ Deno.test('database failures map to 400, 503 or 500 and log only a code', async 
   }
 });
 
+Deno.test('two different database failures in one minute are both logged', async () => {
+  const { handler, logs } = setup(fakeDb([{ code: '08006' }, { code: '57014' }, { code: '57014' }]));
+  for (let i = 0; i < 3; i++) await handler(await stripeRequest(EVENT));
+  assert.deepEqual(logs.map((l) => l.code), ['08006', '57014']);
+});
+
 Deno.test('a crash is 500 and one error line carrying the exception, for Sentry', async () => {
   const { handler, logs, errors } = setup();
   const broken = {

@@ -36,8 +36,9 @@ names follow what the API's structlog pipeline writes.
 names, message or note text, AI prompts or output, tokens, codes, passwords, keys, IP addresses, connection strings.
 Every logger drops fields with these names (`authorization`, `cookie`, `token`, `password`, `secret`, `email`, `phone`,
 `body`, `text`, `content`, `prompt`, `code`, `otp`, `query`, `ip` …) and redacts emails, JWTs, bearer tokens, URL
-query strings and digit runs of six or more in what is left (the edge functions use fixed values only and keep
-`code` for an SQLSTATE). Error lines become Sentry events, one per error per minute (D-208, D-209). Vercel log drains
+query strings, connection-string credentials and digit runs of six or more in what is left (the edge functions use fixed values only and keep
+`code` for an SQLSTATE). Error lines become Sentry events, one per error per minute, where the error is its `event` with its `route`,
+`action`, `code` and `status` (D-208, D-209). Vercel log drains
 are **not used** until a log processor is approved and listed as a sub-processor.
 
 Log retention and access: application logs 30 days, Auth logs 90 days (privacy inventory); readable by Gordon and,

@@ -114,7 +114,13 @@ export function createHandler(deps: Deps): (req: Request) => Promise<Response> {
     } catch (error) {
       const failure = classifyDbError(error);
       // Only the code: the database's message can quote the row (D-207). 400 is the sender's data, not our fault.
-      note(route, 'db_error', { code: failure.code, ...(failure.status === 400 ? {} : { level: 'error' }) });
+      // Keyed by code too, so a second, different database failure in the minute is not held back (D-209).
+      limited(`${route}:db_error:${failure.code}`, {
+        route,
+        event: 'db_error',
+        code: failure.code,
+        ...(failure.status === 400 ? {} : { level: 'error' }),
+      });
       return empty(failure.status);
     }
     return Response.json({ received: true });

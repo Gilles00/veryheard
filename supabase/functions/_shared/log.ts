@@ -33,10 +33,18 @@ export const inBackground: Background = (work) => edgeRuntime ? edgeRuntime.wait
 
 /** The functions' logger: one JSON line on stdout with the fields every runtime shares (observability.md §1a); error lines also go to Sentry, sent after the answer. */
 export function jsonLog(report: Reporter | null, background: Background = inBackground, write = console.log): Log {
+  // Called from the handlers' catch blocks, so it never throws: a failure here must not change a function's answer.
   return (line, error) => {
-    write(JSON.stringify({ timestamp: new Date().toISOString(), ...line }));
-    if (report !== null && line.level === 'error') {
+    try {
+      write(JSON.stringify({ timestamp: new Date().toISOString(), ...line }));
+    } catch {
+      // stdout unavailable: nothing else to try
+    }
+    if (report === null || line.level !== 'error') return;
+    try {
       background(report({ name: String(line.event ?? 'error'), error, context: line }));
+    } catch {
+      // EdgeRuntime.waitUntil can refuse work while the worker shuts down; the event is dropped
     }
   };
 }

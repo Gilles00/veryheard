@@ -108,6 +108,8 @@ jobs:
               - 'supabase/functions/**'
               # A Deno test keeps webhook-ingest's copy of the CA equal to the API's (D-206).
               - 'apps/api/veryheard/certs/**'
+              # A Deno test keeps the Sentry sender's redaction and dropped keys equal to core's (D-233).
+              - 'packages/core/src/observability/index.ts'
             api:
               - 'apps/api/**'
               - 'supabase/migrations/**'

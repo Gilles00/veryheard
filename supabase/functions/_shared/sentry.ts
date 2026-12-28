@@ -94,9 +94,45 @@ export function stackFrames(error: unknown): Frame[] {
   return frames.reverse();
 }
 
+// packages/core's SENSITIVE_KEYS without `code`, which here is an SQLSTATE (a test keeps the two lists in step). A line
+// field with one of these names never reaches Sentry, even though today's lines hold fixed vocabulary only (D-208).
+export const SENSITIVE_KEYS = new Set([
+  'authorization',
+  'cookie',
+  'cookies',
+  'set-cookie',
+  'token',
+  'access_token',
+  'refresh_token',
+  'id_token',
+  'jwt',
+  'password',
+  'secret',
+  'api_key',
+  'apikey',
+  'email',
+  'phone',
+  'body',
+  'text',
+  'content',
+  'prompt',
+  'completion',
+  'otp',
+  'claims',
+  'query',
+  'query_string',
+  'card',
+  'ip',
+  'ip_address',
+  'env',
+  'vars',
+]);
+
 function cleanContext(context: Context): Context {
   const out: Context = {};
-  for (const [key, value] of Object.entries(context)) out[key] = typeof value === 'string' ? redact(value) : value;
+  for (const [key, value] of Object.entries(context)) {
+    if (!SENSITIVE_KEYS.has(key.toLowerCase())) out[key] = typeof value === 'string' ? redact(value) : value;
+  }
   return out;
 }
 
@@ -123,15 +159,22 @@ export function buildEvent(o: SentryOptions, capture: Capture, held: number): Re
   return event;
 }
 
-// D-209: an error's key is its name, plus, for a crash, the exception's type and the innermost frame in our code.
+// The line's fields that name what failed (D-209's "object names"): a different route, action, SQLSTATE or provider
+// status is a different error, so one outage cannot hide another.
+const KEY_FIELDS = ['route', 'action', 'code', 'status'];
+
+// D-209: an error's key is its name and those fields, plus, for a crash, the exception's type and the innermost frame
+// in our code.
 function eventKey(capture: Capture): string {
-  if (capture.error === undefined) return capture.name;
+  const fields = KEY_FIELDS.map((field) => capture.context?.[field] ?? '').join(':');
+  if (capture.error === undefined) return `${capture.name}:${fields}`;
   const inner = stackFrames(capture.error).findLast((f) => f.in_app);
-  return `${capture.name}:${errorType(capture.error)}:${inner ? `${inner.filename}:${inner.lineno}` : ''}`;
+  return `${capture.name}:${fields}:${errorType(capture.error)}:${inner ? `${inner.filename}:${inner.lineno}` : ''}`;
 }
 
 const WINDOW_SECONDS = 60;
 const TIMEOUT_MS = 2000;
+const MAX_KEYS = 1000;
 
 /** The options every function's entry point uses: its secrets, the real `fetch` and clock. */
 export function sentryFromEnv(fn: string): SentryOptions {
@@ -160,6 +203,7 @@ export function sentryReporter(o: SentryOptions): Reporter | null {
         window.held++;
         return;
       }
+      if (windows.size >= MAX_KEYS) windows.clear(); // keys are fixed vocabulary; this only bounds a surprise
       windows.set(key, { start: t, held: 0 });
       const event = buildEvent(o, capture, window?.held ?? 0);
       const envelope = [

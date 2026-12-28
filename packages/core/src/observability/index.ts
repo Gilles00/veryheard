@@ -1,8 +1,8 @@
 // Scrubbers for Sentry events from the web apps (observability.md §1; D-182, D-207). They mirror the API's
 // `veryheard/core/logging.py`: keep the exception (type, message, stack) and ids; drop request bodies, cookies, query
-// strings, headers outside a short allow-list, user details and frame variables; redact emails, JWTs, bearer tokens
-// and digit runs of six or more in every text that is left. URLs also lose their fragment, where Supabase can put
-// tokens. Typed structurally so this package does not depend on the Sentry SDK.
+// strings, headers outside a short allow-list, user details and frame variables; redact emails, JWTs, bearer tokens,
+// digit runs of six or more and connection-string credentials in every text that is left. URLs also lose their
+// fragment, where Supabase can put tokens. Typed structurally so this package does not depend on the Sentry SDK.
 
 type Json = Record<string, unknown>;
 
@@ -50,6 +50,7 @@ export function isSensitiveKey(key: string): boolean {
 const HEADER_ALLOW = new Set(['content-type', 'content-length', 'user-agent', 'x-request-id']);
 
 const PATTERNS: [RegExp, string][] = [
+  [/\b([a-z][a-z0-9+.-]*:\/\/)[^\s/@]+@/gi, '$1[credentials]@'],
   [/\b(https?:\/\/[^\s?#"'<>]+)[?#][^\s"'<>]*/g, '$1'],
   [/eyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]*/g, '[jwt]'],
   [/\bbearer\s+\S+/gi, 'Bearer [token]'],

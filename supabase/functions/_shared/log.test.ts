@@ -43,3 +43,13 @@ Deno.test('rate-limited lines are warnings unless they say otherwise', () => {
   note('b', { event: 'db_error', level: 'error' });
   assert.deepEqual(out.map((l) => l.level), ['warn', 'error']);
 });
+
+Deno.test('a failing write or a refused background send never throws into the caller', () => {
+  const report = () => Promise.resolve();
+  const refusing = jsonLog(report, () => {
+    throw new Error('worker shutting down');
+  }, () => {
+    throw new Error('stdout closed');
+  });
+  refusing({ logger: 'f', level: 'error', event: 'internal' }, new Error('boom'));
+});

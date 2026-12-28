@@ -58,7 +58,13 @@ export function createHandler(deps: Deps): (req: Request) => Promise<Response> {
     const results = await Promise.all(message.emails.map((email) => deps.sender!.send(email)));
     const failed = results.find((result) => !result.ok);
     if (failed !== undefined && !failed.ok) {
-      note(message.action, 'brevo_failed', { level: 'error', status: failed.status });
+      // Keyed by status too, so a key problem (401) does not hide an outage (5xx) in the same minute (D-209).
+      limited(`${message.action}:brevo_failed:${failed.status}`, {
+        action: message.action,
+        event: 'brevo_failed',
+        level: 'error',
+        status: failed.status,
+      });
       return hookError(503, 'Email unavailable');
     }
     deps.log({ logger: 'auth-send-email', level: 'info', action: message.action, event: 'sent' });
