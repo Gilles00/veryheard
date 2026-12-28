@@ -15,12 +15,21 @@ function fail(reason: FailReason): Verdict {
   return { ok: false, reason };
 }
 
-// Supabase shows the secret as `v1,whsec_<base64>`; the key is the base64 part.
-function secretKey(secret: string | undefined): Uint8Array | null {
+// Supabase shows a secret as `v1,whsec_<base64>`; the key is the base64 part. During a rotation the value holds two,
+// separated by `|`, and a signature made with either is accepted. An unusable entry makes the whole value unusable.
+const MAX_SECRETS = 2;
+
+function secretKeys(secret: string | undefined): Uint8Array[] | null {
   if (!secret) return null;
-  const base64 = secret.replace(/^v1,/, '').replace(/^whsec_/, '');
-  const key = base64ToBytes(base64);
-  return key !== null && key.byteLength >= 16 ? key : null;
+  const entries = secret.split('|');
+  if (entries.length > MAX_SECRETS) return null;
+  const keys: Uint8Array[] = [];
+  for (const entry of entries) {
+    const key = base64ToBytes(entry.trim().replace(/^v1,/, '').replace(/^whsec_/, ''));
+    if (key === null || key.byteLength < 16) return null;
+    keys.push(key);
+  }
+  return keys;
 }
 
 export async function verifyStandardWebhook(
@@ -29,8 +38,8 @@ export async function verifyStandardWebhook(
   body: Uint8Array,
   nowSeconds: number,
 ): Promise<Verdict> {
-  const key = secretKey(secret);
-  if (key === null) return fail('secret_unset');
+  const keys = secretKeys(secret);
+  if (keys === null) return fail('secret_unset');
   const id = headers.get('webhook-id');
   const timestamp = headers.get('webhook-timestamp');
   const signatureHeader = headers.get('webhook-signature');
@@ -52,9 +61,12 @@ export async function verifyStandardWebhook(
   }
   if (signatures.length === 0) return fail('malformed_header');
 
-  const expected = await hmacSha256(key, concatBytes(utf8(`${id}.${timestamp}.`), body));
+  const content = concatBytes(utf8(`${id}.${timestamp}.`), body);
   let matched = false;
-  for (const signature of signatures) matched = timingSafeEqual(signature, expected) || matched;
+  for (const key of keys) {
+    const expected = await hmacSha256(key, content);
+    for (const signature of signatures) matched = timingSafeEqual(signature, expected) || matched;
+  }
   if (!matched) return fail('bad_signature');
   if (Math.abs(nowSeconds - Number(timestamp)) > TOLERANCE_SECONDS) return fail('stale_timestamp');
   return { ok: true };

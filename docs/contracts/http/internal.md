@@ -57,7 +57,8 @@ check or the payload is echoed back.
 Supabase Auth's Send Email Hook calls it with `POST` and a Standard Webhooks signature: `webhook-id`,
 `webhook-timestamp` (accepted 300 s either side of now) and `webhook-signature` (space-separated `v1,<base64>`, any may
 match), HMAC-SHA-256 with the base64 key of `SEND_EMAIL_HOOK_SECRET` (shown by Supabase as `v1,whsec_<base64>`) over
-`id + "." + timestamp + "." + raw body`; constant-time comparison; body at most 1 MB. Deployed with `verify_jwt = false`:
+`id + "." + timestamp + "." + raw body`; constant-time comparison; body at most 1 MB. During a rotation the secret
+holds two values separated by `|` and either signs (`secrets-and-rotation.md`). Deployed with `verify_jwt = false`:
 the hook signs, and Auth sends no JWT.
 
 | Status | Body | When |
@@ -67,7 +68,7 @@ the hook signs, and Auth sends no JWT.
 | `401` | `{"error": {"http_code": 401, "message": "Invalid signature"}}` | Missing, malformed, stale or wrong signature, or `SEND_EMAIL_HOOK_SECRET` unset |
 | `405` | empty, `Allow: POST` | Any other method |
 | `413` | `{"error": {"http_code": 413, "message": "Payload too large"}}` | Body over 1 MB |
-| `503` | `{"error": {"http_code": 503, "message": "Email unavailable"}}` | `BREVO_API_KEY` unset, or Brevo refused or did not answer within 5 s |
+| `503` | `{"error": {"http_code": 503, "message": "Email unavailable"}}` | `BREVO_API_KEY` unset, or Brevo refused or did not answer within 2 s (Auth gives the whole hook 5 s; an email change's two emails go out at once) |
 
 - **Messages are fixed**: nothing from the payload or Brevo's answer is echoed back.
 - **Recipients**: the code goes to `user.email`. For `email_change`, `user.email` gets `token`, and `user.new_email` gets

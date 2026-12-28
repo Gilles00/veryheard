@@ -10,7 +10,8 @@ export interface EmailSender {
 }
 
 export const BREVO_URL = 'https://api.brevo.com/v3/smtp/email';
-const TIMEOUT_MS = 5000;
+// Supabase gives an HTTP hook 5 s in all (two emails go out at once for an email change), so one call gets 2 s.
+const TIMEOUT_MS = 2000;
 
 export function brevoSender(apiKey: string, fetchFn: typeof fetch = fetch): EmailSender {
   return {

@@ -54,12 +54,12 @@ export function createHandler(deps: Deps): (req: Request) => Promise<Response> {
       note(message.action, 'brevo_unset');
       return hookError(503, 'Email unavailable');
     }
-    for (const email of message.emails) {
-      const result = await deps.sender.send(email);
-      if (!result.ok) {
-        note(message.action, 'brevo_failed', { status: result.status });
-        return hookError(503, 'Email unavailable');
-      }
+    // In parallel, so an email change's two emails fit Auth's 5 s hook budget.
+    const results = await Promise.all(message.emails.map((email) => deps.sender!.send(email)));
+    const failed = results.find((result) => !result.ok);
+    if (failed !== undefined && !failed.ok) {
+      note(message.action, 'brevo_failed', { status: failed.status });
+      return hookError(503, 'Email unavailable');
     }
     deps.log({ fn: 'auth-send-email', action: message.action, outcome: 'sent' });
     return Response.json({});

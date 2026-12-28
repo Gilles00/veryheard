@@ -80,3 +80,21 @@ Deno.test('an unset or unusable secret refuses everything', async () => {
     });
   }
 });
+
+Deno.test('during a rotation either of two |-separated secrets verifies; more than two refuse everything', async () => {
+  const other = 'v1,whsec_' + btoa('a-second-secret-for-rotation');
+  assert.deepEqual(await verifyStandardWebhook(`${other}|v1,${SECRET}`, headers(), BODY, TIMESTAMP), { ok: true });
+  assert.deepEqual(await verifyStandardWebhook(`v1,${SECRET} | ${other}`, headers(), BODY, TIMESTAMP), { ok: true });
+  assert.deepEqual(await verifyStandardWebhook(`${other}|${other}`, headers(), BODY, TIMESTAMP), {
+    ok: false,
+    reason: 'bad_signature',
+  });
+  assert.deepEqual(await verifyStandardWebhook(`${other}|${other}|${SECRET}`, headers(), BODY, TIMESTAMP), {
+    ok: false,
+    reason: 'secret_unset',
+  });
+  assert.deepEqual(await verifyStandardWebhook(`${SECRET}|not base64!`, headers(), BODY, TIMESTAMP), {
+    ok: false,
+    reason: 'secret_unset',
+  });
+});
