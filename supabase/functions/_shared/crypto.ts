@@ -27,10 +27,11 @@ export async function secretsEqual(given: string, expected: string): Promise<boo
   return timingSafeEqual(a, b);
 }
 
-export async function hmacSha256(key: string, data: Uint8Array): Promise<Uint8Array> {
+// A string key is used as its UTF-8 bytes (Stripe, Meta); Standard Webhooks passes the decoded key bytes.
+export async function hmacSha256(key: string | Uint8Array, data: Uint8Array): Promise<Uint8Array> {
   const cryptoKey = await crypto.subtle.importKey(
     'raw',
-    utf8(key) as BufferSource,
+    (typeof key === 'string' ? utf8(key) : key) as BufferSource,
     { name: 'HMAC', hash: 'SHA-256' },
     false,
     ['sign'],
@@ -50,6 +51,16 @@ export function hexToBytes(hex: string): Uint8Array | null {
   const bytes = new Uint8Array(hex.length / 2);
   for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
   return bytes;
+}
+
+// Standard base64 (with padding) only; returns null for anything else.
+export function base64ToBytes(text: string): Uint8Array | null {
+  if (text.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(text)) return null;
+  try {
+    return Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+  } catch {
+    return null;
+  }
 }
 
 export function concatBytes(...parts: Uint8Array[]): Uint8Array {

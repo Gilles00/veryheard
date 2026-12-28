@@ -51,3 +51,29 @@ check or the payload is echoed back.
   change.
 - **Logs** hold the route, the outcome and, for a database error, its SQLSTATE only: never a header value, body,
   event id, address or Postgres message, detail or context (they can hold payload fragments).
+
+### `auth-send-email` answers (M0.8, D-232)
+
+Supabase Auth's Send Email Hook calls it with `POST` and a Standard Webhooks signature: `webhook-id`,
+`webhook-timestamp` (accepted 300 s either side of now) and `webhook-signature` (space-separated `v1,<base64>`, any may
+match), HMAC-SHA-256 with the base64 key of `SEND_EMAIL_HOOK_SECRET` (shown by Supabase as `v1,whsec_<base64>`) over
+`id + "." + timestamp + "." + raw body`; constant-time comparison; body at most 1 MB. Deployed with `verify_jwt = false`:
+the hook signs, and Auth sends no JWT.
+
+| Status | Body | When |
+|---|---|---|
+| `200` | `{}` | The code email was accepted by Brevo |
+| `400` | `{"error": {"http_code": 400, "message": "Unsupported email"}}` | The payload is not the hook's shape, or its `email_action_type` is not a code email (D-232: `signup`, `email`, `magiclink`, `reauthentication`, `email_change`) |
+| `401` | `{"error": {"http_code": 401, "message": "Invalid signature"}}` | Missing, malformed, stale or wrong signature, or `SEND_EMAIL_HOOK_SECRET` unset |
+| `405` | empty, `Allow: POST` | Any other method |
+| `413` | `{"error": {"http_code": 413, "message": "Payload too large"}}` | Body over 1 MB |
+| `503` | `{"error": {"http_code": 503, "message": "Email unavailable"}}` | `BREVO_API_KEY` unset, or Brevo refused or did not answer within 5 s |
+
+- **Messages are fixed**: nothing from the payload or Brevo's answer is echoed back.
+- **Recipients**: the code goes to `user.email`. For `email_change`, `user.email` gets `token`, and `user.new_email` gets
+  `token_new` when both are present (secure email change); otherwise only `user.new_email` gets `token`.
+- **Brevo**: `POST https://api.brevo.com/v3/smtp/email` with header `api-key: $BREVO_API_KEY`, a text-only body
+  (`textContent`, no `htmlContent`), sender `Veryheard <no-reply@mail.veryheard.com>`, reply-to `support@veryheard.com`;
+  `2xx` is accepted. The host is fixed in code.
+- **Logs** hold the action type and the outcome (and Brevo's status code on a failure): never an address, code, token,
+  user id or Brevo's answer body.
